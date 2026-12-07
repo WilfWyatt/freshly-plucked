@@ -181,6 +181,32 @@
     stew: 'a pot makes a meal out of a handful.',
   };
 
+  // ---------------------------------------------------------------- beliefs
+  // What he thinks is true, which is not the same as what is true. A belief is a
+  // claim he is holding, with a little confidence behind it. A test that goes
+  // against it costs him the confidence, and he has to change his mind before he
+  // gets the understanding. Soil is the first; the others can follow later.
+  const BELIEFS = {
+    soil: {
+      insight: 'soil',
+      start: 'anywhere',
+      claims: {
+        anywhere: {
+          text: 'ground is ground. Anything planted in it should come up.',
+          sure: 0.6,
+        },
+        technique: {
+          text: 'the ground is fine. He must be planting them wrong.',
+          sure: 0.46,
+        },
+        soil: {
+          text: 'it is the ground itself. Dark, deep earth holds a plant; pale ground does not.',
+          sure: 0.9,
+        },
+      },
+    },
+  };
+
   // what each kind of thing is called in his head, and how curious it makes him
   const NOVELTY = {
     pond:     { insight: 'thirst',   label: 'the pool',          cue: 30 },
@@ -256,6 +282,7 @@
     inv: {},
     tools: zeroTools(),
     learned: new Set(),
+    beliefs: {},
     nodes: [],
     fires: [],
     shelters: [],
@@ -716,6 +743,11 @@
     const ins = INSIGHTS.find((i) => i.id === id);
     if (!ins) return;
     G.learned.add(id);
+    // an understanding settles whatever belief was pointing at it
+    if (BELIEFS[id]) {
+      const b = beliefOf(id);
+      if (b) { b.claim = id; b.sure = 0.92; }
+    }
     toast('Understanding · ' + ins.title, ins.text, 'insight');
     burst(G.player.x, G.player.y - 22, '#f2dd9a', 16, 90);
     refreshJournal();
@@ -745,6 +777,49 @@
   }
 
   function countLearned() { return G.learned.size; }
+
+  function beliefOf(id) {
+    const def = BELIEFS[id];
+    if (!def) return null;
+    if (!G.beliefs[id]) {
+      G.beliefs[id] = { claim: def.start, sure: def.claims[def.start].sure, tests: 0 };
+    }
+    return G.beliefs[id];
+  }
+
+  function beliefClaim(id) {
+    const b = beliefOf(id);
+    return b ? b.claim : null;
+  }
+
+  // He changes his mind. The old claim is dropped for a new one, and the new one
+  // is only ever as sure as a guess has any right to be.
+  function holdBelief(id, claim) {
+    const def = BELIEFS[id], b = beliefOf(id);
+    if (!def || !b || !def.claims[claim]) return;
+    b.claim = claim;
+    b.sure = def.claims[claim].sure;
+    b.tests = 0;
+    refreshJournal();
+    saveRunSoon();
+  }
+
+  function sureWord(sure) {
+    return sure >= 0.8 ? 'He is certain of it.'
+      : sure >= 0.55 ? 'He is fairly sure.'
+      : sure >= 0.35 ? 'He is not sure, but he will try it.'
+      : 'He is starting to doubt it.';
+  }
+
+  // the journal shows what he currently thinks, not just what he has settled
+  function beliefNote(id) {
+    const def = BELIEFS[id];
+    if (!def || G.learned.has(id)) return '';
+    const b = beliefOf(id);
+    const claim = def.claims[b.claim];
+    if (!claim) return '';
+    return 'He believes: ' + claim.text + ' ' + sureWord(b.sure);
+  }
 
   // ---------------------------------------------------------------- crafting
   function recipeRank(r) {
@@ -1280,8 +1355,24 @@
     const thin = pl.soil < SOIL_GOOD;
     if (pl.failed || (thin && G.learned.has('soil') && !pl.ripe)) {
       const knew = G.learned.has('soil');
+      const belief = beliefOf('soil');
+      // The first bed that will not grow does not hand him the answer. It hands
+      // him a wrong one, and he spends another crop finding out it is wrong.
+      if (!knew && pl.failed && belief.claim === 'anywhere') {
+        startAction(1.4, 'turning the bed over', () => {
+          holdBelief('soil', 'technique');
+          pl.failed = false; pl.bad = 0; pl.growth = 0; pl.water = 0.9;
+          burst(pl.x, pl.y - 4, '#8a6a45', 12, 60);
+          toast('A theory.', 'The seed came up, so the seed is fine. It must be him — too shallow, too dry, planted at the wrong hour. He turns this bed over and puts another seed in it, more carefully.');
+          think('it must be how he is planting them.');
+          saveRunSoon();
+        });
+        return;
+      }
       startAction(1.7, 'turning the bed over', () => {
         if (!knew) {
+          belief.tests += 1;
+          toast('Wrong twice.', 'Not the seed. Not his hands. The ground itself — pale, shallow, a hand of sand over rock. Some of this island will not grow a thing, however carefully he asks it.');
           learn('soil');
           const anchor = findGardenOrigin(true) || findGardenOrigin(false);
           if (anchor) {
@@ -1500,10 +1591,15 @@
         // it comes up, and then it just stops, and goes yellow
         pl.bad = (pl.bad || 0) + dt;
         pl.growth += dt * light * 0.06;
-        if (pl.bad > 11) {
+        // a bed he is deliberately retesting comes up wrong faster, because this
+        // time he is watching it and not looking away
+        const limit = beliefClaim('soil') === 'technique' ? 7.5 : 11;
+        if (pl.bad > limit) {
           pl.failed = true;
           note('wilt', 'The garden is not taking.', 'The shoots came up yellow and stopped. Something under this patch of ground is not soil.', '', 26);
-          think('the ground here is wrong.');
+          think(beliefClaim('soil') === 'technique'
+            ? 'not the seed, then. it is the ground.'
+            : 'maybe it is him, not the ground.');
           saveRunSoon();
         }
         continue;
@@ -4786,7 +4882,7 @@
         html += '<li class="' + (known ? 'known' : '') + '">' +
           '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
           '<div><h3>' + (known ? esc(ins.title) : '· · ·') + '</h3>' +
-          '<p>' + (known ? esc(ins.text) : 'Not yet. He has to find this one himself.') + '</p></div></li>';
+          '<p>' + (known ? esc(ins.text) : esc(beliefNote(ins.id) || 'Not yet. He has to find this one himself.')) + '</p></div></li>';
       }
     }
     els.journalList.innerHTML = html;
@@ -4906,12 +5002,13 @@
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 3,
+        v: 4,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
         inv: G.inv, tools: G.tools,
         learned: [...G.learned],
+        beliefs: G.beliefs,
         decided: G.decided,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
@@ -4940,7 +5037,7 @@
   function loadRun() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3) || !data.learned) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4) || !data.learned) return false;
     if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
 
     G.started = true;
@@ -4953,6 +5050,14 @@
     G.inv = data.inv || {};
     G.tools = Object.assign(zeroTools(), data.tools || {});
     G.learned = new Set(data.learned);
+    G.beliefs = {};
+    for (const k in (data.beliefs || {})) {
+      const def = BELIEFS[k];
+      if (!def) continue;
+      const b = data.beliefs[k] || {};
+      const claim = def.claims[b.claim] ? b.claim : def.start;
+      G.beliefs[k] = { claim, sure: typeof b.sure === 'number' ? b.sure : def.claims[claim].sure, tests: b.tests || 0 };
+    }
     G.decided = !!data.decided;
     G.player.x = data.px; G.player.y = data.py; G.player.facing = data.facing || 1;
     G.cam.x = data.px; G.cam.y = data.py;
@@ -5035,6 +5140,7 @@
     G.comfort = 0;
     G.weather = { kind: 'clear', t: 0, next: 90, wind: 0.4 };
     G.learned = new Set();
+    G.beliefs = {};
     G.decided = false;
     G.hinted = false;
     G.ambition = null;
