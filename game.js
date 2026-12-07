@@ -122,6 +122,7 @@
     { id: 'water',     ch: 'settling', title: 'Carrying water',  text: 'A pot can carry the pool to wherever he is.' },
     { id: 'clay',      ch: 'settling', title: 'Clay',            text: 'The bank by the pool is soft and takes a shape. Fire makes it keep it.' },
     { id: 'grain',     ch: 'settling', title: 'Wild grain',      text: 'The tall grass by the rocks has fat seeds on it. Seeds are next month, if he is careful.' },
+    { id: 'soil',      ch: 'settling', title: 'Thin ground',      text: 'Some of the island is only a hand of sand over rock, or salt, or bog. What he plants there comes up, thinks about it, and gives up.' },
     { id: 'harvest',   ch: 'settling', title: 'A harvest',       text: 'What he plants, he can eat. The island does not have to be found. It can be made.' },
     { id: 'preserve',  ch: 'settling', title: 'Keeping food',    text: 'Smoke and moving air dry a fish into something that waits.' },
     { id: 'path',      ch: 'settling', title: 'A worn path',     text: 'His feet have started to make a line across the grass. The island knows him now.' },
@@ -163,6 +164,7 @@
     water: 'the pool could come with him.',
     clay: 'wet clay remembers his thumbs.',
     grain: 'seeds are a promise about next month.',
+    soil: 'not every patch of ground wants to grow.',
     harvest: 'he could grow his own island.',
     preserve: 'food could wait.',
     path: 'he has been this way before.',
@@ -291,12 +293,16 @@
     ripples: [],
     structures: [],
     plots: [],
+    soilPatches: [],
+    home: null,
+    garden: null,
     weather: { kind: 'clear', t: 0, next: 80, wind: 0.4 },
     comfort: 0,
     onIslet: false,
     seenIslet: false,
     voyageTimer: 0,
     pendingRec: null,
+    pendingSite: null,
     trail: [],
     trailTimer: 0,
     seaNotice: 0,
@@ -447,7 +453,7 @@
     }
   }
 
-  function sampleSpot(kind, spacing, gapPond) {
+  function sampleSpot(kind, spacing, gapPond, pred) {
     for (let i = 0; i < 900; i++) {
       const a = wr(0, TAU);
       let rr;
@@ -460,6 +466,7 @@
       const t = terrainAt(x, y);
       if (kind === 'water') { if (t !== 'water') continue; }
       else if (t !== kind) continue;
+      if (pred && !pred(x, y)) continue;
       if (kind !== 'water') {
         if (gapPond && Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry) < gapPond) continue;
         if (dist2(x, y, MONO.x, MONO.y) < 190 * 190) continue;
@@ -474,10 +481,30 @@
     return null;
   }
 
-  function addScatter(type, count, kind, spacing, gapPond) {
+  function addScatter(type, count, kind, spacing, gapPond, pred) {
     for (let i = 0; i < count; i++) {
-      const s = sampleSpot(kind, spacing, gapPond);
+      const s = sampleSpot(kind, spacing, gapPond, pred);
       if (s) G.nodes.push(makeNode(type, s.x, s.y));
+    }
+  }
+
+  // The bad patches are a stride across, wide enough to walk around and small
+  // enough to plant in by mistake. The good ones are the reward for looking.
+  function addSoilPatch(kind, count, rMin, rMax) {
+    for (let i = 0; i < count; i++) {
+      for (let t = 0; t < 140; t++) {
+        const a = wr(0, TAU);
+        const rr = Math.sqrt(wrng()) * 0.78;
+        const r = islandR(a) * rr;
+        const x = CX + Math.cos(a) * RX * r;
+        const y = CY + Math.sin(a) * RY * r;
+        if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+        if (Math.hypot(x - POND.x, y - POND.y) < 220) continue;
+        if (dist2(x, y, MONO.x, MONO.y) < 250 * 250) continue;
+        if (G.soilPatches.some((p) => dist2(p.x, p.y, x, y) < (p.r + 165) * (p.r + 165))) continue;
+        G.soilPatches.push({ x, y, r: wr(rMin, rMax), kind, seed: wrng() * 9 });
+        break;
+      }
     }
   }
 
@@ -488,6 +515,9 @@
     G.deco = [];
     G.patches = [];
     G.particles = [];
+    G.soilPatches = [];
+    G.home = null;
+    G.garden = null;
 
     G.outline = buildOutline(1.0);
     G.outlineGrass = buildOutline(0.855);
@@ -496,16 +526,20 @@
 
     G.nodes.push(makeNode('monolith', MONO.x, MONO.y));
 
+    // ground first, so everything that grows knows what it is growing in
+    addSoilPatch('barren', 9, 84, 148);
+    addSoilPatch('rich', 6, 96, 166);
+
     addScatter('tree', 46, 'grass', 132, 1.5);
     addScatter('rock', 20, 'grass', 122, 1.4);
-    addScatter('bush', 16, 'grass', 112, 1.5);
+    addScatter('bush', 24, 'grass', 112, 1.5, (x, y) => soilAt(x, y) > 0.38);
     addScatter('tuft', 34, 'grass', 46, 1.2);
     addScatter('dry', 22, 'grass', 52, 1.35);
     addScatter('stick', 20, 'grass', 62, 1.2);
-    addScatter('mushroom', 10, 'grass', 92, 1.5);
+    addScatter('mushroom', 16, 'grass', 92, 1.5, (x, y) => soilAt(x, y) > 0.4);
     addScatter('flint', 9, 'sand', 72, 0);
     addScatter('fish', 8, 'water', 150, 0);
-    addScatter('wheat', 14, 'grass', 96, 1.3);
+    addScatter('wheat', 26, 'grass', 96, 1.3, (x, y) => soilAt(x, y) > 0.44);
     addScatter('shell', 10, 'sand', 78, 0);
     addPondRing('clay', 9);
     addPondRing('reed', 12);
@@ -599,6 +633,38 @@
   function inPond(x, y) {
     const px = (x - POND.x) / POND.rx, py = (y - POND.y) / POND.ry;
     return Math.hypot(px, py) / pondWobble(Math.atan2(py, px)) < 1;
+  }
+
+  // ---------------------------------------------------------------- soil
+  // One island, many grounds: deep and dark in some places, a hand of sand over
+  // rock in others, salt at the rim, bog by the pool. Nothing is labelled. He
+  // finds out the way anyone does, by planting something and watching it fail.
+  const SOIL_DEAD = 0.34;
+  const SOIL_GOOD = 0.5;
+
+  function soilAt(x, y) {
+    let s = 0.52
+      + 0.13 * Math.sin(x * 0.0031 + 1.3) * Math.cos(y * 0.0027 - 0.8)
+      + 0.09 * Math.sin((x + y) * 0.0061 + 2.4)
+      + 0.06 * Math.cos((x - y) * 0.0093 - 1.1)
+      + 0.05 * Math.sin(x * 0.0171 + y * 0.0067) * Math.cos(y * 0.0151 - x * 0.0043);
+    const dx = (x - CX) / RX, dy = (y - CY) / RY;
+    const rim = Math.hypot(dx, dy) / islandR(Math.atan2(dy, dx));
+    if (rim > 0.82) s -= (rim - 0.82) * 1.4;
+    const pd = Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry);
+    if (pd < 1.6) s -= (1.6 - pd) * 0.16;
+    if (dist2(x, y, MONO.x, MONO.y) < 260 * 260) s -= 0.12;
+    for (const p of G.soilPatches || []) {
+      const d = Math.hypot(x - p.x, y - p.y) / p.r;
+      if (d >= 1) continue;
+      s = lerp(s, p.kind === 'barren' ? 0.11 : 0.86, smooth(1 - d));
+    }
+    return clamp(s, 0, 1);
+  }
+
+  function soilWord(q) {
+    return q >= 0.62 ? 'rich ground' : q >= SOIL_GOOD ? 'workable ground'
+      : q >= SOIL_DEAD ? 'thin ground' : 'dead ground';
   }
 
   function findSpawn() {
@@ -712,6 +778,7 @@
 
   function hasBuild(type) {
     if (type === 'plot') return G.plots.length > 0;
+    if (type === 'shelter' && buildAt('hut')) return true;
     return G.structures.some((s) => s.type === type);
   }
 
@@ -747,7 +814,10 @@
     startAction(rec.build ? 1.5 : 1.05, rec.build ? 'building' : 'making', () => {
       spend(rec.cost);
       if (rec.build) {
-        placeBuild(rec.build, p.x, p.y);
+        const chosen = G.pendingSite && dist2(p.x, p.y, G.pendingSite.x, G.pendingSite.y) < 120 * 120 ? G.pendingSite : siteFor(rec.build);
+        const at = chosen || { x: p.x, y: p.y };
+        G.pendingSite = null;
+        placeBuild(rec.build, at.x, at.y);
       } else if (rec.tool) {
         G.tools[rec.tool] = (G.tools[rec.tool] || 0) + TOOL_DEF[rec.tool].dur;
         if (rec.id === 'axe' || rec.id === 'spear' || rec.id === 'knife') learn('haft');
@@ -801,67 +871,246 @@
     return { x: x, y: y };
   }
 
+  // ---------------------------------------------------------------- the yard
+  // He used to build whatever he had just finished wherever he happened to be
+  // standing, which is how a man ends up with a garden in four places and a
+  // house somewhere else. A fire is a place. After that, everything goes round
+  // it: the hut, the beds, the well, the garden, the oven, the drying rack.
+  const YARD = {
+    fire:     [0, 44],
+    shelter:  [-64, -34],
+    hut:      [0, -58],
+    bed:      [78, 26],
+    table:    [-78, 30],
+    chest:    [62, -6],
+    lamp:     [-58, 14],
+    hearth:   [-124, 72],
+    well:     [138, 84],
+    rack:     [10, 142],
+    granary:  [-168, -26],
+    oven:     [168, -30],
+  };
+
+  function homeAnchor() {
+    if (G.home) return G.home;
+    const roof = buildAt('hut') || buildAt('shelter');
+    if (roof) return { x: roof.x, y: roof.y };
+    if (G.fires.length) return { x: G.fires[0].x, y: G.fires[0].y };
+    return { x: G.player.x, y: G.player.y };
+  }
+
+  function yardFree(x, y, spacing, ignore, leafRoom) {
+    if (terrainAt(x, y) === 'water' || inPond(x, y)) return false;
+    if (dist2(x, y, MONO.x, MONO.y) < 100 * 100) return false;
+    if (G.structures.some((s) => s.type !== 'fire' && s.type !== ignore && dist2(s.x, s.y, x, y) < spacing * spacing)) return false;
+    if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 46 * 46)) return false;
+    const room = leafRoom || 56;
+    if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < room * room)) return false;
+    return true;
+  }
+
+  function yardSpot(type, home, ignore) {
+    const off = YARD[type];
+    if (!off) return null;
+    const spacing = type === 'fire' || type === 'hut' || type === 'shelter' ? 66 : 36;
+    for (let ring = 0; ring < 6; ring++) {
+      const n = ring === 0 ? 1 : 8;
+      for (let i = 0; i < n; i++) {
+        const a = (i / 8) * TAU + ring * 0.41;
+        const x = clamp(home.x + off[0] + Math.cos(a) * ring * 20, 80, WORLD_W - 80);
+        const y = clamp(home.y + off[1] + Math.sin(a) * ring * 18, 80, WORLD_H - 80);
+        if (yardFree(x, y, spacing, ignore)) return { x, y };
+      }
+    }
+    return null;
+  }
+
+  // a garden is a rectangle of beds, not four separate accidents
+  function gardenSlot(origin, i) {
+    const col = i % 3, row = Math.floor(i / 3);
+    return { x: origin.x + (col - 1) * 64, y: origin.y + (row - 1) * 50 };
+  }
+
+  // one bed, one cell of the same row. Nothing is ever planted outside the row.
+  function gardenSlotFree(origin, i, ignore) {
+    const slot = gardenSlot(origin, i);
+    if (terrainAt(slot.x, slot.y) !== 'grass' || inPond(slot.x, slot.y)) return false;
+    if (G.structures.some((s) => s.type !== 'plot' && s.type !== 'fire' && dist2(s.x, s.y, slot.x, slot.y) < 34 * 34)) return false;
+    if (G.plots.some((q) => q !== ignore && dist2(q.x, q.y, slot.x, slot.y) < 46 * 46)) return false;
+    if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, slot.x, slot.y) < 74 * 74)) return false;
+    return true;
+  }
+
+  function freeGardenSlot(origin, ignore) {
+    for (let i = 0; i < 30; i++) if (gardenSlotFree(origin, i, ignore)) return gardenSlot(origin, i);
+    return null;
+  }
+
+  // a row with a tree standing in the middle of it is not a row: the beds have
+  // to be able to sit in the first cells, one after another
+  function rowFree(origin, n, ignore) {
+    for (let i = 0; i < n; i++) if (!gardenSlotFree(origin, i, ignore)) return false;
+    return true;
+  }
+
+  // the whole row's ground, not just the corner where he puts the first stake
+  function rowSoil(origin, n) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const s = gardenSlot(origin, i);
+      sum += soilAt(s.x, s.y);
+    }
+    return sum / n;
+  }
+
+  function findGardenOrigin(good) {
+    const home = homeAnchor();
+    const radii = good ? [190, 225, 265, 310, 360, 415, 470] : [168, 195, 225, 260, 300, 345, 395];
+    for (const room of [4, 3, 1]) {
+      let best = null, bs = -Infinity;
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * TAU + 0.35;
+        for (const r of radii) {
+          const x = clamp(home.x + Math.cos(a) * r, 80, WORLD_W - 80);
+          const y = clamp(home.y + Math.sin(a) * r, 80, WORLD_H - 80);
+          if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+          if (dist2(x, y, POND.x, POND.y) < 205 * 205) continue;
+          if (dist2(x, y, MONO.x, MONO.y) < 260 * 260) continue;
+          if (!rowFree({ x, y }, room)) continue;
+          // before he knows soil he wants flat ground and a short walk, and will
+          // still take a patch that looks darker if one is close. After, the
+          // ground itself does the choosing.
+          const q = rowSoil({ x, y }, room);
+          const score = q * (good ? 6 : 1.8) - Math.abs(r - 195) * (good ? 0.008 : 0.02);
+          if (score > bs) { bs = score; best = { x, y }; }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  function gardenAnchor() {
+    const good = G.learned.has('soil');
+    if (G.garden && (!good || rowSoil(G.garden, 3) >= SOIL_GOOD) && freeGardenSlot(G.garden)) return G.garden;
+    const best = findGardenOrigin(good) || findGardenOrigin(false);
+    if (best) G.garden = best;
+    return best;
+  }
+
+  function plotSite(ignore) {
+    const good = G.learned.has('soil');
+    const origin = gardenAnchor();
+    let slot = origin ? freeGardenSlot(origin, ignore) : null;
+    if (slot && (!good || soilAt(slot.x, slot.y) >= SOIL_GOOD)) return slot;
+
+    // the row is full, or the ground there will not do. He finds a new clearing
+    // near the house and starts a row in it.
+    const home = homeAnchor();
+    let best = null, bq = good ? SOIL_GOOD : -1;
+    for (let i = 0; i < 320; i++) {
+      const a = mr(0, TAU), rr = mr(140, good ? 470 : 360);
+      const x = clamp(home.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+      const y = clamp(home.y + Math.sin(a) * rr, 80, WORLD_H - 80);
+      if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+      if (dist2(x, y, POND.x, POND.y) < 195 * 195) continue;
+      if (!rowFree({ x, y }, 4, ignore)) continue;
+      const q = soilAt(x, y);
+      if (q > bq) { bq = q; best = { x, y }; }
+    }
+    if (best) {
+      G.garden = best;
+      slot = freeGardenSlot(best, ignore);
+      if (slot) return slot;
+    }
+    if (origin) {
+      slot = freeGardenSlot(origin, ignore);
+      if (slot) return slot;
+    }
+    return null;
+  }
+
+  // a house belongs on ground, not on the tide line where he happened to land
+  function findGrassNear(x, y) {
+    for (let r = 30; r < 380; r += 22) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU + r * 0.05;
+        const nx = clamp(x + Math.cos(a) * r, 80, WORLD_W - 80);
+        const ny = clamp(y + Math.sin(a) * r, 80, WORLD_H - 80);
+        if (terrainAt(nx, ny) === 'grass' && !inPond(nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return null;
+  }
+
   function siteFor(type) {
     const p = G.player;
+    let home = homeAnchor();
+    if ((type === 'shelter' || type === 'hut') && terrainAt(home.x, home.y) !== 'grass') {
+      const g = findGrassNear(home.x, home.y);
+      if (g) { G.home = g; home = g; }
+    }
     if (type === 'raft' || type === 'boat' || type === 'sail') {
       const dock = buildAt('dock');
       if (dock) return { x: dock.x + 10, y: dock.y + 8 };
     }
     if (type === 'dock') {
       let best = null, bd = Infinity;
-      for (let i = 0; i < 220; i++) {
-        const a = mr(0, TAU), rr = mr(0.6, 1.35);
-        const x = clamp(p.x + Math.cos(a) * rr * 340, 80, WORLD_W - 80);
-        const y = clamp(p.y + Math.sin(a) * rr * 340, 80, WORLD_H - 80);
+      for (let i = 0; i < 260; i++) {
+        const a = mr(0, TAU), rr = mr(320, 900);
+        const x = clamp(home.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+        const y = clamp(home.y + Math.sin(a) * rr, 80, WORLD_H - 80);
         if (terrainAt(x, y) !== 'sand') continue;
         if (!nearWater(x, y, 66)) continue;
         if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 100 * 100)) continue;
-        const d = dist2(x, y, p.x, p.y);
+        const d = dist2(x, y, home.x, home.y);
         if (d < bd) { bd = d; best = { x, y }; }
       }
       return best;
     }
-    if (type === 'plot') {
-      const hut = G.onIslet ? null : (buildAt('hut') || buildAt('shelter'));
-      const cx = hut ? hut.x : p.x, cy = hut ? hut.y : p.y;
-      for (let i = 0; i < 140; i++) {
-        const a = mr(0, TAU), rr = mr(120, 220);
-        const x = clamp(cx + Math.cos(a) * rr, 80, WORLD_W - 80);
-        const y = clamp(cy + Math.sin(a) * rr, 80, WORLD_H - 80);
-        if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
-        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 78 * 78)) continue;
-        if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 86 * 86)) continue;
-        if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 74 * 74)) continue;
-        if (dist2(x, y, POND.x, POND.y) < 175 * 175) continue;
-        return { x, y };
-      }
-      return null;
+    if (type === 'plot') return plotSite();
+    if (type === 'fence') {
+      const g = gardenAnchor();
+      if (g) return { x: clamp(g.x + 88, 80, WORLD_W - 80), y: g.y };
     }
-    if (type === 'fire' || type === 'shelter') {
-      for (let i = 0; i < 60; i++) {
-        const a = mr(0, TAU), rr = type === 'fire' ? mr(6, 34) : mr(50, 120);
-        const x = clamp(p.x + Math.cos(a) * rr, 80, WORLD_W - 80);
-        const y = clamp(p.y + Math.sin(a) * rr, 80, WORLD_H - 80);
+    if (type === 'beacon') {
+      let best = null, bd = -Infinity;
+      for (let i = 0; i < 150; i++) {
+        const a = mr(0, TAU), rr = mr(240, 640);
+        const x = clamp(home.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+        const y = clamp(home.y + Math.sin(a) * rr, 80, WORLD_H - 80);
         if (terrainAt(x, y) === 'water' || inPond(x, y)) continue;
-        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 52 * 52)) continue;
-        if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 46 * 46)) continue;
-        return { x, y };
+        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 120 * 120)) continue;
+        if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 60 * 60)) continue;
+        // a signal wants to be seen, which here means inland and up
+        const dx = (x - CX) / RX, dy = (y - CY) / RY;
+        const high = -Math.hypot(dx, dy);
+        if (high > bd) { bd = high; best = { x, y }; }
       }
+      if (best) return best;
+    }
+    if (type === 'fire') {
+      // a fire is made where he stands, unless he already has a place
+      if (!G.home || dist2(home.x, home.y, p.x, p.y) > 620 * 620) return { x: p.x, y: p.y };
+      const spot = yardSpot('fire', home);
+      if (spot) return spot;
       return { x: p.x, y: p.y };
     }
-    const ref = G.onIslet ? p : (buildAt('hut') || buildAt('hearth') || buildAt('shelter') || p);
-    for (let i = 0; i < 120; i++) {
-      const a = mr(0, TAU), rr = mr(62, 165);
-      const x = clamp(ref.x + Math.cos(a) * rr, 80, WORLD_W - 80);
-      const y = clamp(ref.y + Math.sin(a) * rr, 80, WORLD_H - 80);
+    if (YARD[type]) {
+      const spot = yardSpot(type, home, type === 'hut' ? 'shelter' : null);
+      if (spot) return spot;
+    }
+    // anything else stands in the yard, never on the far side of the island
+    for (let i = 0; i < 160; i++) {
+      const a = mr(0, TAU), rr = mr(60, 210);
+      const x = clamp(home.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+      const y = clamp(home.y + Math.sin(a) * rr, 80, WORLD_H - 80);
       const t = terrainAt(x, y);
       if (t !== 'grass' && t !== 'sand') continue;
-      if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 62 * 62)) continue;
-      if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 62 * 62)) continue;
-      if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 58 * 58)) continue;
+      if (!yardFree(x, y, 60)) continue;
       return { x, y };
     }
-    return { x: clamp(ref.x + 70, 80, WORLD_W - 80), y: clamp(ref.y + 30, 80, WORLD_H - 80) };
+    return { x: p.x, y: p.y };
   }
 
   function placeBuild(type, x, y) {
@@ -870,6 +1119,11 @@
       const land = findLandNear(x, y);
       x = land.x; y = land.y;
     }
+    if (type === 'plot' && (terrainAt(x, y) !== 'grass' || inPond(x, y))) {
+      note('no-plot', 'Nowhere to break ground.', 'He turns a circle with the hoe and does not like any of it.', '', 20);
+      return;
+    }
+    if (!G.home && (type === 'fire' || type === 'shelter' || type === 'hut')) G.home = { x, y };
     const s = { type, x, y, seed: Math.random() * 10, born: G.time };
 
     if (type === 'fire') {
@@ -886,12 +1140,18 @@
       burst(x, y, '#f7b768', 26, 140);
       toast('A signal fire.', 'Dry wood, a high flame, and a great deal of hope about ships.');
     } else if (type === 'shelter' || type === 'hut') {
+      if (type === 'hut') {
+        // the lean-to was the first try. The hut is the same idea, done properly.
+        G.structures = G.structures.filter((q) => q.type !== 'shelter');
+        G.shelters = G.shelters.filter((q) => q.hut);
+      }
       G.shelters.push({ x, y, seed: s.seed, hut: type === 'hut' });
       burst(x, y, '#c2a366', 16, 90);
       if (type === 'shelter') toast('A roof.', 'Three logs, some cord, and a great deal of optimism.');
       else toast('A hut.', 'Walls, a roof that holds, and a door he can shut. It is not the aether\u2019s doing. It is his.');
     } else if (type === 'plot') {
-      const plot = { x, y, growth: 0, water: 0.55, sown: 'grain', ripe: false, seed: s.seed };
+      const soil = soilAt(x, y);
+      const plot = { x, y, growth: 0, water: 0.55, sown: 'grain', ripe: false, seed: s.seed, soil, failed: false, bad: 0, checked: false };
       G.plots.push(plot);
       s.plot = plot;
       burst(x, y, '#8a6a45', 14, 70);
@@ -937,7 +1197,7 @@
 
   function comfortScore() {
     let c = 0;
-    if (hasBuild('shelter')) c += 1;
+    if (hasBuild('shelter') && !hasBuild('hut')) c += 1;
     if (hasBuild('hut')) c += 2;
     if (hasBuild('bed')) c += 2;
     if (hasBuild('table')) c += 1;
@@ -962,7 +1222,95 @@
     return buildAt('sail') || buildAt('boat') || buildAt('raft') || null;
   }
 
+  function removePlot(pl) {
+    G.plots = G.plots.filter((q) => q !== pl);
+    G.structures = G.structures.filter((s) => s.plot !== pl);
+  }
+
+  // He carries the bed to ground that will hold something. It is the first time
+  // he has moved a thing he built because of something he worked out.
+  function movePlot(pl) {
+    const site = plotSite(pl);
+    if (!site) return false;
+    const q = soilAt(site.x, site.y);
+    // moving a bed to ground that is no better is just walking with extra steps
+    if (q <= pl.soil + 0.04) return false;
+    pl.x = site.x; pl.y = site.y;
+    pl.soil = q;
+    pl.growth = 0; pl.water = 0.55; pl.failed = false; pl.bad = 0; pl.checked = false;
+    const s = G.structures.find((q) => q.plot === pl);
+    if (s) { s.x = pl.x; s.y = pl.y; }
+    burst(pl.x, pl.y - 4, '#8a6a45', 14, 70);
+    saveRunSoon();
+    return true;
+  }
+
+  // once he knows, the whole garden moves: one clearing, one row, one place to
+  // walk to in the morning. Leaving half of it on dead ground is how a man ends
+  // up with a farm in two pieces.
+  function packGarden(anchor) {
+    let n = 0;
+    for (const pl of G.plots) {
+      if (pl.ripe) continue;
+      let placed = null;
+      for (const goodFirst of [true, false]) {
+        for (let i = n; i < 30; i++) {
+          if (!gardenSlotFree(anchor, i, pl)) continue;
+          const slot = gardenSlot(anchor, i);
+          const q = soilAt(slot.x, slot.y);
+          if (goodFirst && q < SOIL_GOOD) continue;
+          placed = slot;
+          n = i + 1;
+          break;
+        }
+        if (placed) break;
+      }
+      if (!placed) continue;
+      pl.x = placed.x; pl.y = placed.y;
+      pl.soil = soilAt(pl.x, pl.y);
+      pl.growth = 0; pl.water = 0.55; pl.failed = false; pl.bad = 0; pl.checked = false;
+      const s = G.structures.find((q) => q.plot === pl);
+      if (s) { s.x = pl.x; s.y = pl.y; }
+    }
+    saveRunSoon();
+  }
+
   function interactPlot(pl) {
+    if (pl.soil == null) pl.soil = soilAt(pl.x, pl.y);
+    const thin = pl.soil < SOIL_GOOD;
+    if (pl.failed || (thin && G.learned.has('soil') && !pl.ripe)) {
+      const knew = G.learned.has('soil');
+      startAction(1.7, 'turning the bed over', () => {
+        if (!knew) {
+          learn('soil');
+          const anchor = findGardenOrigin(true) || findGardenOrigin(false);
+          if (anchor) {
+            G.garden = anchor;
+            packGarden(anchor);
+            burst(anchor.x, anchor.y - 4, '#8a6a45', 18, 90);
+            toast('The garden moves.', 'That ground was never going to grow anything. He carries every bed to a clearing that will, and puts them all back in one row.');
+            return;
+          }
+        }
+        if (thin && movePlot(pl)) {
+          if (knew) toast('A better patch.', 'He looks at the ground before he plants now. This one is darker and deeper, and it sits where the rain collects.');
+          else toast('A better patch.', 'That ground would not grow anything. This ground, a short walk off, might.');
+          return;
+        }
+        if (!pl.failed) {
+          // thin, but there is nothing better within reason. He leaves it in.
+          pl.checked = true;
+          note('thin-bed', 'Thin ground.', 'Not a good bed, but the best this corner of the island is offering. He leaves it and hopes.', '', 18);
+          saveRunSoon();
+          return;
+        }
+        burst(pl.x, pl.y - 4, '#a8997e', 10, 50);
+        removePlot(pl);
+        note('plot-gone', 'That bed is finished.', 'He turns the dead ground back over and counts the seed lost.', '', 14);
+        saveRunSoon();
+      });
+      return;
+    }
     if (pl.ripe) {
       startAction(1.2, 'harvesting', () => {
         addItem('grain', 3);
@@ -1143,10 +1491,25 @@
     const rain = G.weather.kind === 'rain' || G.weather.kind === 'storm';
     const light = 1 - nightAmount(G.dayFrac) * 0.75;
     for (const pl of G.plots) {
+      if (pl.soil == null) pl.soil = soilAt(pl.x, pl.y);
       if (pl.ripe) continue;
       if (rain) pl.water = 1;
       else pl.water = Math.max(0, pl.water - dt * 0.0032);
-      pl.growth += dt * light * (0.35 + pl.water * 1.05);
+      if (pl.failed) continue;
+      if (pl.soil < SOIL_DEAD) {
+        // it comes up, and then it just stops, and goes yellow
+        pl.bad = (pl.bad || 0) + dt;
+        pl.growth += dt * light * 0.06;
+        if (pl.bad > 11) {
+          pl.failed = true;
+          note('wilt', 'The garden is not taking.', 'The shoots came up yellow and stopped. Something under this patch of ground is not soil.', '', 26);
+          think('the ground here is wrong.');
+          saveRunSoon();
+        }
+        continue;
+      }
+      pl.bad = 0;
+      pl.growth += dt * light * (0.35 + pl.water * 1.05) * (0.6 + pl.soil * 0.8);
       if (pl.growth >= 55 && !pl.ripe) {
         pl.ripe = true;
         note('ripe', 'The garden is ready.', 'The grain has gone gold and heavy. He did that.', '', 20);
@@ -1861,8 +2224,10 @@
       G.ambition = rec;
       if (make.build) {
         const site = siteFor(make.build);
+        if (site && !sameLand(site.x, site.y)) return false;
         if (site && Math.hypot(site.x - G.player.x, site.y - G.player.y) > 48) {
           say('finding ground for a ' + (BUILDS[make.build] || { label: 'build' }).label);
+          G.pendingSite = site;
           goToSite(site, make);
           return true;
         }
@@ -2011,6 +2376,12 @@
     if (!G.onIslet) {
       const ripe = G.plots.find((pl) => pl.ripe);
       if (ripe) { say('the garden has come in'); return goToPlot(ripe); }
+      const dead = G.plots.find((pl) => pl.failed);
+      if (dead) { say('something is wrong with the garden'); return goToPlot(dead); }
+      if (G.learned.has('soil')) {
+        const wrong = G.plots.find((pl) => !pl.ripe && !pl.checked && soilAt(pl.x, pl.y) < SOIL_GOOD);
+        if (wrong) { say('this bed is in the wrong place'); return goToPlot(wrong); }
+      }
       if ((G.tools.bucket || 0) > 0) {
         const dry = G.plots.find((pl) => pl.water < 0.24 && !pl.ripe);
         if (dry) { say('watering the garden'); return goToPlot(dry); }
@@ -2661,28 +3032,171 @@
     ctx.restore();
   }
 
+  // the island's own ground: pale scoured patches where nothing takes, and dark
+  // rich ones that everything wants to grow in. No label, no marker, no hint.
+  function drawSoil() {
+    for (const p of G.soilPatches || []) {
+      if (!inView(p.x, p.y, p.r + 70)) continue;
+      const barren = p.kind === 'barren';
+      ctx.save();
+      const grad = ctx.createRadialGradient(p.x, p.y, p.r * 0.12, p.x, p.y, p.r);
+      if (barren) {
+        grad.addColorStop(0, 'rgba(188, 169, 124, 0.88)');
+        grad.addColorStop(0.5, 'rgba(194, 178, 136, 0.6)');
+        grad.addColorStop(1, 'rgba(200, 192, 158, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(60, 96, 50, 0.4)');
+        grad.addColorStop(0.6, 'rgba(64, 102, 52, 0.2)');
+        grad.addColorStop(1, 'rgba(68, 108, 54, 0)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, p.r, p.r * 0.78, p.seed || 0, 0, TAU);
+      ctx.fill();
+
+      const n = Math.round(p.r / 9);
+      for (let i = 0; i < n; i++) {
+        const a = (i * 2.399 + (p.seed || 0)) % TAU;
+        const rr = Math.sqrt((i + 0.5) / n) * p.r * 0.84;
+        const x = p.x + Math.cos(a) * rr;
+        const y = p.y + Math.sin(a) * rr * 0.78;
+        if (barren) {
+          ctx.strokeStyle = 'rgba(112, 96, 70, ' + (0.2 + (i % 3) * 0.08) + ')';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(a * 3) * 13, y + Math.sin(a * 2) * 5);
+          ctx.stroke();
+          if (i % 3 === 0) {
+            // a few dry stems, so the patch reads as ground that gave up
+            ctx.strokeStyle = 'rgba(170, 154, 108, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x + 3, y + 2);
+            ctx.lineTo(x + 5, y - 4);
+            ctx.stroke();
+          }
+          if (i % 4 === 0) {
+            ctx.fillStyle = 'rgba(168, 164, 150, 0.55)';
+            ctx.beginPath(); ctx.ellipse(x, y, 2.4, 1.5, a, 0, TAU); ctx.fill();
+          }
+        } else {
+          ctx.fillStyle = 'rgba(50, 82, 42, ' + (0.16 + (i % 3) * 0.06) + ')';
+          ctx.beginPath(); ctx.ellipse(x, y, 4.4, 2.4, a, 0, TAU); ctx.fill();
+          if (i % 5 === 0) {
+            ctx.fillStyle = 'rgba(238, 230, 168, 0.5)';
+            ctx.beginPath(); ctx.arc(x, y - 2, 1.3, 0, TAU); ctx.fill();
+          }
+        }
+      }
+
+      if (barren) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i * 1.9 + (p.seed || 0)) % TAU;
+          const rr = p.r * (0.3 + i * 0.12);
+          const x = p.x + Math.cos(a) * rr;
+          const y = p.y + Math.sin(a) * rr * 0.78;
+          ctx.fillStyle = '#aeac9f';
+          ctx.beginPath(); ctx.ellipse(x, y, 4.2, 2.8, a, 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.beginPath(); ctx.ellipse(x - 1, y - 1, 2, 1.3, a, 0, TAU); ctx.fill();
+        }
+      } else {
+        // a little wild clover, where the ground is good
+        ctx.strokeStyle = 'rgba(122, 160, 98, 0.5)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 6; i++) {
+          const a = (i * 2.1 + (p.seed || 0)) % TAU;
+          const rr = p.r * (0.25 + i * 0.1);
+          const x = p.x + Math.cos(a) * rr;
+          const y = p.y + Math.sin(a) * rr * 0.78;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 2, y - 4); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // the ground around a man's fire gets worn, and there are lines between the
+  // things he uses every day
+  function drawYard() {
+    if (!G.home) return;
+    const h = G.home;
+    if (!inView(h.x, h.y, 280)) return;
+    ctx.save();
+    const g = ctx.createRadialGradient(h.x, h.y, 10, h.x, h.y, 190);
+    g.addColorStop(0, 'rgba(198, 174, 126, 0.28)');
+    g.addColorStop(0.5, 'rgba(188, 168, 124, 0.13)');
+    g.addColorStop(1, 'rgba(188, 168, 124, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(h.x, h.y, 196, 138, 0, 0, TAU); ctx.fill();
+
+    const marks = [G.garden, buildAt('well'), buildAt('granary')].filter(Boolean);
+    ctx.strokeStyle = 'rgba(176, 154, 112, 0.2)';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    for (const m of marks) {
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y + 16);
+      ctx.quadraticCurveTo((h.x + m.x) / 2 + 14, (h.y + m.y) / 2 + 8, m.x, m.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawPlots() {
     for (const pl of G.plots) {
       if (!inView(pl.x, pl.y, 120)) continue;
+      const q = pl.soil == null ? 0.6 : pl.soil;
+      const failed = !!pl.failed;
+      const thin = q < SOIL_DEAD;
       ctx.save();
       ctx.translate(pl.x, pl.y);
       ctx.rotate(-0.05);
       ctx.fillStyle = 'rgba(30, 45, 40, 0.14)';
       ctx.beginPath(); ctx.ellipse(0, 2, 31, 12, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = pl.water > 0.5 ? '#8a6a45' : '#9a7a55';
+      ctx.fillStyle = failed ? '#a99a7b' : thin ? '#9c8a68' : q < SOIL_GOOD ? '#7f5f3d' : '#6d5237';
       ctx.beginPath(); ctx.roundRect(-26, -15, 52, 30, 6); ctx.fill();
-      ctx.strokeStyle = 'rgba(72, 54, 36, 0.5)';
+      ctx.strokeStyle = failed ? 'rgba(96, 84, 62, 0.62)' : 'rgba(58, 42, 26, 0.45)';
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(104, 78, 50, 0.5)';
+      ctx.strokeStyle = 'rgba(96, 72, 46, 0.17)';
       for (let i = -2; i <= 2; i++) {
         ctx.beginPath(); ctx.moveTo(-22, i * 5); ctx.lineTo(22, i * 5); ctx.stroke();
       }
-      const g = pl.ripe ? 1 : clamp(pl.growth / 55, 0, 1);
+      // a little clod and crumb, so it reads as earth and not as a crate
+      ctx.fillStyle = failed ? 'rgba(198, 184, 150, 0.45)' : 'rgba(58, 42, 26, 0.2)';
+      for (let i = 0; i < 7; i++) {
+        ctx.beginPath();
+        ctx.ellipse(-20 + ((i * 37) % 42), -10 + ((i * 23) % 22), 1.6, 1.1, i, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255, 238, 200, 0.09)';
+      ctx.beginPath(); ctx.roundRect(-26, -15, 52, 6, 5); ctx.fill();
+      if (thin || failed) {
+        // grit in ground that is mostly not ground
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = 'rgba(180, 175, 158, 0.6)';
+          ctx.beginPath(); ctx.ellipse(-16 + i * 8, -7 + (i % 2) * 10, 2.2, 1.4, i, 0, TAU); ctx.fill();
+        }
+      }
+      const grow = pl.ripe ? 1 : clamp(pl.growth / 55, 0, 1);
       for (let i = 0; i < 5; i++) {
         const px = -17 + i * 8.6;
-        const ph = 5 + g * 21;
-        ctx.strokeStyle = pl.ripe ? '#c6a659' : '#7fa055';
+        if (failed) {
+          const droop = Math.sin(G.time * 0.8 + i) * 1.1;
+          ctx.strokeStyle = 'rgba(172, 158, 100, ' + (0.75 + 0.15 * Math.sin(G.time + i)) + ')';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(px, -4);
+          ctx.quadraticCurveTo(px + 4, -7, px + 5 + droop, -10);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(190, 178, 116, 0.8)';
+          ctx.beginPath(); ctx.ellipse(px + 5 + droop, -10, 1.8, 1.1, 0.6, 0, TAU); ctx.fill();
+          continue;
+        }
+        const ph = 5 + grow * 21;
+        ctx.strokeStyle = pl.ripe ? '#c6a659' : q < SOIL_GOOD ? '#94a862' : '#7fa055';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(px, -4);
@@ -2695,10 +3209,18 @@
             ctx.ellipse(px + Math.sin(G.time + i) * 2.4 + (k - 1) * 2.2, -ph + 2 + k * 1.5, 1.7, 2.6, 0.4, 0, TAU);
             ctx.fill();
           }
-        } else if (g > 0.25 && i % 2 === 0) {
+        } else if (grow > 0.25 && i % 2 === 0) {
           ctx.fillStyle = 'rgba(139, 173, 96, 0.85)';
           ctx.beginPath(); ctx.ellipse(px + 3, -ph * 0.6, 3.2, 1.7, -0.5, 0, TAU); ctx.fill();
         }
+      }
+      if (failed) {
+        // sun-baked cracks in a bed that never took
+        ctx.strokeStyle = 'rgba(92, 78, 56, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-18, 7); ctx.lineTo(-7, 2); ctx.lineTo(2, 7); ctx.lineTo(12, 1); ctx.lineTo(20, 6);
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -2828,6 +3350,8 @@
       ctx.restore();
     }
 
+    drawSoil();
+    drawYard();
     drawPond();
 
     ctx.save();
@@ -4232,7 +4756,14 @@
 
     const homes = [];
     for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon']) {
-      if (hasBuild(type)) homes.push('<span class="homechip">' + esc((BUILDS[type] || {}).label || type) + '</span>');
+      if (!hasBuild(type)) continue;
+      if (type === 'shelter' && hasBuild('hut')) continue;
+      let label = (BUILDS[type] || {}).label || type;
+      if (type === 'plot') {
+        const q = G.plots.reduce((a, pl) => a + (pl.soil == null ? soilAt(pl.x, pl.y) : pl.soil), 0) / Math.max(1, G.plots.length);
+        label += ' · ' + soilWord(q);
+      }
+      homes.push('<span class="homechip">' + esc(label) + '</span>');
     }
     if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
     els.journalSub.innerHTML = countLearned() + ' of ' + INSIGHTS.length +
@@ -4375,7 +4906,7 @@
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 2,
+        v: 3,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
@@ -4392,7 +4923,12 @@
           drying: s.drying || 0, dried: s.dried || 0,
           readyAt: s.readyAt ? Math.max(0, Math.round(s.readyAt - G.time)) : 0,
         })),
-        plots: G.plots.map((pl) => ({ x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe })),
+        plots: G.plots.map((pl) => ({
+          x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe,
+          failed: !!pl.failed, bad: pl.bad || 0, soil: pl.soil,
+        })),
+        home: G.home,
+        garden: G.garden,
         onIslet: G.onIslet,
         seenIslet: G.seenIslet,
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
@@ -4404,7 +4940,7 @@
   function loadRun() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2) || !data.learned) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3) || !data.learned) return false;
     if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
 
     G.started = true;
@@ -4440,7 +4976,12 @@
       x: pl.x, y: pl.y, growth: pl.growth || 0,
       water: pl.water == null ? 0.5 : pl.water,
       ripe: !!pl.ripe, sown: 'grain', seed: 0,
+      failed: !!pl.failed, bad: pl.bad || 0,
+      soil: typeof pl.soil === 'number' ? pl.soil : soilAt(pl.x, pl.y),
     }));
+    // an older run has no yard yet: his first roof, or his first fire, is home
+    G.home = data.home || (buildAt('hut') || buildAt('shelter') || (G.fires[0] ? { x: G.fires[0].x, y: G.fires[0].y } : null));
+    G.garden = data.garden || null;
     if (data.v === 1) {
       for (const s of G.shelters) G.structures.push({ type: s.hut ? 'hut' : 'shelter', x: s.x, y: s.y, seed: s.seed || 0 });
       for (const f of G.fires) G.structures.push({ type: f.hearth ? 'hearth' : 'fire', x: f.x, y: f.y - 2, seed: f.seed || 0 });
@@ -4481,10 +5022,14 @@
     G.tools = zeroTools();
     G.structures = [];
     G.plots = [];
+    G.home = null;
+    G.garden = null;
+    G.soilPatches = [];
     G.onIslet = false;
     G.seenIslet = false;
     G.voyageTimer = 0;
     G.pendingRec = null;
+    G.pendingSite = null;
     G.trail = [];
     G.walked = 0;
     G.comfort = 0;
