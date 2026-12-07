@@ -205,7 +205,57 @@
         },
       },
     },
+    fire: {
+      insight: 'fire',
+      start: 'made',
+      claims: {
+        made: {
+          text: 'a fire is a thing, once made. It sits there being a fire.',
+          sure: 0.62,
+        },
+        fuel: {
+          text: 'a fire eats. It will keep eating for as long as it is given wood.',
+          sure: 0.48,
+        },
+        fire: {
+          text: 'fire is not a thing he made. It is a thing he keeps.',
+          sure: 0.9,
+        },
+      },
+    },
+    roof: {
+      insight: 'roof',
+      start: 'ground',
+      claims: {
+        ground: {
+          text: 'the cold comes up out of the earth. Sleep off the ground and it cannot reach him.',
+          sure: 0.5,
+        },
+        above: {
+          text: 'it is not the ground. It comes down out of the sky. He needs something over his head.',
+          sure: 0.5,
+        },
+        roof: {
+          text: 'a roof is a thing he builds, not a thing he finds.',
+          sure: 0.9,
+        },
+      },
+    },
   };
+
+  // ---------------------------------------------------------------- feelings
+  // Not a mood bar. A passing state, named by whatever caused it, that changes
+  // how he moves and how fast he spends himself. Fear is ambient and builds on
+  // its own; the rest are moments.
+  const MOODS = {
+    joy:    { label: 'delighted',  move: 1.06 },
+    wonder: { label: 'struck',     move: 1 },
+    worry:  { label: 'uneasy',     move: 1.24 },
+    fear:   { label: 'frightened', move: 1.8 },
+    sad:    { label: 'low',        move: 0.92 },
+  };
+  const MOOD_RANK = { fear: 4, wonder: 3, worry: 2, joy: 1, sad: 1 };
+  const WEAR_CELL = 44;
 
   // what each kind of thing is called in his head, and how curious it makes him
   const NOVELTY = {
@@ -283,13 +333,20 @@
     tools: zeroTools(),
     learned: new Set(),
     beliefs: {},
+    mood: null,
+    fear: 0,
+    sitUntil: 0,
+    wear: {},
+    monoAwed: false,
+    isletAwed: false,
+    fearSaid: 0,
     nodes: [],
     fires: [],
     shelters: [],
     deco: [],
     patches: [],
     particles: [],
-    player: { x: 0, y: 0, walk: 0, facing: 1, moving: false },
+    player: { x: 0, y: 0, walk: 0, facing: 1, moving: false, exert: 1 },
     cam: { x: 0, y: 0 },
     spawn: { x: 0, y: 0 },
     action: null,
@@ -731,6 +788,7 @@
     G.tools[tool] -= 1;
     if (G.tools[tool] <= 0) {
       G.tools[tool] = 0;
+      feel('sad', 4, 'the tool gave out');
       note('broke-' + tool, 'The ' + tool + ' gives out.', 'It was good while it lasted.', '', 4);
     }
     refreshPockets();
@@ -749,6 +807,7 @@
       if (b) { b.claim = id; b.sure = 0.92; }
     }
     toast('Understanding · ' + ins.title, ins.text, 'insight');
+    feel('joy', 7, 'understanding');
     burst(G.player.x, G.player.y - 22, '#f2dd9a', 16, 90);
     refreshJournal();
     refreshCraft();
@@ -782,7 +841,7 @@
     const def = BELIEFS[id];
     if (!def) return null;
     if (!G.beliefs[id]) {
-      G.beliefs[id] = { claim: def.start, sure: def.claims[def.start].sure, tests: 0 };
+      G.beliefs[id] = { claim: def.start, sure: def.claims[def.start].sure, tests: 0, formed: 0 };
     }
     return G.beliefs[id];
   }
@@ -800,6 +859,7 @@
     b.claim = claim;
     b.sure = def.claims[claim].sure;
     b.tests = 0;
+    b.formed = G.time;
     refreshJournal();
     saveRunSoon();
   }
@@ -819,6 +879,93 @@
     const claim = def.claims[b.claim];
     if (!claim) return '';
     return 'He believes: ' + claim.text + ' ' + sureWord(b.sure);
+  }
+
+  // ---------------------------------------------------------------- feeling
+  function feel(kind, secs, why) {
+    const m = MOODS[kind];
+    if (!m) return;
+    if (G.mood && G.mood.t > 0 && (MOOD_RANK[G.mood.kind] || 0) > (MOOD_RANK[kind] || 0)) return;
+    G.mood = { kind, why: why || '', t: secs || 6 };
+  }
+
+  function moodWord() {
+    if (G.mood) return MOODS[G.mood.kind].label;
+    if (G.fear >= 0.7) return 'frightened';
+    if (G.fear >= 0.4) return 'uneasy';
+    return 'steady';
+  }
+
+  // how fast he is willing to move right now
+  function moveFactor() {
+    if (G.fear >= 0.72) return 1.8;
+    if (G.fear >= 0.4 || (G.mood && G.mood.kind === 'worry')) return 1.26;
+    if (G.mood) return MOODS[G.mood.kind].move;
+    return 1;
+  }
+
+  // something to stop and look at. He sits, the clock runs, the view is the point.
+  function sitFor(secs, why) {
+    if (G.cold || G.action || G.time < G.sitUntil) return;
+    G.sitUntil = G.time + secs;
+    G.plan = null;
+    G.spirit = clamp(G.spirit + 3, 0, 100);
+    say(why || 'sitting, taking it in');
+    feel('wonder', secs + 2, why || 'the view');
+  }
+
+  // worn ground: where he keeps walking becomes easier walking
+  function wearKey(x, y) { return Math.floor(x / WEAR_CELL) + ',' + Math.floor(y / WEAR_CELL); }
+  function wearAt(x, y) { return G.wear[wearKey(x, y)] || 0; }
+  function addWear(x, y, amt) {
+    const k = wearKey(x, y);
+    const before = G.wear[k] || 0;
+    const w = Math.min(1, before + amt);
+    G.wear[k] = w;
+    if (before < 0.8 && w >= 0.8 && !G.learned.has('path')) learn('path');
+  }
+
+  function updateFeelings(dt) {
+    if (G.mood) {
+      G.mood.t -= dt;
+      if (G.mood.t <= 0) G.mood = null;
+    }
+    const p = G.player;
+    const dark = nightAmount(G.dayFrac);
+    const home = homeAnchor();
+    let f = 0;
+    if (dark > 0.45) {
+      f += 0.42 * dark;
+      if (!nearWarmth()) f += 0.22 * dark;
+      if (dist2(p.x, p.y, home.x, home.y) > 760 * 760) f += 0.16;
+      if (wearAt(p.x, p.y) < 0.05) f += 0.14;
+    }
+    if (G.weather.kind === 'storm') f += indoorNow() ? 0.14 : 0.32;
+    if (G.onIslet) f += 0.2;
+    const mono = G.nodes.find((n) => n.type === 'monolith');
+    if (mono && dark > 0.4 && dist2(p.x, p.y, mono.x, mono.y) < 300 * 300) f += 0.26;
+    G.fear = lerp(G.fear, Math.min(1, f), dt * 0.7);
+
+    if (G.fear > 0.55 && G.time > (G.fearSaid || 0)) {
+      G.fearSaid = G.time + 26;
+      think(pickOne([
+        'not here. not in the dark.',
+        'he does not like this part of the island.',
+        'the dark has a lot of room in it.',
+      ]));
+    }
+
+    // something worth the trouble of stopping
+    if (mono && dark < 0.4 && !G.monoAwed && dist2(p.x, p.y, mono.x, mono.y) < 250 * 250) {
+      G.monoAwed = true;
+      sitFor(7, 'looking up at the humming stone');
+      think('it has been here longer than the trees.');
+    }
+    if (G.onIslet && !G.isletAwed) {
+      G.isletAwed = true;
+      sitFor(6, 'sitting on the far shore');
+      think('another shore. it is real.');
+    }
   }
 
   // ---------------------------------------------------------------- crafting
@@ -1204,8 +1351,11 @@
     if (type === 'fire') {
       G.fires.push({ x, y: y + 2, fuel: 170, maxFuel: 250, seed: s.seed });
       burst(x, y, '#f2a65a', 16, 100);
-      learn('fire');
       toast('Fire.', 'He made fire. It is small, and it is his.');
+      feel('joy', 7, 'a fire of his own');
+      // the first flame feels like a possession. Understanding comes when he
+      // finds out what it costs to keep one.
+      if (beliefOf('fire').claim !== 'made') learn('fire');
     } else if (type === 'hearth') {
       G.fires.push({ x, y: y + 2, fuel: 300, maxFuel: 360, seed: s.seed, hearth: true });
       burst(x, y, '#f2a65a', 18, 110);
@@ -1596,6 +1746,7 @@
         const limit = beliefClaim('soil') === 'technique' ? 7.5 : 11;
         if (pl.bad > limit) {
           pl.failed = true;
+          feel('sad', 5, 'the bed went yellow');
           note('wilt', 'The garden is not taking.', 'The shoots came up yellow and stopped. Something under this patch of ground is not soil.', '', 26);
           think(beliefClaim('soil') === 'technique'
             ? 'not the seed, then. it is the ground.'
@@ -1843,6 +1994,7 @@
         if ((G.inv.log || 0) > 0) takeItem('log', 1); else takeItem('stick', 1);
         f.fuel = Math.min(f.maxFuel, f.fuel + 95);
         burst(f.x, f.y - 10, '#f2a65a', 8, 50);
+        fireKept();
       });
     } else {
       note('warm', 'He warms his hands.', 'No fish to cook, no wood to burn.', '', 6);
@@ -2013,6 +2165,21 @@
       if (dist > Math.max(8, (G.plan.arrive || 40) * 0.6)) {
         dirX = dx / dist;
         dirY = dy / dist;
+        // a worn line pulls at him. If a path already goes roughly his way he
+        // takes it, because he knows it goes somewhere and the walking is easier.
+        if (G.plan.kind !== 'wander') {
+          const base = Math.atan2(dirY, dirX);
+          let bestA = base, bestScore = -Infinity;
+          for (const off of [0, -0.34, 0.34, -0.68, 0.68]) {
+            const a = base + off;
+            const wx = p.x + Math.cos(a) * 54, wy = p.y + Math.sin(a) * 54;
+            if (terrainAt(wx, wy) === 'water') continue;
+            const score = wearAt(wx, wy) * 1.6 + Math.cos(off) * 0.9;
+            if (score > bestScore) { bestScore = score; bestA = a; }
+          }
+          dirX = Math.cos(bestA);
+          dirY = Math.sin(bestA);
+        }
         if (dirX < -0.12) p.facing = -1;
         else if (dirX > 0.12) p.facing = 1;
       }
@@ -2020,7 +2187,9 @@
 
     const moving = dirX !== 0 || dirY !== 0;
     if (moving) {
-      const spd = 112;
+      const spd = 112 * moveFactor() * (1 + 0.16 * wearAt(p.x, p.y));
+      p.exert = spd / 112;
+      addWear(p.x, p.y, dt * 0.3);
       const nx = p.x + dirX * spd * dt;
       if (terrainAt(nx, p.y) !== 'water') p.x = nx;
       const ny = p.y + dirY * spd * dt;
@@ -2038,6 +2207,7 @@
       }
     }
     p.moving = moving;
+    if (!moving) p.exert = 1;
 
     // keep him out of trunks and boulders
     const ox = p.x, oy = p.y;
@@ -2484,6 +2654,15 @@
       }
     }
 
+    // when he is frightened he does not wander. He goes back to the light.
+    if (G.fear > 0.55) {
+      const light = nearestLitFire();
+      if (light && dist2(p.x, p.y, light.x, light.y) > 170 * 170) {
+        say('not out here. back to the light.');
+        return goToFire(light);
+      }
+    }
+
     // then the cold
     if (G.cold) {
       if (fire) {
@@ -2576,8 +2755,18 @@
       if ((G.inv.log || 0) > 0) takeItem('log', 1); else takeItem('stick', 1);
       f.fuel = Math.min(f.maxFuel, f.fuel + 95);
       burst(f.x, f.y - 10, '#f2a65a', 8, 50);
+      fireKept();
     });
     return true;
+  }
+
+  // he fed one and it lived. That is the understanding.
+  function fireKept() {
+    if (G.learned.has('fire')) return;
+    if (beliefOf('fire').claim !== 'fuel') return;
+    learn('fire');
+    toast('It comes back.', 'Wood, and attention, and the flame picks itself up. A fire is not made once. It is kept.');
+    feel('joy', 7, 'the fire came back');
   }
 
   function finishPlan() {
@@ -2609,6 +2798,13 @@
     }
 
     if (!G.started || G.overlay || G.sleepTimer || G.action) return;
+
+    // some things are worth stopping for
+    if (G.time < G.sitUntil) {
+      G.plan = null;
+      G.autoPause = 0.4;
+      return;
+    }
 
     const p = G.player;
 
@@ -2721,8 +2917,12 @@
   }
 
   function updateNeeds(dt) {
-    G.hunger = clamp(G.hunger - 0.20 * dt, 0, 100);
-    G.thirst = clamp(G.thirst - 0.30 * dt, 0, 100);
+    // moving faster spends him faster: hunger and thirst go with the effort, and a
+    // run costs spirit that a walk would not have cost him
+    const ex = G.player.exert || 1;
+    G.hunger = clamp(G.hunger - 0.20 * dt * ex, 0, 100);
+    G.thirst = clamp(G.thirst - 0.30 * dt * ex, 0, 100);
+    if (ex > 1.15) G.spirit = clamp(G.spirit - (ex - 1.15) * 1.6 * dt, 0, 100);
 
     const night = nightAmount(G.dayFrac) > 0.55;
     G.cold = night && !nearWarmth();
@@ -2739,7 +2939,24 @@
     }
 
     if (G.cold) {
-      if (!G.learned.has('roof') && G.spirit < 97) learn('roof');
+      // the first night out is a theory, and a wrong one. It is not the ground.
+      if (!G.learned.has('roof')) {
+        const b = beliefOf('roof');
+        if (!b.formed) {
+          b.formed = G.time;
+          startAction(1.1, 'piling dry grass', () => {
+            burst(G.player.x, G.player.y - 4, '#c3ac6b', 10, 55);
+          });
+          toast('A theory.', 'The cold is climbing up out of the earth. He piles dry grass and lies on it, off the ground, and waits to be warm.');
+          think('not the sky. the ground.');
+          feel('worry', 8, 'the cold');
+        } else if (G.time - b.formed > 9) {
+          holdBelief('roof', 'above');
+          toast('Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.');
+          feel('sad', 5, 'nothing over his head');
+          learn('roof');
+        }
+      }
       if (G.coldWarnedDay !== G.day) {
         G.coldWarnedDay = G.day;
         note('cold', 'The cold arrives.', 'It gets into his bones and starts asking questions.', '', 8);
@@ -2757,7 +2974,11 @@
     }
 
     // things he works out just by living here
-    if (!G.onIslet && terrainAt(G.player.x, G.player.y) === 'sand' && G.day >= 2 && !G.learned.has('sea')) learn('sea');
+    if (!G.onIslet && terrainAt(G.player.x, G.player.y) === 'sand' && G.day >= 2 && !G.learned.has('sea')) {
+      learn('sea');
+      sitFor(6, 'looking out at the sea');
+      think('it goes on. it actually goes on.');
+    }
     if (hasBuild('hut') && night && G.spirit < 74 && !G.learned.has('comfort')) learn('comfort');
     if (hasBuild('boat') && !G.learned.has('sail') && G.weather.wind > 0.55) learn('sail');
     if (G.day >= 3 && night && G.fires.length > 0 && !G.learned.has('signal')) learn('signal');
@@ -2779,7 +3000,17 @@
     for (const f of G.fires) {
       if (f.fuel > 0) {
         f.fuel = Math.max(0, f.fuel - dt * 0.55);
-        if (f.fuel === 0) note('firedout', 'The fire gutters out.', 'Only embers and a lesson about fuel.', '', 10);
+        if (f.fuel === 0) {
+          note('firedout', 'The fire gutters out.', 'Only embers and a lesson about fuel.', '', 10);
+          // the first flame was a possession. Watching it die is the lesson.
+          const b = beliefOf('fire');
+          if (!G.learned.has('fire') && b.claim === 'made') {
+            holdBelief('fire', 'fuel');
+            feel('sad', 7, 'the fire went out');
+            toast('A fire goes out.', 'It was not a thing he had. It was eating the whole time, and it has finished the wood. He did not know it had to be fed.');
+            think('it was hungry and he did not notice.');
+          }
+        }
         if (Math.random() < dt * 4) {
           G.particles.push({ x: f.x + mr(-8, 8), y: f.y - 16, vx: mr(-6, 6), vy: mr(-38, -20), life: mr(0.5, 1.1), max: 1.1, color: '#ffb765', size: mr(1, 2.2), grav: -12 });
         }
@@ -2902,6 +3133,7 @@
     updatePlayer(dt);
     updateAction(dt);
     updateNeeds(dt);
+    updateFeelings(dt);
     updateNodes();
     updateFires(dt);
     updateStructures(dt);
@@ -2961,6 +3193,7 @@
     drawWater();
     drawIsland();
     drawClouds();
+    drawWear();
     drawTrail();
     drawDeco();
     drawPlots();
@@ -3125,6 +3358,33 @@
     ctx.strokeStyle = 'rgba(206, 186, 138, 0.16)';
     ctx.lineWidth = 6;
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // the ground he keeps crossing, worn pale by the crossing. He walks it because
+  // it is there, and it is quicker because he walks it.
+  function drawWear() {
+    ctx.save();
+    for (const k in G.wear) {
+      const w = G.wear[k];
+      if (w < 0.16) continue;
+      const parts = k.split(',');
+      const x = (Number(parts[0]) + 0.5) * WEAR_CELL;
+      const y = (Number(parts[1]) + 0.5) * WEAR_CELL;
+      if (!inView(x, y, 50)) continue;
+      const a = Math.min(0.22, 0.04 + w * 0.17);
+      ctx.fillStyle = 'rgba(138, 108, 68, ' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 27 + w * 7, 19 + w * 5, 0, 0, TAU);
+      ctx.fill();
+      if (w > 0.55) {
+        // the middle of a path gets packed and pale
+        ctx.fillStyle = 'rgba(120, 93, 58, ' + (0.06 * w).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 11 + w * 4, 6 + w * 3, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -4863,7 +5123,7 @@
     }
     if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
     els.journalSub.innerHTML = countLearned() + ' of ' + INSIGHTS.length +
-      ' understandings · comfort ' + G.comfort + ' · ' + weatherWord() +
+      ' understandings · comfort ' + G.comfort + ' · ' + weatherWord() + ' · ' + moodWord() +
       '<span class="homes">' + homes.join('') + '</span>';
 
     const chapters = [
@@ -5002,13 +5262,19 @@
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 4,
+        v: 5,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
         inv: G.inv, tools: G.tools,
         learned: [...G.learned],
         beliefs: G.beliefs,
+        wear: Object.keys(G.wear || {}).map((k) => {
+          const w = G.wear[k];
+          if (w < 0.08) return null;
+          const parts = k.split(',');
+          return [Number(parts[0]), Number(parts[1]), Math.round(w * 100) / 100];
+        }).filter(Boolean),
         decided: G.decided,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
@@ -5037,7 +5303,7 @@
   function loadRun() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4) || !data.learned) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5) || !data.learned) return false;
     if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
 
     G.started = true;
@@ -5056,8 +5322,15 @@
       if (!def) continue;
       const b = data.beliefs[k] || {};
       const claim = def.claims[b.claim] ? b.claim : def.start;
-      G.beliefs[k] = { claim, sure: typeof b.sure === 'number' ? b.sure : def.claims[claim].sure, tests: b.tests || 0 };
+      G.beliefs[k] = { claim, sure: typeof b.sure === 'number' ? b.sure : def.claims[claim].sure, tests: b.tests || 0, formed: 0 };
     }
+    // a theory he was in the middle of testing re-arms rather than resuming a
+    // clock that no longer means anything
+    if (G.beliefs.roof && !G.learned.has('roof')) G.beliefs.roof.formed = G.time;
+    G.wear = {};
+    (data.wear || []).forEach((w) => {
+      if (Array.isArray(w) && w.length === 3) G.wear[w[0] + ',' + w[1]] = clamp(w[2], 0, 1);
+    });
     G.decided = !!data.decided;
     G.player.x = data.px; G.player.y = data.py; G.player.facing = data.facing || 1;
     G.cam.x = data.px; G.cam.y = data.py;
@@ -5137,6 +5410,13 @@
     G.pendingSite = null;
     G.trail = [];
     G.walked = 0;
+    G.wear = {};
+    G.mood = null;
+    G.fear = 0;
+    G.sitUntil = 0;
+    G.monoAwed = false;
+    G.isletAwed = false;
+    G.fearSaid = 0;
     G.comfort = 0;
     G.weather = { kind: 'clear', t: 0, next: 90, wind: 0.4 };
     G.learned = new Set();
