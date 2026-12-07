@@ -24,14 +24,16 @@
   const wr = (a, b) => a + (b - a) * wrng();
   const wrpick = (arr) => arr[Math.floor(wrng() * arr.length)];
   const mr = (a, b) => a + Math.random() * (b - a);
+  const zeroTools = () => { const t = {}; for (const k in TOOL_DEF) t[k] = 0; return t; };
 
   // ---------------------------------------------------------------- world constants
   const CX = 1400, CY = 1000, RX = 1200, RY = 820;
   const WORLD_W = 2800, WORLD_H = 2000;
   const POND = { x: 990, y: 1320, rx: 190, ry: 130 };
   const MONO = { x: 2085, y: 585 };
+  const ISLET = { x: 2390, y: 415, rx: 215, ry: 172 };
   const DAY = 300;          // seconds in a full day
-  const ENDING_AT = 12;     // understandings needed for the stone to open
+  const ENDING_AT = 20;     // understandings needed for the stone to open
 
   // ---------------------------------------------------------------- items
   const ITEMS = {
@@ -46,6 +48,54 @@
     tinder:   { name: 'dry grass',   color: '#c3ac6b' },
     fish:     { name: 'fish',        color: '#8ab7c9', food: 13 },
     cooked:   { name: 'cooked fish', color: '#d99a5b', food: 38 },
+    plank:    { name: 'plank',       color: '#b58a5c' },
+    rope:     { name: 'rope',        color: '#b7a171' },
+    clay:     { name: 'clay',        color: '#b07f63' },
+    reed:     { name: 'reeds',       color: '#9bb06e' },
+    shell:    { name: 'shells',      color: '#e6cdb7' },
+    seed:     { name: 'seeds',       color: '#d9c07c' },
+    grain:    { name: 'grain',       color: '#d6b76a', food: 8 },
+    veg:      { name: 'greens',      color: '#7ca959', food: 15 },
+    dried:    { name: 'dried fish',  color: '#c08a5a', food: 30 },
+    stew:     { name: 'stew',        color: '#c98d52', food: 58 },
+    bread:    { name: 'bread',       color: '#d9b579', food: 46 },
+    obsidian: { name: 'obsidian',    color: '#3b3d4a' },
+  };
+
+  // tools are not inventory: each is a thing in his hands with a life of its own
+  const TOOL_DEF = {
+    axe:    { name: 'axe',    dur: 9 },
+    spear:  { name: 'spear',  dur: 7 },
+    knife:  { name: 'knife',  dur: 14 },
+    hoe:    { name: 'hoe',    dur: 12 },
+    pick:   { name: 'pick',   dur: 12 },
+    hammer: { name: 'hammer', dur: 16 },
+    bucket: { name: 'bucket', dur: 40 },
+    rod:    { name: 'rod',    dur: 10 },
+    torch:  { name: 'torch',  dur: 30 },
+  };
+
+  // what a built thing is, and how much of the world it changes around it
+  const BUILDS = {
+    fire:    { label: 'fire',        r: 150 },
+    shelter: { label: 'lean-to',     r: 135, indoor: true },
+    hut:     { label: 'hut',         r: 190, indoor: true },
+    bed:     { label: 'bed',         r: 44 },
+    hearth:  { label: 'hearth',      r: 215, fire: true, indoor: true },
+    well:    { label: 'well',        r: 95, water: true },
+    plot:    { label: 'garden',      r: 52, farm: true },
+    granary: { label: 'granary',     r: 80 },
+    rack:    { label: 'drying rack', r: 72 },
+    oven:    { label: 'oven',        r: 120 },
+    chest:   { label: 'chest',       r: 46 },
+    table:   { label: 'table',       r: 50 },
+    lamp:    { label: 'lamp',        r: 165, light: true },
+    fence:   { label: 'fence',       r: 46 },
+    dock:    { label: 'dock',        r: 95, water: true },
+    raft:    { label: 'raft',        r: 70, water: true, sea: true },
+    boat:    { label: 'boat',        r: 90, water: true, sea: true },
+    sail:    { label: 'sailboat',    r: 90, water: true, sea: true },
+    beacon:  { label: 'signal fire', r: 130, signal: true },
   };
 
   const INSIGHTS = [
@@ -66,6 +116,27 @@
     { id: 'notFood',  title: 'Not food',         text: 'Some mushrooms are a lesson, not a meal.' },
     { id: 'kindness', title: 'Small kindness',   text: 'The crab remembers being fed.' },
     { id: 'monolith', title: 'The humming stone',text: 'It knows he was not born here. It is waiting to see what he becomes.' },
+
+    { id: 'walls',     ch: 'settling', title: 'Walls',           text: 'Split a log and it lies flat. Flat things stack into walls.' },
+    { id: 'comfort',   ch: 'settling', title: 'Comfort',         text: 'A roof stops the wind. A bed stops the ache.' },
+    { id: 'water',     ch: 'settling', title: 'Carrying water',  text: 'A pot can carry the pool to wherever he is.' },
+    { id: 'clay',      ch: 'settling', title: 'Clay',            text: 'The bank by the pool is soft and takes a shape. Fire makes it keep it.' },
+    { id: 'grain',     ch: 'settling', title: 'Wild grain',      text: 'The tall grass by the rocks has fat seeds on it. Seeds are next month, if he is careful.' },
+    { id: 'harvest',   ch: 'settling', title: 'A harvest',       text: 'What he plants, he can eat. The island does not have to be found. It can be made.' },
+    { id: 'preserve',  ch: 'settling', title: 'Keeping food',    text: 'Smoke and moving air dry a fish into something that waits.' },
+    { id: 'path',      ch: 'settling', title: 'A worn path',     text: 'His feet have started to make a line across the grass. The island knows him now.' },
+
+    { id: 'sea',       ch: 'a life',   title: 'The sea is crossable', text: 'The water is not a wall. It is a road with no marks on it.' },
+    { id: 'boat',      ch: 'a life',   title: 'A boat',          text: 'Logs lashed together hold a man. The sea stops being the edge of the world.' },
+    { id: 'voyage',    ch: 'a life',   title: 'Another shore',   text: 'There is a second island. He is not the only thing out here.' },
+    { id: 'sail',      ch: 'a life',   title: 'A sail',          text: 'The wind is going somewhere. He could go with it.' },
+    { id: 'signal',    ch: 'a life',   title: 'A signal',        text: 'A fire on the hill can be seen from very far away.' },
+    { id: 'home',      ch: 'a life',   title: 'A home',          text: 'Walls, a bed, a fire that is not going out. He has made a place, not just a shelter.' },
+    { id: 'lamp',      ch: 'a life',   title: 'Light at night',  text: 'A small flame in a clay dish makes the dark smaller.' },
+    { id: 'wellwater', ch: 'a life',   title: 'A well',          text: 'Water where he lives, instead of a walk to it.' },
+    { id: 'obsidian',  ch: 'a life',   title: 'Black glass',     text: 'Volcanic glass breaks sharper than any stone. Almost too sharp to hold.' },
+    { id: 'bread',     ch: 'a life',   title: 'Bread',           text: 'Grain, crushed and wet and baked. It is a different kind of eating.' },
+    { id: 'stew',      ch: 'a life',   title: 'A proper meal',   text: 'Everything good in one pot, and time to let it argue.' },
   ];
 
   // an idea that arrives a little after the understanding does
@@ -87,6 +158,25 @@
     notFood: 'his mouth remembers for him.',
     kindness: 'the crab follows him now.',
     monolith: 'something here has been waiting.',
+    walls: 'flat wood stacks.',
+    comfort: 'sleeping well is not the same as sleeping.',
+    water: 'the pool could come with him.',
+    clay: 'wet clay remembers his thumbs.',
+    grain: 'seeds are a promise about next month.',
+    harvest: 'he could grow his own island.',
+    preserve: 'food could wait.',
+    path: 'he has been this way before.',
+    sea: 'there is more out there, and it is not far.',
+    boat: 'the sea is a road.',
+    voyage: 'someone else made a shore too.',
+    sail: 'the wind is free.',
+    signal: 'someone might be looking.',
+    home: 'this is a place now.',
+    lamp: 'the dark is only a size problem.',
+    wellwater: 'no more walks for water.',
+    obsidian: 'glass that cuts better than stone.',
+    bread: 'grain is not only for birds.',
+    stew: 'a pot makes a meal out of a handful.',
   };
 
   // what each kind of thing is called in his head, and how curious it makes him
@@ -102,14 +192,53 @@
     fish:     { insight: 'fish',     label: 'the shallows',      cue: 18 },
     tree:     { insight: 'hands',    label: 'a tree',            cue: 118 },
     monolith: { insight: 'monolith', label: 'the humming stone', cue: 128 },
+    clay:     { insight: 'clay',     label: 'the clay bank',     cue: 36 },
+    reed:     { insight: null,       label: 'the reeds',         cue: 26 },
+    wheat:    { insight: 'grain',    label: 'the wild grain',    cue: 34 },
+    shell:    { insight: null,       label: 'a shell',           cue: 18 },
+    obsidian: { insight: 'obsidian', label: 'black glass',       cue: 54 },
+    palm:     { insight: null,       label: 'a palm',            cue: 40 },
   };
 
   const RECIPES = [
-    { id: 'sharp',   name: 'Knap a sharp stone', cost: { stone: 2 },               out: { sharp: 1 }, gate: 'stone' },
-    { id: 'axe',     name: 'Haft an axe',        cost: { sharp: 1, stick: 2, fiber: 1 }, tool: 'axe', dur: 9,  gate: 'cord' },
-    { id: 'spear',   name: 'Haft a spear',       cost: { sharp: 1, stick: 1, fiber: 1 }, tool: 'spear', dur: 7, gate: 'cord' },
-    { id: 'fire',    name: 'Make a fire',        cost: { stick: 2, tinder: 1, flint: 1 }, place: 'fire', gate: 'tinder' },
-    { id: 'shelter', name: 'Build a shelter',    cost: { log: 3, stick: 2, fiber: 2 }, place: 'shelter', gate: 'roof' },
+    // edges and binding
+    { id: 'sharp',   name: 'Knap a sharp stone',      cost: { stone: 2 },                       out: { sharp: 1 }, gate: 'stone' },
+    { id: 'rope',    name: 'Twist a rope',            cost: { fiber: 3 },                       out: { rope: 1 },  gate: 'cord' },
+    { id: 'axe',     name: 'Haft an axe',             cost: { sharp: 1, stick: 2, fiber: 1 },   tool: 'axe',      gate: 'cord' },
+    { id: 'spear',   name: 'Haft a spear',            cost: { sharp: 1, stick: 1, fiber: 1 },   tool: 'spear',    gate: 'cord' },
+    { id: 'knife',   name: 'Haft a knife',            cost: { sharp: 1, stick: 1, fiber: 1 },   tool: 'knife',    gate: 'cord' },
+    { id: 'hammer',  name: 'Make a hammer',           cost: { stone: 2, stick: 2, fiber: 2 },   tool: 'hammer',   gate: 'haft' },
+    { id: 'hoe',     name: 'Haft a hoe',              cost: { sharp: 1, stick: 2, fiber: 2 },   tool: 'hoe',      gate: 'haft' },
+    { id: 'pick',    name: 'Haft a pick',             cost: { sharp: 2, stick: 2, fiber: 2 },   tool: 'pick',     gate: 'haft' },
+    { id: 'rod',     name: 'Make a fishing rod',      cost: { stick: 2, fiber: 2, sharp: 1 },   tool: 'rod',      gate: 'fish' },
+    { id: 'torch',   name: 'Make a torch',            cost: { stick: 1, tinder: 1, fiber: 1 },  tool: 'torch',    gate: 'fire' },
+    { id: 'bucket',  name: 'Fire a clay pot',         cost: { clay: 3, tinder: 1 },             tool: 'bucket',   gate: 'clay' },
+    { id: 'plank',   name: 'Split a plank',           cost: { log: 1 },                         out: { plank: 2 }, gate: 'haft', needsTool: 'axe' },
+
+    // shelter and home
+    { id: 'fire',    name: 'Make a fire',             cost: { stick: 2, tinder: 1, flint: 1 },  build: 'fire',    gate: 'tinder' },
+    { id: 'shelter', name: 'Build a lean-to',         cost: { log: 3, stick: 2, fiber: 2 },     build: 'shelter', gate: 'roof' },
+    { id: 'hut',     name: 'Raise a hut',             cost: { plank: 6, log: 4, rope: 2 },      build: 'hut',     gate: 'walls',   needsTool: 'hammer' },
+    { id: 'bed',     name: 'Make a bed',              cost: { plank: 3, fiber: 4 },             build: 'bed',     gate: 'comfort', needsTool: 'hammer', needsBuild: 'hut' },
+    { id: 'hearth',  name: 'Build a hearth',          cost: { stone: 8, clay: 2 },              build: 'hearth',  gate: 'walls' },
+    { id: 'well',    name: 'Dig a well',              cost: { stone: 8, rope: 2, plank: 2 },    build: 'well',    gate: 'water',   needsTool: 'hammer', needsBuild: 'hut' },
+    { id: 'chest',   name: 'Build a chest',           cost: { plank: 4, rope: 1 },              build: 'chest',   gate: 'walls' },
+    { id: 'table',   name: 'Make a table',            cost: { plank: 2, stick: 2 },             build: 'table',   gate: 'comfort', needsTool: 'hammer', needsBuild: 'hut' },
+    { id: 'lamp',    name: 'Set a clay lamp',         cost: { clay: 1, tinder: 1, fiber: 1 },   build: 'lamp',    gate: 'clay' },
+
+    // eating better
+    { id: 'plot',    name: 'Break ground for a garden', cost: { seed: 2 },                     build: 'plot',    gate: 'grain',   needsTool: 'hoe' },
+    { id: 'rack',    name: 'Build a drying rack',     cost: { stick: 4, fiber: 2 },             build: 'rack',    gate: 'cook' },
+    { id: 'granary', name: 'Build a granary',         cost: { plank: 4, log: 4, rope: 2 },      build: 'granary', gate: 'harvest' },
+    { id: 'oven',    name: 'Build a stone oven',      cost: { stone: 10, clay: 4 },             build: 'oven',    gate: 'clay',    needsBuild: 'hearth' },
+    { id: 'fence',   name: 'Fence the garden',        cost: { stick: 6, rope: 2 },              build: 'fence',   gate: 'harvest' },
+
+    // the sea
+    { id: 'dock',    name: 'Build a dock',            cost: { log: 6, plank: 4, rope: 4 },      build: 'dock',    gate: 'sea',     needsTool: 'hammer' },
+    { id: 'raft',    name: 'Lash a raft',             cost: { log: 6, rope: 4 },                build: 'raft',    gate: 'sea',     needsBuild: 'dock' },
+    { id: 'boat',    name: 'Build a boat',            cost: { plank: 8, log: 4, rope: 6 },      build: 'boat',    gate: 'boat',    needsBuild: 'dock', needsTool: 'hammer' },
+    { id: 'sail',    name: 'Rig a sail',              cost: { rope: 4, fiber: 8, plank: 2 },    build: 'sail',    gate: 'sail',    needsBuild: 'boat', needsTool: 'hammer' },
+    { id: 'beacon',  name: 'Build a signal fire',     cost: { log: 8, stone: 6, rope: 2 },      build: 'beacon',  gate: 'signal' },
   ];
 
   // ---------------------------------------------------------------- state
@@ -123,7 +252,7 @@
     thirst: 66,
     spirit: 100,
     inv: {},
-    tools: { axe: 0, spear: 0 },
+    tools: zeroTools(),
     learned: new Set(),
     nodes: [],
     fires: [],
@@ -160,6 +289,18 @@
     outlineGrass: null,
     pondPath: null,
     ripples: [],
+    structures: [],
+    plots: [],
+    weather: { kind: 'clear', t: 0, next: 80, wind: 0.4 },
+    comfort: 0,
+    onIslet: false,
+    seenIslet: false,
+    voyageTimer: 0,
+    pendingRec: null,
+    trail: [],
+    trailTimer: 0,
+    seaNotice: 0,
+    builtSeen: {},
   };
 
   // ---------------------------------------------------------------- dom + canvas
@@ -175,7 +316,7 @@
     toasts: $('toasts'), journal: $('journal'), journalList: $('journalList'), journalSub: $('journalSub'),
     journalBtn: $('journalBtn'), journalClose: $('journalClose'),
     dayLabel: $('dayLabel'), phaseLabel: $('phaseLabel'), sunIcon: $('sunIcon'),
-    mindText: $('mindText'), ambition: $('ambition'), resetBtn: $('resetBtn'),
+    mindText: $('mindText'), ambition: $('ambition'), resetBtn: $('resetBtn'), weatherLabel: $('weatherLabel'),
     start: $('start'), startBtn: $('startBtn'),
     ending: $('ending'), endingEyebrow: $('endingEyebrow'), endingTitle: $('endingTitle'),
     endingBody: $('endingBody'), endActions: $('endActions'),
@@ -211,11 +352,31 @@
     return 1 + 0.06 * Math.sin(a * 4 + 0.6) + 0.03 * Math.sin(a * 7 - 1.1);
   }
 
+  function isletTerrain(x, y) {
+    const px = (x - ISLET.x) / ISLET.rx, py = (y - ISLET.y) / ISLET.ry;
+    const a = Math.atan2(py, px);
+    const wob = 1 + 0.055 * Math.sin(a * 3 + 2.1) + 0.03 * Math.sin(a * 5 + 0.4);
+    const d = Math.hypot(px, py) / wob;
+    if (d > 1) return 'water';
+    return d > 0.76 ? 'sand' : 'grass';
+  }
+
+  function buildIsletPath(scale) {
+    const pts = [];
+    for (let i = 0; i < 120; i++) {
+      const a = (i / 120) * TAU;
+      const wob = 1 + 0.055 * Math.sin(a * 3 + 2.1) + 0.03 * Math.sin(a * 5 + 0.4);
+      const s = (scale || 1) * wob;
+      pts.push([ISLET.x + Math.cos(a) * ISLET.rx * s, ISLET.y + Math.sin(a) * ISLET.ry * s]);
+    }
+    return pts;
+  }
+
   function terrainAt(x, y) {
     const dx = (x - CX) / RX, dy = (y - CY) / RY;
     const a = Math.atan2(dy, dx);
     const r = Math.hypot(dx, dy) / islandR(a);
-    if (r > 1) return 'water';
+    if (r > 1) return isletTerrain(x, y);
     const px = (x - POND.x) / POND.rx, py = (y - POND.y) / POND.ry;
     const pa = Math.atan2(py, px);
     const pd = Math.hypot(px, py) / pondWobble(pa);
@@ -276,6 +437,12 @@
       case 'fish':     return Object.assign(base, { uses: 2, maxUses: 2, regrow: 130, range: 100 });
       case 'pond':     return Object.assign(base, { uses: 999, maxUses: 999, range: 82 });
       case 'monolith': return Object.assign(base, { uses: 999, solid: 26, range: 100 });
+      case 'clay':     return Object.assign(base, { uses: 3, maxUses: 3, regrow: 240, range: 66 });
+      case 'reed':     return Object.assign(base, { uses: 2, maxUses: 2, regrow: 150, range: 68 });
+      case 'wheat':    return Object.assign(base, { uses: 2, maxUses: 2, regrow: 200, range: 64 });
+      case 'shell':    return Object.assign(base, { uses: 2, maxUses: 2, regrow: 260, range: 58 });
+      case 'obsidian': return Object.assign(base, { uses: 2, maxUses: 2, regrow: 420, range: 72 });
+      case 'palm':     return Object.assign(base, { uses: 2, maxUses: 2, solid: 14, scale: wr(0.9, 1.2), regrow: 300, range: 84 });
       default:         return base;
     }
   }
@@ -338,6 +505,22 @@
     addScatter('mushroom', 10, 'grass', 92, 1.5);
     addScatter('flint', 9, 'sand', 72, 0);
     addScatter('fish', 8, 'water', 150, 0);
+    addScatter('wheat', 14, 'grass', 96, 1.3);
+    addScatter('shell', 10, 'sand', 78, 0);
+    addPondRing('clay', 9);
+    addPondRing('reed', 12);
+
+    // the far islet: only reachable with something that floats
+    G.isletPath = buildIsletPath(1);
+    G.isletGrass = buildIsletPath(0.76);
+    addIslet('palm', 5, 'grass');
+    addIslet('tree', 4, 'grass');
+    addIslet('wheat', 5, 'grass');
+    addIslet('obsidian', 7, 'sand');
+    addIslet('shell', 7, 'sand');
+    addIslet('tuft', 7, 'grass');
+    const isl = isletSpot('grass');
+    if (isl) G.nodes.push(makeNode('pond', isl.x, isl.y));
 
     // drinking spots around the pool
     [0.5, 2.0, 3.7, 5.2].forEach((a) => {
@@ -376,6 +559,41 @@
     G.crab = { x: 0, y: 0, vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1 };
     const cs = sampleSpot('sand', 20, 0);
     if (cs) { G.crab.x = cs.x; G.crab.y = cs.y; } else { G.crab.x = CX; G.crab.y = CY + RY * 0.9; }
+  }
+
+  function addPondRing(type, count) {
+    for (let i = 0; i < count; i++) {
+      for (let t = 0; t < 80; t++) {
+        const a = wr(0, TAU);
+        const k = wr(1.1, 1.45);
+        const x = POND.x + Math.cos(a) * POND.rx * k;
+        const y = POND.y + Math.sin(a) * POND.ry * k;
+        if (terrainAt(x, y) !== 'grass') continue;
+        if (G.nodes.some((n) => dist2(n.x, n.y, x, y) < 44 * 44)) continue;
+        G.nodes.push(makeNode(type, x, y));
+        break;
+      }
+    }
+  }
+
+  function isletSpot(kind) {
+    for (let i = 0; i < 200; i++) {
+      const a = wr(0, TAU);
+      const rr = Math.sqrt(wrng()) * 1.02;
+      const x = ISLET.x + Math.cos(a) * ISLET.rx * rr;
+      const y = ISLET.y + Math.sin(a) * ISLET.ry * rr;
+      if (terrainAt(x, y) !== kind) continue;
+      if (G.nodes.some((n) => dist2(n.x, n.y, x, y) < 58 * 58)) continue;
+      return { x, y };
+    }
+    return null;
+  }
+
+  function addIslet(type, count, kind) {
+    for (let i = 0; i < count; i++) {
+      const s = isletSpot(kind);
+      if (s) G.nodes.push(makeNode(type, s.x, s.y));
+    }
   }
 
   function inPond(x, y) {
@@ -463,10 +681,17 @@
   function countLearned() { return G.learned.size; }
 
   // ---------------------------------------------------------------- crafting
+  function recipeRank(r) {
+    const i = typeof WANTED !== 'undefined' ? WANTED.indexOf(r.id) : -1;
+    return i < 0 ? 90 : i;
+  }
+
   function refreshCraft() {
-    G.visibleRecipes = RECIPES.filter((r) => !r.gate || G.learned.has(r.gate));
+    const vis = RECIPES.filter((r) => (!r.gate || G.learned.has(r.gate)) && toolOk(r) && buildOk(r));
+    vis.sort((a, b) => recipeRank(a) - recipeRank(b));
+    G.visibleRecipes = vis.filter((r) => ambitionValid(r)).slice(0, 7);
     if (!G.visibleRecipes.length) {
-      els.craftList.innerHTML = '<p class="empty">Nothing yet. He is still looking at things.</p>';
+      els.craftList.innerHTML = '<p class="empty">Nothing pressing. He is looking around, and the island is not finished with him.</p>';
       return;
     }
     els.craftList.innerHTML = G.visibleRecipes.map((r) => {
@@ -474,49 +699,488 @@
       const cost = Object.keys(r.cost).map((k) => {
         const have = G.inv[k] || 0;
         return r.cost[k] + ' ' + ITEMS[k].name + (have < r.cost[k] ? ' (' + have + ')' : '');
-      }).join(' · ');
-      return '<div class="recipe wish' + (affordable ? ' ready' : '') + '">' +
+      }).join(' · ') || 'just the doing';
+      const blocks = [];
+      if (r.needsTool && !(G.tools[r.needsTool] || 0)) blocks.push('needs a ' + TOOL_DEF[r.needsTool].name);
+      if (r.needsBuild && !hasBuild(r.needsBuild)) blocks.push('needs a ' + BUILDS[r.needsBuild].label);
+      const sub = blocks.length ? blocks.join(', ') : cost;
+      return '<div class="recipe wish' + (affordable && !blocks.length ? ' ready' : '') + '">' +
         '<span class="rtext"><span class="rname">' + esc(r.name) + '</span>' +
-        '<span class="rcost' + (affordable ? '' : ' missing') + '">' + esc(cost) + '</span></span></div>';
+        '<span class="rcost' + (affordable && !blocks.length ? '' : ' missing') + '">' + esc(sub) + '</span></span></div>';
     }).join('');
+  }
+
+  function hasBuild(type) {
+    if (type === 'plot') return G.plots.length > 0;
+    return G.structures.some((s) => s.type === type);
+  }
+
+  function buildAt(type) {
+    return G.structures.find((s) => s.type === type) || null;
+  }
+
+  function toolOk(rec) {
+    return !rec.needsTool || (G.tools[rec.needsTool] || 0) > 0;
+  }
+
+  function buildOk(rec) {
+    return !rec.needsBuild || hasBuild(rec.needsBuild);
+  }
+
+  const craftVerdict = { t: 0, text: '' };
+  function craftNo(what) {
+    craftVerdict.t = G.time;
+    craftVerdict.text = what;
   }
 
   function craft(rec) {
     if (!rec || !G.started) return;
     if (G.overlay || G.sleepTimer || G.action) return;
     if (rec.gate && !G.learned.has(rec.gate)) return;
+    if (!toolOk(rec)) { craftNo('needs ' + (TOOL_DEF[rec.needsTool] || {}).name); return; }
+    if (!buildOk(rec)) { craftNo('needs a ' + (BUILDS[rec.needsBuild] || {}).label); return; }
     if (!hasCost(rec.cost)) {
       note('missing', 'Not enough yet.', 'He needs to gather a little more.', '', 3);
       return;
     }
     const p = G.player;
-    if (rec.place && terrainAt(p.x, p.y) === 'water') {
-      note('wet', 'Not in the water.', 'Fire and water disagree.', '', 3);
-      return;
-    }
-    startAction(1.05, rec.place === 'shelter' ? 'building' : 'making', () => {
+    startAction(rec.build ? 1.5 : 1.05, rec.build ? 'building' : 'making', () => {
       spend(rec.cost);
-      if (rec.place === 'fire') {
-        G.fires.push({ x: p.x, y: p.y + 2, fuel: 160, maxFuel: 240, seed: Math.random() * 10 });
-        burst(p.x, p.y, '#f2a65a', 16, 100);
-        learn('fire');
-        toast('Fire.', 'He made fire. It is small, and it is his.');
-      } else if (rec.place === 'shelter') {
-        G.shelters.push({ x: p.x, y: p.y, seed: Math.random() * 10 });
-        toast('A roof.', 'Three logs, some cord, and a great deal of optimism.');
+      if (rec.build) {
+        placeBuild(rec.build, p.x, p.y);
       } else if (rec.tool) {
-        G.tools[rec.tool] = (G.tools[rec.tool] || 0) + rec.dur;
-        if (rec.id === 'axe') learn('haft');
-        if (rec.id === 'spear') learn('haft');
-        toast(rec.tool === 'axe' ? 'An axe.' : 'A spear.', rec.tool === 'axe' ? 'Stone, stick, and cord. Wood is in trouble.' : 'Stone on a stick. The shallows are in trouble.');
+        G.tools[rec.tool] = (G.tools[rec.tool] || 0) + TOOL_DEF[rec.tool].dur;
+        if (rec.id === 'axe' || rec.id === 'spear' || rec.id === 'knife') learn('haft');
+        if (rec.id === 'plank') learn('walls');
+        if (rec.id === 'bucket') learn('water');
+        thinkingTool(rec);
       } else if (rec.out) {
         for (const k in rec.out) addItem(k, rec.out[k]);
         if (rec.id === 'sharp') learn('knap');
+        if (rec.id === 'plank') learn('walls');
       }
       refreshPockets();
       refreshCraft();
     });
   }
+
+  function thinkingTool(rec) {
+    const words = {
+      axe: ['An axe.', 'Stone, stick, and cord. Wood is in trouble.'],
+      spear: ['A spear.', 'Stone on a stick. The shallows are in trouble.'],
+      knife: ['A knife.', 'Small, sharp, and immediately useful for a hundred things.'],
+      hammer: ['A hammer.', 'Something to hit things with, on purpose.'],
+      hoe: ['A hoe.', 'For making the ground agree with him.'],
+      pick: ['A pick.', 'Boulders have a weakness after all.'],
+      rod: ['A rod.', 'The fish no longer need to be crept up on.'],
+      torch: ['A torch.', 'A little piece of fire he can carry.'],
+      bucket: ['A pot.', 'It holds water, and water is heavy everywhere else.'],
+    };
+    const w = words[rec.id];
+    if (w) toast(w[0], w[1]);
+  }
+
+  // ---------------------------------------------------------------- the homestead
+  function nearWater(x, y, r) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      if (terrainAt(x + Math.cos(a) * r, y + Math.sin(a) * r) === 'water') return true;
+    }
+    return false;
+  }
+
+  function findLandNear(x, y) {
+    for (let r = 0; r < 600; r += 18) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU + r * 0.01;
+        const nx = clamp(x + Math.cos(a) * r, 60, WORLD_W - 60);
+        const ny = clamp(y + Math.sin(a) * r, 60, WORLD_H - 60);
+        if (terrainAt(nx, ny) !== 'water') return { x: nx, y: ny };
+      }
+    }
+    return { x: x, y: y };
+  }
+
+  function siteFor(type) {
+    const p = G.player;
+    if (type === 'raft' || type === 'boat' || type === 'sail') {
+      const dock = buildAt('dock');
+      if (dock) return { x: dock.x + 10, y: dock.y + 8 };
+    }
+    if (type === 'dock') {
+      let best = null, bd = Infinity;
+      for (let i = 0; i < 220; i++) {
+        const a = mr(0, TAU), rr = mr(0.6, 1.35);
+        const x = clamp(p.x + Math.cos(a) * rr * 340, 80, WORLD_W - 80);
+        const y = clamp(p.y + Math.sin(a) * rr * 340, 80, WORLD_H - 80);
+        if (terrainAt(x, y) !== 'sand') continue;
+        if (!nearWater(x, y, 66)) continue;
+        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 100 * 100)) continue;
+        const d = dist2(x, y, p.x, p.y);
+        if (d < bd) { bd = d; best = { x, y }; }
+      }
+      return best;
+    }
+    if (type === 'plot') {
+      const hut = G.onIslet ? null : (buildAt('hut') || buildAt('shelter'));
+      const cx = hut ? hut.x : p.x, cy = hut ? hut.y : p.y;
+      for (let i = 0; i < 140; i++) {
+        const a = mr(0, TAU), rr = mr(120, 220);
+        const x = clamp(cx + Math.cos(a) * rr, 80, WORLD_W - 80);
+        const y = clamp(cy + Math.sin(a) * rr, 80, WORLD_H - 80);
+        if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 78 * 78)) continue;
+        if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 86 * 86)) continue;
+        if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 74 * 74)) continue;
+        if (dist2(x, y, POND.x, POND.y) < 175 * 175) continue;
+        return { x, y };
+      }
+      return null;
+    }
+    if (type === 'fire' || type === 'shelter') {
+      for (let i = 0; i < 60; i++) {
+        const a = mr(0, TAU), rr = type === 'fire' ? mr(6, 34) : mr(50, 120);
+        const x = clamp(p.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+        const y = clamp(p.y + Math.sin(a) * rr, 80, WORLD_H - 80);
+        if (terrainAt(x, y) === 'water' || inPond(x, y)) continue;
+        if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 52 * 52)) continue;
+        if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 46 * 46)) continue;
+        return { x, y };
+      }
+      return { x: p.x, y: p.y };
+    }
+    const ref = G.onIslet ? p : (buildAt('hut') || buildAt('hearth') || buildAt('shelter') || p);
+    for (let i = 0; i < 120; i++) {
+      const a = mr(0, TAU), rr = mr(62, 165);
+      const x = clamp(ref.x + Math.cos(a) * rr, 80, WORLD_W - 80);
+      const y = clamp(ref.y + Math.sin(a) * rr, 80, WORLD_H - 80);
+      const t = terrainAt(x, y);
+      if (t !== 'grass' && t !== 'sand') continue;
+      if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 62 * 62)) continue;
+      if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 62 * 62)) continue;
+      if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 58 * 58)) continue;
+      return { x, y };
+    }
+    return { x: clamp(ref.x + 70, 80, WORLD_W - 80), y: clamp(ref.y + 30, 80, WORLD_H - 80) };
+  }
+
+  function placeBuild(type, x, y) {
+    const meta = BUILDS[type] || {};
+    if (type !== 'plot' && (terrainAt(x, y) === 'water' || inPond(x, y))) {
+      const land = findLandNear(x, y);
+      x = land.x; y = land.y;
+    }
+    const s = { type, x, y, seed: Math.random() * 10, born: G.time };
+
+    if (type === 'fire') {
+      G.fires.push({ x, y: y + 2, fuel: 170, maxFuel: 250, seed: s.seed });
+      burst(x, y, '#f2a65a', 16, 100);
+      learn('fire');
+      toast('Fire.', 'He made fire. It is small, and it is his.');
+    } else if (type === 'hearth') {
+      G.fires.push({ x, y: y + 2, fuel: 300, maxFuel: 360, seed: s.seed, hearth: true });
+      burst(x, y, '#f2a65a', 18, 110);
+      toast('A hearth.', 'Stone around a flame. The fire has a home before he does.');
+    } else if (type === 'beacon') {
+      G.fires.push({ x, y: y + 2, fuel: 420, maxFuel: 620, seed: s.seed, beacon: true });
+      burst(x, y, '#f7b768', 26, 140);
+      toast('A signal fire.', 'Dry wood, a high flame, and a great deal of hope about ships.');
+    } else if (type === 'shelter' || type === 'hut') {
+      G.shelters.push({ x, y, seed: s.seed, hut: type === 'hut' });
+      burst(x, y, '#c2a366', 16, 90);
+      if (type === 'shelter') toast('A roof.', 'Three logs, some cord, and a great deal of optimism.');
+      else toast('A hut.', 'Walls, a roof that holds, and a door he can shut. It is not the aether\u2019s doing. It is his.');
+    } else if (type === 'plot') {
+      const plot = { x, y, growth: 0, water: 0.55, sown: 'grain', ripe: false, seed: s.seed };
+      G.plots.push(plot);
+      s.plot = plot;
+      burst(x, y, '#8a6a45', 14, 70);
+      toast('A garden.', 'A rectangle of turned earth. It looks like a promise, or a mistake. Time will say.');
+    } else if (type === 'well') {
+      burst(x, y, '#bfe6e0', 14, 70);
+      toast('A well.', 'He dug until the island gave him water where he lives.');
+      learn('wellwater');
+    } else if (type === 'bed') {
+      toast('A bed.', 'Planks, cord, and a heap of dry grass. He lies on it and understands why people invented them.');
+      learn('comfort');
+    } else if (type === 'lamp') {
+      toast('A lamp.', 'A little flame in a clay dish. The dark pulls back to a polite distance.');
+      learn('lamp');
+    } else if (type === 'dock') {
+      const water = findLandNear(x + 20, y + 20);
+      toast('A dock.', 'Planks out over the water. The sea has a doorway now.');
+      learn('sea');
+    } else if (type === 'raft') {
+      toast('A raft.', 'Logs, rope, and no dignity at all. It floats.');
+      learn('boat');
+    } else if (type === 'boat') {
+      toast('A boat.', 'It sits in the water like it belongs there. The horizon has stopped being a wall.');
+    } else if (type === 'sail') {
+      toast('A sail.', 'A square of woven fibre and rope. The wind takes an interest in him.');
+    } else if (type === 'oven') {
+      toast('An oven.', 'Stone and clay with a hot mouth. Grain is about to become something else.');
+    } else if (type === 'rack') {
+      toast('A drying rack.', 'Sticks in the wind. Fish will learn to wait on it.');
+    } else if (type === 'granary') {
+      toast('A granary.', 'A dry little house for food. The harvest has somewhere to go.');
+    }
+
+    if (type !== 'plot' && type !== 'fire') G.structures.push(s);
+    if (type === 'fire') G.structures.push(s);
+
+    // things he notices only once they exist
+    if (hasBuild('hut') && hasBuild('bed') && hasBuild('hearth') && !G.learned.has('home')) learn('home');
+    G.comfort = comfortScore();
+    refreshCraft();
+    saveRunSoon();
+  }
+
+  function comfortScore() {
+    let c = 0;
+    if (hasBuild('shelter')) c += 1;
+    if (hasBuild('hut')) c += 2;
+    if (hasBuild('bed')) c += 2;
+    if (hasBuild('table')) c += 1;
+    if (hasBuild('hearth')) c += 1;
+    if (hasBuild('chest')) c += 1;
+    if (hasBuild('lamp')) c += 1;
+    if (hasBuild('granary')) c += 1;
+    return c;
+  }
+
+  function indoorNow() {
+    const p = G.player;
+    for (const s of G.structures) {
+      const meta = BUILDS[s.type];
+      if (!meta || !meta.indoor) continue;
+      if (dist2(p.x, p.y, s.x, s.y) < meta.r * meta.r) return true;
+    }
+    return false;
+  }
+
+  function seaCraft() {
+    return buildAt('sail') || buildAt('boat') || buildAt('raft') || null;
+  }
+
+  function interactPlot(pl) {
+    if (pl.ripe) {
+      startAction(1.2, 'harvesting', () => {
+        addItem('grain', 3);
+        addItem('seed', 2);
+        pl.ripe = false;
+        pl.growth = 0;
+        pl.water = Math.max(0.35, pl.water);
+        learn('harvest');
+        burst(pl.x, pl.y - 6, '#d6b76a', 14, 70);
+        toast('A harvest.', 'Grain, and seeds for the next one. The garden is not a lucky find. It is a plan.');
+      });
+      return;
+    }
+    if ((G.tools.bucket || 0) > 0 && pl.water < 0.72) {
+      startAction(0.9, 'watering', () => {
+        pl.water = 1;
+        burst(pl.x, pl.y - 4, '#bfe6e0', 10, 50);
+        if (!G.learned.has('water')) learn('water');
+      });
+      return;
+    }
+    note('garden-wait', 'The garden is doing its slow work.', 'Green shoots, and a great deal of waiting.', '', 10);
+  }
+
+  function interactWell(w) {
+    startAction(0.8, 'drawing water', () => {
+      G.thirst = clamp(G.thirst + 46, 0, 100);
+      if ((G.tools.bucket || 0) > 0) useTool('bucket');
+      burst(w.x, w.y - 10, '#bfe6e0', 10, 55);
+      note('well-drink', 'Water, at home.', 'No walk, no pool, no waiting. He drinks and feels absurdly rich.', '', 9);
+    });
+  }
+
+  function interactRack(r) {
+    if ((G.inv.fish || 0) > 0) {
+      startAction(1.0, 'hanging fish', () => {
+        takeItem('fish', 1);
+        r.drying = (r.drying || 0) + 1;
+        r.readyAt = G.time + 26;
+        learn('preserve');
+        note('rack-fish', 'On the rack.', 'Smoke and wind will do the rest. Food that waits is a different kind of wealth.', '', 9);
+      });
+    } else if (r.dried > 0) {
+      startAction(0.5, 'taking the fish', () => {
+        const n = r.dried;
+        r.dried = 0;
+        addItem('dried', n);
+        toast('Dried fish.', 'It is tough, salty, and will keep. He feels like a person with a pantry.');
+      });
+    } else {
+      note('rack-empty', 'The rack is empty.', 'It wants fish, and a little patience.', '', 8);
+    }
+  }
+
+  function interactOven(o) {
+    if ((G.inv.grain || 0) >= 3) {
+      startAction(1.6, 'baking', () => {
+        takeItem('grain', 3);
+        addItem('bread', 1);
+        learn('bread');
+        burst(o.x, o.y - 10, '#e3c38c', 12, 60);
+        toast('Bread.', 'Grain, crushed and wet and baked. It smells like the idea of staying.');
+      });
+    } else {
+      note('oven-empty', 'The oven is warm and empty.', 'It would like three grain and a little time.', '', 8);
+    }
+  }
+
+  function interactHearth(f) {
+    if (f.fuel <= 0) {
+      if (wood() > 0) {
+        startAction(0.7, 'lighting the hearth', () => {
+          takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
+          f.fuel = 140;
+          burst(f.x, f.y - 10, '#f2a65a', 12, 60);
+        });
+      }
+      return;
+    }
+    if ((G.inv.fish || 0) > 0 && (G.inv.veg || 0) > 0) {
+      startAction(1.8, 'making stew', () => {
+        takeItem('fish', 1);
+        takeItem('veg', 1);
+        addItem('stew', 1);
+        learn('stew');
+        burst(f.x, f.y - 12, '#e6a860', 14, 70);
+        toast('Stew.', 'Fish, greens, and time in one pot. He eats standing up, and it is the best thing he has ever made.');
+      });
+    } else if ((G.inv.fish || 0) > 0) {
+      interactFire(f);
+    } else if (wood() > 0) {
+      feedFire(f);
+    } else {
+      note('hearth-idle', 'The hearth crackles.', 'He sits close enough to feel it on his face.', '', 10);
+    }
+  }
+
+  function interactStructure(s) {
+    switch (s.type) {
+      case 'well': return interactWell(s);
+      case 'rack': return interactRack(s);
+      case 'oven': return interactOven(s);
+      case 'hearth': {
+        const f = G.fires.find((q) => Math.abs(q.x - s.x) < 4 && Math.abs(q.y - (s.y + 2)) < 6);
+        if (f) return interactHearth(f);
+        return;
+      }
+      case 'plot': if (s.plot) return interactPlot(s.plot); return;
+      case 'bed':
+        if (G.onIslet) return sleep();
+        if (nightAmount(G.dayFrac) > 0.45 || G.spirit < 45) return sleep();
+        note('bed', 'The bed.', 'Planks, cord and dry grass. He will sleep well here tonight.', '', 12);
+        return;
+      case 'chest':
+        note('chest', 'The chest.', 'It holds what he cannot carry, which is the whole point of a chest.', '', 12);
+        return;
+      case 'dock': case 'raft': case 'boat': case 'sail':
+        return voyage();
+      case 'beacon':
+        note('beacon', 'The signal fire.', 'If anyone is out there, they can see this.', '', 12);
+        return;
+    }
+  }
+
+  function voyage() {
+    if (G.voyageTimer || G.action || G.overlay) return;
+    const craft = seaCraft();
+    if (!craft) {
+      note('nocraft', 'The water is too wide for walking.', 'He would need something that floats.', '', 8);
+      return;
+    }
+    if (craft.type === 'raft' && !G.onIslet && G.day < 2) {
+      note('raft-shy', 'The raft looks small.', 'The far shore looks smaller. Tomorrow, maybe.', '', 10);
+      return;
+    }
+    G.voyageTimer = 1;
+    say(G.onIslet ? 'the crossing home' : 'pushing off');
+    els.fade.classList.add('on');
+    startAction(2.9, 'sailing', () => {
+      const toIslet = !G.onIslet;
+      G.onIslet = toIslet;
+      if (toIslet) {
+        const s = isletSpot('sand') || { x: ISLET.x, y: ISLET.y + ISLET.ry * 0.8 };
+        G.player.x = s.x;
+        G.player.y = s.y;
+        G.seenIslet = true;
+        learn('voyage');
+        toast('Another shore.', 'Sand, palms, and black glass underfoot. The sea had another side all along.');
+      } else {
+        const s = findLandNear(craft.x, craft.y);
+        G.player.x = s.x;
+        G.player.y = s.y;
+        toast('Home water.', 'The island is exactly where he left it.');
+      }
+      G.cam.x = G.player.x;
+      G.cam.y = G.player.y;
+      G.plan = null;
+      G.voyageTimer = 0;
+      els.fade.classList.remove('on');
+    });
+  }
+
+  function updateStructures(dt) {
+    for (const s of G.structures) {
+      if (s.type !== 'rack') continue;
+      if (s.drying > 0 && G.time >= (s.readyAt || 0)) {
+        s.drying -= 1;
+        s.dried = (s.dried || 0) + 1;
+        s.readyAt = s.drying > 0 ? G.time + 26 : 0;
+      }
+    }
+    if (G.voyageTimer > 0) {
+      // handled by the action timer
+    }
+  }
+
+  function updatePlots(dt) {
+    const rain = G.weather.kind === 'rain' || G.weather.kind === 'storm';
+    const light = 1 - nightAmount(G.dayFrac) * 0.75;
+    for (const pl of G.plots) {
+      if (pl.ripe) continue;
+      if (rain) pl.water = 1;
+      else pl.water = Math.max(0, pl.water - dt * 0.0032);
+      pl.growth += dt * light * (0.35 + pl.water * 1.05);
+      if (pl.growth >= 55 && !pl.ripe) {
+        pl.ripe = true;
+        note('ripe', 'The garden is ready.', 'The grain has gone gold and heavy. He did that.', '', 20);
+      }
+    }
+  }
+
+  function updateWeather(dt) {
+    const w = G.weather;
+    w.t += dt;
+    if (w.t >= w.next) {
+      w.t = 0;
+      w.next = mr(80, 170);
+      const roll = Math.random();
+      const was = w.kind;
+      w.kind = roll < 0.44 ? 'clear' : roll < 0.7 ? 'cloud' : roll < 0.91 ? 'rain' : 'storm';
+      if (w.kind !== was && w.kind === 'storm') {
+        toast('A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.');
+      }
+    }
+    const target = w.kind === 'storm' ? 1 : w.kind === 'rain' ? 0.72 : w.kind === 'cloud' ? 0.5 : 0.32;
+    w.wind = lerp(w.wind, target, dt * 0.5);
+  }
+
+  function weatherWord() {
+    const w = G.weather.kind;
+    return w === 'rain' ? 'rain' : w === 'storm' ? 'squall' : w === 'cloud' ? 'cloud' : 'clear';
+  }
+
+  function saveRunSoon() {
+    G.saveTimer = Math.min(G.saveTimer, 0.8);
+  }
+
+  // ---------------------------------------------------------------- actions
 
   // ---------------------------------------------------------------- actions
   function startAction(dur, verb, done) {
@@ -623,6 +1287,47 @@
         });
         break;
 
+      case 'clay':
+        harvestNode(n, 'clay', 2, 0.7, 'digging', () => {
+          learn('clay');
+          note('clay', 'Clay.', 'It comes up in a wet lump and keeps the shape of his fingers.', '', 8);
+        });
+        break;
+
+      case 'reed':
+        harvestNode(n, 'reed', 2, 0.45, 'cutting', () => {
+          note('reed', 'Reeds.', 'Long, hollow, and good for bending into things.', '', 8);
+        });
+        break;
+
+      case 'wheat':
+        harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
+          learn('grain');
+          addItem('seed', 1);
+          note('wheat', 'Grain.', 'Fat seeds on a tall stalk. He could eat them now, or plant them instead.', '', 7);
+        });
+        break;
+
+      case 'shell':
+        harvestNode(n, 'shell', 1, 0.35, 'collecting', () => {
+          note('shell', 'A shell.', 'A small cup, already made, left on the beach by someone else.', '', 10);
+        });
+        break;
+
+      case 'obsidian':
+        harvestNode(n, 'obsidian', 1, 0.7, 'breaking off', () => {
+          learn('obsidian');
+          note('obsidian', 'Black glass.', 'It breaks into edges that would cut the air if it looked at it wrong.', '', 7);
+        });
+        break;
+
+      case 'palm':
+        harvestNode(n, 'stick', 1, 0.6, 'tearing', () => {
+          addItem('fiber', 1);
+          note('palm', 'Palm.', 'The leaves tear into long strips. Good for roof and rope both.', '', 10);
+        });
+        break;
+
       case 'fish':
         if (G.tools.spear > 0) {
           startAction(1.0, 'spearing', () => {
@@ -724,6 +1429,25 @@
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       G.spirit = clamp(G.spirit + 3, 0, 100);
       note('ate-cooked', 'Warm food.', 'He feels briefly, unreasonably happy.', '', 7);
+    } else if (key === 'dried') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      note('ate-dried', 'Dried fish.', 'Tough, salty, and entirely his own doing. He eats it slowly, like a rich man.', '', 8);
+    } else if (key === 'grain') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      note('ate-grain', 'Grain.', 'Chewy and plain. It would be better as bread, if he had all day.', '', 9);
+    } else if (key === 'veg') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      G.spirit = clamp(G.spirit + 2, 0, 100);
+      note('ate-veg', 'Greens.', 'Bitter and fresh. His body is grateful in a way it cannot spell.', '', 8);
+    } else if (key === 'stew') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      G.spirit = clamp(G.spirit + 7, 0, 100);
+      G.thirst = clamp(G.thirst + 8, 0, 100);
+      note('ate-stew', 'Stew.', 'Hot, thick, and made of several good decisions.', '', 9);
+    } else if (key === 'bread') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      G.spirit = clamp(G.spirit + 6, 0, 100);
+      note('ate-bread', 'Bread.', 'He made this from grass and patience. It tastes like a different life.', '', 9);
     }
     if (G.hunger > 99) note('full', 'He is full.', 'A rare and excellent problem.', '', 15);
   }
@@ -737,23 +1461,40 @@
       note('notsleepy', 'Wide awake.', 'He will sleep when the sky does.', '', 5);
       return;
     }
+    const bed = buildAt('bed');
+    const inBed = bed && dist2(G.player.x, G.player.y, bed.x, bed.y) < 64 * 64;
+    const roofed = indoorNow();
     G.sleepTimer = true;
     els.fade.classList.add('on');
     setTimeout(() => {
       G.dayFrac = 0.24;
       G.day += 1;
-      G.spirit = clamp(G.spirit + 58, 0, 100);
-      G.hunger = clamp(G.hunger - 6, 0, 100);
+      G.spirit = clamp(G.spirit + (inBed ? 74 : 58) + G.comfort * 1.1, 0, 100);
+      G.hunger = clamp(G.hunger - (inBed ? 4 : 7), 0, 100);
       G.thirst = clamp(G.thirst - 8, 0, 100);
       G.sleepTimer = false;
       learn('sleep');
-      toast('He wakes.', 'Day ' + G.day + '. The sky is doing its early, apologetic grey.');
+      if (inBed) learn('comfort');
+      if (roofed) learn('home');
+      G.weather.t = 0;
+      G.weather.next = mr(90, 160);
+      toast('He wakes.', 'Day ' + G.day + '. ' + (inBed
+        ? 'He slept in a bed, under a roof he built himself. The morning is almost polite.'
+        : 'The sky is doing its early, apologetic grey.'));
       els.fade.classList.remove('on');
+      saveRunSoon();
     }, 520);
   }
 
   function nearWarmth() {
     const p = G.player;
+    for (const s of G.structures) {
+      const meta = BUILDS[s.type];
+      if (!meta) continue;
+      if (s.type === 'bed' || s.type === 'table' || s.type === 'chest' || s.type === 'lamp' || s.type === 'fence') continue;
+      const r = meta.indoor ? meta.r : meta.fire ? meta.r : 0;
+      if (r && dist2(p.x, p.y, s.x, s.y) < r * r) return true;
+    }
     for (const s of G.shelters) if (dist2(p.x, p.y, s.x, s.y) < 135 * 135) return true;
     for (const f of G.fires) if (f.fuel > 0 && dist2(p.x, p.y, f.x, f.y) < 210 * 210) return true;
     return false;
@@ -820,12 +1561,22 @@
 
     const moving = dirX !== 0 || dirY !== 0;
     if (moving) {
-      const spd = 104;
+      const spd = 112;
       const nx = p.x + dirX * spd * dt;
       if (terrainAt(nx, p.y) !== 'water') p.x = nx;
       const ny = p.y + dirY * spd * dt;
       if (terrainAt(p.x, ny) !== 'water') p.y = ny;
       p.walk += dt;
+      G.walked = (G.walked || 0) + spd * dt;
+      G.trailTimer = (G.trailTimer || 0) - dt;
+      if (G.trailTimer <= 0) {
+        G.trailTimer = 0.65;
+        const last = G.trail[G.trail.length - 1];
+        if (!last || dist2(p.x, p.y, last.x, last.y) > 26 * 26) {
+          G.trail.push({ x: p.x, y: p.y });
+          if (G.trail.length > 170) G.trail.shift();
+        }
+      }
     }
     p.moving = moving;
 
@@ -854,16 +1605,47 @@
   const SOURCE = {
     berry: 'bush', stick: 'stick', log: 'tree', stone: 'rock',
     flint: 'flint', fiber: 'tuft', tinder: 'dry', fish: 'fish', mushroom: 'mushroom',
+    clay: 'clay', reed: 'reed', seed: 'wheat', grain: 'wheat', shell: 'shell', obsidian: 'obsidian',
   };
 
-  const WANTED = ['fire', 'shelter', 'axe', 'spear', 'sharp'];
+  const WANTED = [
+    'sharp', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
+    'bucket', 'hoe', 'plot', 'well', 'rack', 'granary', 'chest', 'table', 'lamp', 'pick',
+    'oven', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon',
+  ];
 
   const CRAFTING_WORD = {
     sharp: 'knapping a stone',
     axe: 'hafting an axe',
     spear: 'hafting a spear',
+    knife: 'hafting a knife',
+    hammer: 'making a hammer',
+    hoe: 'hafting a hoe',
+    pick: 'hafting a pick',
+    rod: 'making a fishing rod',
+    torch: 'making a torch',
+    bucket: 'firing a clay pot',
+    plank: 'splitting planks',
+    rope: 'twisting rope',
     fire: 'trying to make fire',
-    shelter: 'building a shelter',
+    shelter: 'building a lean-to',
+    hut: 'raising a hut',
+    bed: 'making a bed',
+    hearth: 'building a hearth',
+    well: 'digging a well',
+    plot: 'breaking ground',
+    granary: 'building a granary',
+    rack: 'building a drying rack',
+    oven: 'building an oven',
+    chest: 'building a chest',
+    table: 'making a table',
+    lamp: 'setting a lamp',
+    fence: 'fencing the garden',
+    dock: 'building a dock',
+    raft: 'lashing a raft',
+    boat: 'building a boat',
+    sail: 'rigging a sail',
+    beacon: 'building a signal fire',
   };
 
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -899,11 +1681,21 @@
     return Math.max(36, (n.range || 70) * 0.62);
   }
 
+  function onIsletPos(x, y) {
+    const px = (x - ISLET.x) / ISLET.rx, py = (y - ISLET.y) / ISLET.ry;
+    return Math.hypot(px, py) < 1.08;
+  }
+
+  function sameLand(x, y) {
+    return onIsletPos(x, y) === !!G.onIslet;
+  }
+
   function nearestNodeOfType(type, maxD) {
     const p = G.player;
     let best = null, bd = (maxD || 900) * (maxD || 900);
     for (const n of G.nodes) {
       if (n.type !== type || n.dead) continue;
+      if (!sameLand(n.x, n.y)) continue;
       const d = dist2(n.x, n.y, p.x, p.y);
       if (d < bd) { bd = d; best = n; }
     }
@@ -915,6 +1707,7 @@
     let best = null, bd = Infinity;
     for (const f of G.fires) {
       if (f.fuel <= 0) continue;
+      if (!sameLand(f.x, f.y)) continue;
       const d = dist2(f.x, f.y, p.x, p.y);
       if (d < bd) { bd = d; best = f; }
     }
@@ -925,6 +1718,7 @@
     const p = G.player;
     let best = null, bd = Infinity;
     for (const s of G.shelters) {
+      if (!sameLand(s.x, s.y)) continue;
       const d = dist2(s.x, s.y, p.x, p.y);
       if (d < bd) { bd = d; best = s; }
     }
@@ -932,16 +1726,20 @@
   }
 
   const wood = () => (G.inv.log || 0) + (G.inv.stick || 0);
-  const anyFood = () => ['cooked', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
+  const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
 
   // what he wants next, if it is still worth wanting
   function ambitionValid(r) {
     if (!r) return false;
     if (r.gate && !G.learned.has(r.gate)) return false;
+    if (!toolOk(r) || !buildOk(r)) return false;
     if (r.tool && (G.tools[r.tool] || 0) > 0) return false;
     if (r.id === 'sharp' && (G.inv.sharp || 0) > 0) return false;
-    if (r.id === 'fire' && G.fires.some((f) => f.fuel > 0)) return false;
-    if (r.id === 'shelter' && G.shelters.length > 0) return false;
+    if (r.build === 'plot') return G.plots.length < 4;
+    if (r.build === 'fence') return hasBuild('plot') && !hasBuild('fence');
+    if (r.build) return !hasBuild(r.build);
+    if (r.id === 'rope' && (G.inv.rope || 0) > 2) return false;
+    if (r.id === 'plank' && (G.inv.plank || 0) > 5) return false;
     return true;
   }
 
@@ -957,18 +1755,26 @@
   // an axe is a sharp stone, sticks and cord
   function planStepsFor(rec, depth) {
     depth = depth || 0;
-    if (!rec || depth > 4) return [];
+    if (!rec || depth > 6) return [];
     const out = [];
+    if (rec.needsTool && (G.tools[rec.needsTool] || 0) <= 0) {
+      const tr = RECIPES.find((x) => x.tool === rec.needsTool);
+      if (tr) out.push(...planStepsFor(tr, depth + 1));
+    }
+    if (rec.needsBuild && !hasBuild(rec.needsBuild)) {
+      const br = RECIPES.find((x) => x.build === rec.needsBuild);
+      if (br) out.push(...planStepsFor(br, depth + 1));
+    }
     for (const k in rec.cost) {
       const missing = rec.cost[k] - (G.inv[k] || 0);
-      if (missing > 0) out.push(...stepsForItem(k, missing, depth));
+      if (missing > 0) out.push(...stepsForItem(k, rec.cost[k], depth + 1));
     }
     out.push({ kind: 'craft', rec });
     return out;
   }
 
   function stepsForItem(item, need, depth) {
-    if (depth > 4) return [];
+    if (depth > 6) return [];
     if (item === 'sharp') {
       if (!G.learned.has('stone')) return [];
       const sharpRec = RECIPES.find((x) => x.id === 'sharp');
@@ -979,21 +1785,38 @@
       const axe = RECIPES.find((x) => x.id === 'axe');
       return planStepsFor(axe, depth + 1).concat([{ kind: 'gather', type: 'tree', item: 'log', need }]);
     }
+    const craftable = RECIPES.find((r) => r.out && r.out[item]);
+    if (craftable) return planStepsFor(craftable, depth + 1);
     const type = SOURCE[item];
     if (!type) return [];
     return [{ kind: 'gather', type, item, need }];
   }
 
-  function nextStepFor(rec) {
-    for (const s of planStepsFor(rec)) {
-      if (s.kind === 'gather') {
-        if ((G.inv[s.item] || 0) < (s.need || 1)) return s;
-      } else if (s.kind === 'craft') {
-        if (s.rec.gate && !G.learned.has(s.rec.gate)) return null;
-        return hasCost(s.rec.cost) ? s : null;
-      }
+  function nextStepFor(rec, depth) {
+    depth = depth || 0;
+    if (!rec || depth > 6) return null;
+    if (rec.gate && !G.learned.has(rec.gate)) return null;
+    if (rec.needsTool && (G.tools[rec.needsTool] || 0) <= 0) {
+      const tr = RECIPES.find((x) => x.tool === rec.needsTool);
+      return tr ? (nextStepFor(tr, depth + 1) || { kind: 'craft', rec: tr }) : null;
     }
-    return null;
+    if (rec.needsBuild && !hasBuild(rec.needsBuild)) {
+      const br = RECIPES.find((x) => x.build === rec.needsBuild);
+      return br ? (nextStepFor(br, depth + 1) || { kind: 'craft', rec: br }) : null;
+    }
+    for (const k in rec.cost) {
+      if ((G.inv[k] || 0) >= rec.cost[k]) continue;
+      const steps = stepsForItem(k, rec.cost[k], depth + 1);
+      for (const s of steps) {
+        if (s.kind === 'gather') {
+          if ((G.inv[s.item] || 0) < (s.need || 1)) return s;
+        } else {
+          return nextStepFor(s.rec, depth + 1) || s;
+        }
+      }
+      return null;
+    }
+    return { kind: 'craft', rec };
   }
 
   function gatherNodeFor(step) {
@@ -1013,6 +1836,19 @@
     G.plan = { kind: 'shelter', target: s, arrive: 54, t: 0, bestD: Infinity, stuck: 0 };
   }
 
+  function goToStructure(s, kind) {
+    G.plan = { kind: kind || 'structure', target: s, arrive: 46, t: 0, bestD: Infinity, stuck: 0 };
+  }
+
+  function goToPlot(pl) {
+    G.plan = { kind: 'plot', target: pl, arrive: 38, t: 0, bestD: Infinity, stuck: 0 };
+  }
+
+  function goToSite(site, rec) {
+    G.pendingRec = rec;
+    G.plan = { kind: 'site', target: site, arrive: 26, t: 0, bestD: Infinity, stuck: 0 };
+  }
+
   function goToCrab() {
     G.plan = { kind: 'crab', target: G.crab, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
   }
@@ -1023,7 +1859,15 @@
     if (step.kind === 'craft') {
       const make = step.rec;
       G.ambition = rec;
-      say(CRAFTING_WORD[make.id] || make.name.toLowerCase());
+      if (make.build) {
+        const site = siteFor(make.build);
+        if (site && Math.hypot(site.x - G.player.x, site.y - G.player.y) > 48) {
+          say('finding ground for a ' + (BUILDS[make.build] || { label: 'build' }).label);
+          goToSite(site, make);
+          return true;
+        }
+      }
+      say(CRAFTING_WORD[make.id] || ('making ' + make.name.toLowerCase()));
       G.autoPause = 0.4;
       craft(make);
       return true;
@@ -1072,6 +1916,7 @@
     let best = null, bd = 950 * 950;
     for (const n of G.nodes) {
       if (n.dead || !isNovel(n)) continue;
+      if (!sameLand(n.x, n.y)) continue;
       const d = dist2(n.x, n.y, p.x, p.y);
       if (d < bd) { bd = d; best = n; }
     }
@@ -1109,6 +1954,7 @@
       if (x < 90 || y < 90 || x > WORLD_W - 90 || y > WORLD_H - 90) continue;
       const t = terrainAt(x, y);
       if (t !== 'grass' && t !== 'sand') continue;
+      if (!sameLand(x, y)) continue;
       say('seeing what is over there');
       G.plan = { kind: 'wander', target: { x, y }, arrive: 30, t: 0, bestD: Infinity, stuck: 0 };
       think(pickOne(['hm.', 'where now?', 'the sea is big.', 'further.']));
@@ -1123,32 +1969,52 @@
     const night = nightAmount(G.dayFrac) > 0.5;
     if (G.ambition && !ambitionValid(G.ambition)) G.ambition = null;
 
+    const fire = nearestLitFire();
+    const sea = seaCraft();
+
     // the body has the first word
-    if (G.thirst < 46) {
+    if (G.thirst < 50) {
+      const well = buildAt('well');
+      if (well && !G.onIslet) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
       const pond = nearestNodeOfType('pond', 5000);
       if (pond) { say('his mouth is dry'); return goToNode(pond); }
     }
 
     const food = anyFood();
-    const fire = nearestLitFire();
 
-    if (G.hunger < 68 && (G.inv.fish || 0) > 0 && fire) {
+    if (G.hunger < 70 && (G.inv.fish || 0) > 0 && fire) {
+      const hearth = buildAt('hearth');
+      if (hearth && (G.inv.veg || 0) > 0) { say('there is a stew in this'); return goToStructure(hearth, 'structure'); }
       say('fish, and a fire');
       return goToFire(fire);
     }
-    if (G.hunger < 58 && food) {
+    if (G.hunger < 60 && food) {
       say(G.hunger < 30 ? 'very hungry' : 'a little hungry');
       eat(food);
       G.autoPause = 1.6;
       return;
     }
-    if (G.hunger < 46 && !food) {
-      if ((G.tools.spear || 0) > 0) {
+    if (G.hunger < 60 && (G.inv.grain || 0) >= 3 && buildAt('oven')) {
+      say('grain, and an oven');
+      return goToStructure(buildAt('oven'), 'structure');
+    }
+    if (G.hunger < 48 && !food) {
+      if ((G.tools.spear || 0) > 0 || (G.tools.rod || 0) > 0) {
         const spot = nearestNodeOfType('fish', 5000);
         if (spot) { say('the shallows have fish in them'); return goToNode(spot); }
       }
-      const bush = nearestNodeOfType('bush', 5000);
+      const bush = nearestNodeOfType('bush', 5000) || nearestNodeOfType('wheat', 5000);
       if (bush) { say('looking for something to eat'); return goToNode(bush); }
+    }
+
+    // the garden asks for very little, but it does ask
+    if (!G.onIslet) {
+      const ripe = G.plots.find((pl) => pl.ripe);
+      if (ripe) { say('the garden has come in'); return goToPlot(ripe); }
+      if ((G.tools.bucket || 0) > 0) {
+        const dry = G.plots.find((pl) => pl.water < 0.24 && !pl.ripe);
+        if (dry) { say('watering the garden'); return goToPlot(dry); }
+      }
     }
 
     // then the cold
@@ -1169,11 +2035,36 @@
       say('cold');
     }
 
-    // and rest
+    // and rest, in the best bed he has
     if (night) {
+      const bed = buildAt('bed');
       const shelter = nearestShelter();
-      if (shelter && (G.spirit < 72 || G.dayFrac > 0.87)) { say('sleepy'); return goToShelter(shelter); }
+      if (bed && !G.onIslet && (G.spirit < 80 || G.dayFrac > 0.87)) { say('bed, and sleep'); return goToStructure(bed, 'structure'); }
+      if (shelter && !G.onIslet && (G.spirit < 72 || G.dayFrac > 0.87)) { say('sleepy'); return goToShelter(shelter); }
       if (G.spirit < 30 && !G.cold) { say('he can barely keep his eyes open'); sleep(); G.autoPause = 1.2; return; }
+    }
+
+    // the far shore is a question he has not answered yet
+    if (sea && !G.seenIslet && !G.onIslet && G.day >= 2) {
+      say('there is a shape on the horizon');
+      return goToStructure(sea, 'voyage');
+    }
+    if (G.onIslet && sea && (G.thirst < 32 || night || (G.inv.obsidian || 0) > 0)) {
+      say('the crossing home');
+      voyage();
+      return;
+    }
+    if (sea && !G.onIslet && G.day >= 3 && (G.inv.obsidian || 0) < 2 && G.learned.has('obsidian') && G.time > (G.lastCross || 0)) {
+      G.lastCross = G.time + 260;
+      say('the black glass is over there');
+      return goToStructure(sea, 'voyage');
+    }
+    if (G.onIslet && !sea) {
+      if (G.thirst < 34) {
+        const pond = nearestNodeOfType('pond', 4000);
+        if (pond) { say('there is water on this shore too'); return goToNode(pond); }
+      }
+      if (night) { sleep(); G.autoPause = 1.2; return; }
     }
 
     // the crab keeps watching him
@@ -1231,6 +2122,10 @@
     else if (kind === 'fire') interactFire(target);
     else if (kind === 'feed') feedFire(target);
     else if (kind === 'shelter') sleep();
+    else if (kind === 'structure') interactStructure(target);
+    else if (kind === 'plot') interactPlot(target);
+    else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
+    else if (kind === 'voyage') voyage();
     else if (kind === 'crab') interactCrab();
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
   }
@@ -1384,6 +2279,23 @@
       }
     }
 
+    // a little comfort goes a long way
+    G.comfort = comfortScore();
+    if (drain === 0 && G.comfort > 0) G.spirit = clamp(G.spirit + 0.05 * G.comfort * dt, 0, 100);
+
+    // a squall is not a night, but it is not nothing either
+    const wet = G.weather.kind === 'storm' || G.weather.kind === 'rain';
+    if (wet && !indoorNow()) {
+      G.spirit = clamp(G.spirit - dt * (G.weather.kind === 'storm' ? 0.3 : 0.09), 0, 100);
+    }
+
+    // things he works out just by living here
+    if (!G.onIslet && terrainAt(G.player.x, G.player.y) === 'sand' && G.day >= 2 && !G.learned.has('sea')) learn('sea');
+    if (hasBuild('hut') && night && G.spirit < 74 && !G.learned.has('comfort')) learn('comfort');
+    if (hasBuild('boat') && !G.learned.has('sail') && G.weather.wind > 0.55) learn('sail');
+    if (G.day >= 3 && night && G.fires.length > 0 && !G.learned.has('signal')) learn('signal');
+    if (!G.learned.has('path') && (G.walked || 0) > 2200) learn('path');
+
     if (G.spirit <= 0) collapse();
   }
 
@@ -1484,6 +2396,7 @@
     els.dayLabel.textContent = 'Day ' + G.day;
     els.phaseLabel.textContent = phaseName(G.dayFrac);
     els.sunIcon.textContent = nightAmount(G.dayFrac) > 0.5 ? '☾' : '☀';
+    if (els.weatherLabel) els.weatherLabel.textContent = weatherWord();
 
     const intent = G.intent || 'looking around';
     if (intent !== G.modeCache) {
@@ -1491,7 +2404,7 @@
       els.mindText.textContent = intent;
     }
 
-    const amb = G.ambition ? 'aiming to ' + G.ambition.name.toLowerCase() : '';
+    const amb = G.ambition ? 'aiming to ' + G.ambition.name.toLowerCase() : (G.comfort > 3 ? 'making the place comfortable' : '');
     if (amb !== G.ambCache) {
       G.ambCache = amb;
       els.ambition.textContent = amb;
@@ -1524,6 +2437,9 @@
     updateNeeds(dt);
     updateNodes();
     updateFires(dt);
+    updateStructures(dt);
+    updatePlots(dt);
+    updateWeather(dt);
     updateCrab(dt);
     updateParticles(dt);
     updateCamera(dt);
@@ -1553,32 +2469,267 @@
   }
 
   // ---------------------------------------------------------------- rendering
+  function skyColors() {
+    const f = G.dayFrac;
+    const n = nightAmount(f);
+    if (n > 0.55) return ['#132840', '#1b3a4e', '#173242'];
+    if (f > 0.62 && f < 0.9) return ['#5d6f90', '#417585', '#2d5d6d'];
+    if (f > 0.14 && f < 0.32) return ['#93a5ae', '#4f8490', '#356b79'];
+    return ['#59a0ac', '#3f8894', '#2d6b7a'];
+  }
+
   function render() {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const cols = skyColors();
     const bg = ctx.createLinearGradient(0, 0, 0, VH);
-    bg.addColorStop(0, '#3d838f');
-    bg.addColorStop(1, '#2d6877');
+    bg.addColorStop(0, cols[0]);
+    bg.addColorStop(0.55, cols[1]);
+    bg.addColorStop(1, cols[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, VW, VH);
+    drawStars();
 
     ctx.save();
     ctx.translate(VW / 2 - G.cam.x, VH / 2 - G.cam.y);
     drawWater();
     drawIsland();
+    drawClouds();
+    drawTrail();
     drawDeco();
+    drawPlots();
     drawEntities();
     drawCuriosityCues();
     drawThought();
     drawParticles();
+    drawFireflies();
     drawFirelight();
     ctx.restore();
 
+    drawBirds();
     drawLighting();
+    drawRain();
+  }
+
+  function drawStars() {
+    const n = nightAmount(G.dayFrac);
+    if (n < 0.3) return;
+    ctx.save();
+    for (let i = 0; i < 90; i++) {
+      const x = (i * 173.3) % VW;
+      const y = (i * 97.7) % (VH * 0.62);
+      const tw = 0.5 + 0.5 * Math.sin(G.time * 1.3 + i);
+      ctx.globalAlpha = n * (0.2 + tw * 0.55) * (i % 5 === 0 ? 1 : 0.55);
+      ctx.fillStyle = '#eef6ff';
+      ctx.beginPath();
+      ctx.arc(x, y, i % 7 === 0 ? 1.4 : 0.9, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawClouds() {
+    ctx.save();
+    const wind = 6 + G.weather.wind * 22;
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 640 + G.time * wind) % (WORLD_W + 1300)) - 650;
+      const cy = 260 + ((i * 421) % 1400);
+      const rx = 230 + (i % 3) * 110;
+      const ry = rx * 0.38;
+      const a = (0.03 + G.weather.wind * 0.035) * (0.7 + 0.3 * Math.sin(G.time * 0.3 + i));
+      ctx.fillStyle = 'rgba(22, 48, 42, ' + a + ')';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.ellipse(cx + (k - 1) * rx * 0.4, cy + k * ry * 0.2, rx * 0.62, ry * 0.85, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function grassHash(x, y) {
+    const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  }
+
+  function drawGrassTexture() {
+    const step = 24;
+    const x0 = Math.floor((G.cam.x - VW / 2 - step) / step) * step;
+    const y0 = Math.floor((G.cam.y - VH / 2 - step) / step) * step;
+    const x1 = G.cam.x + VW / 2 + step;
+    const y1 = G.cam.y + VH / 2 + step;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 1.15;
+
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(102, 132, 78, 0.3)';
+    for (let x = x0; x < x1; x += step) {
+      for (let y = y0; y < y1; y += step) {
+        const h = grassHash(x, y);
+        if (h > 0.55) continue;
+        if (terrainAt(x, y) !== 'grass') continue;
+        const px = x + h * step;
+        const py = y + grassHash(y, x) * step;
+        const tall = 2.5 + h * 4.5;
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + (h - 0.5) * 3.4, py - tall);
+      }
+    }
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(196, 214, 148, 0.16)';
+    for (let x = x0 + step * 0.5; x < x1; x += step) {
+      for (let y = y0 + step * 0.5; y < y1; y += step) {
+        const h = grassHash(x + 7, y - 3);
+        if (h > 0.26) continue;
+        if (terrainAt(x, y) !== 'grass') continue;
+        const px = x + h * step;
+        const py = y + grassHash(y + 2, x) * step;
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + (0.5 - h) * 2.6, py - 2.4 - h * 3);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBirds() {
+    if (nightAmount(G.dayFrac) > 0.45) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(38, 58, 54, 0.4)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const span = VW + 700;
+      const x = ((G.time * (26 + i * 7) + i * 520) % span) - 350;
+      const y = 90 + (i % 3) * 46 + Math.sin(G.time * 0.9 + i * 2) * 7;
+      const flap = Math.sin(G.time * 7 + i) * 3.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y + flap);
+      ctx.quadraticCurveTo(x - 2, y - 2, x, y);
+      ctx.quadraticCurveTo(x + 2, y - 2, x + 6, y + flap);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawRain() {
+    const kind = G.weather.kind;
+    if (kind !== 'rain' && kind !== 'storm') return;
+    const storm = kind === 'storm';
+    ctx.save();
+    ctx.strokeStyle = storm ? 'rgba(206, 232, 240, 0.4)' : 'rgba(204, 230, 236, 0.3)';
+    ctx.lineWidth = 1.1;
+    const n = storm ? 170 : 95;
+    const speed = storm ? 900 : 620;
+    for (let i = 0; i < n; i++) {
+      const seed = i * 97.13;
+      const x = ((seed * 13 + G.time * 120) % (VW + 140)) - 70;
+      const y = ((seed * 7 + G.time * speed) % (VH + 120)) - 60;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 5, y + 15);
+      ctx.stroke();
+    }
+    if (storm) {
+      const fl = Math.sin(G.time * 3.1) * Math.sin(G.time * 0.67 + 1.3);
+      if (fl > 0.93) {
+        ctx.fillStyle = 'rgba(226, 240, 255, ' + (fl - 0.93) * 4.2 + ')';
+        ctx.fillRect(0, 0, VW, VH);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTrail() {
+    if (G.trail.length < 3) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(126, 104, 70, 0.1)';
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    for (let i = 0; i < G.trail.length; i++) {
+      const t = G.trail[i];
+      if (i === 0) ctx.moveTo(t.x, t.y); else ctx.lineTo(t.x, t.y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(206, 186, 138, 0.16)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlots() {
+    for (const pl of G.plots) {
+      if (!inView(pl.x, pl.y, 120)) continue;
+      ctx.save();
+      ctx.translate(pl.x, pl.y);
+      ctx.rotate(-0.05);
+      ctx.fillStyle = 'rgba(30, 45, 40, 0.14)';
+      ctx.beginPath(); ctx.ellipse(0, 2, 31, 12, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = pl.water > 0.5 ? '#8a6a45' : '#9a7a55';
+      ctx.beginPath(); ctx.roundRect(-26, -15, 52, 30, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 54, 36, 0.5)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(104, 78, 50, 0.5)';
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath(); ctx.moveTo(-22, i * 5); ctx.lineTo(22, i * 5); ctx.stroke();
+      }
+      const g = pl.ripe ? 1 : clamp(pl.growth / 55, 0, 1);
+      for (let i = 0; i < 5; i++) {
+        const px = -17 + i * 8.6;
+        const ph = 5 + g * 21;
+        ctx.strokeStyle = pl.ripe ? '#c6a659' : '#7fa055';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px, -4);
+        ctx.quadraticCurveTo(px + 2 + Math.sin(G.time * 1.4 + i) * 1.5, -ph * 0.6, px + Math.sin(G.time + i) * 2.4, -ph);
+        ctx.stroke();
+        if (pl.ripe) {
+          ctx.fillStyle = '#e0bb62';
+          for (let k = 0; k < 3; k++) {
+            ctx.beginPath();
+            ctx.ellipse(px + Math.sin(G.time + i) * 2.4 + (k - 1) * 2.2, -ph + 2 + k * 1.5, 1.7, 2.6, 0.4, 0, TAU);
+            ctx.fill();
+          }
+        } else if (g > 0.25 && i % 2 === 0) {
+          ctx.fillStyle = 'rgba(139, 173, 96, 0.85)';
+          ctx.beginPath(); ctx.ellipse(px + 3, -ph * 0.6, 3.2, 1.7, -0.5, 0, TAU); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
   }
 
   function drawWater() {
     ctx.save();
     ctx.lineCap = 'round';
+
+    // shelves of colour, deeper as they go out
+    for (let i = G.ripples.length - 1; i >= 0; i--) {
+      pathFromPoints(ctx, G.ripples[i]);
+      ctx.fillStyle = 'rgba(26, 92, 108, ' + (0.05 + i * 0.022) + ')';
+      ctx.fill();
+    }
+
+    // glints on the open water
+    for (let i = 0; i < 90; i++) {
+      const a = (i * 2.399) % TAU;
+      const rr = 1.06 + ((i * 0.137) % 0.55);
+      const x = CX + Math.cos(a) * RX * islandR(a) * rr;
+      const y = CY + Math.sin(a) * RY * islandR(a) * rr;
+      if (!inView(x, y, 60)) continue;
+      const tw = 0.5 + 0.5 * Math.sin(G.time * 1.5 + i * 1.7);
+      ctx.strokeStyle = 'rgba(228, 250, 246, ' + (0.11 * tw) + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 6 + tw * 5, 1.6, 0, 0, TAU);
+      ctx.stroke();
+    }
+
     for (let i = 0; i < G.ripples.length; i++) {
       const a = 0.10 * (1 - i * 0.14) * (0.65 + 0.35 * Math.sin(G.time * 0.5 + i * 1.4));
       ctx.strokeStyle = 'rgba(208, 241, 236, ' + Math.max(0, a) + ')';
@@ -1588,25 +2739,78 @@
       pathFromPoints(ctx, G.ripples[i]);
       ctx.stroke();
     }
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
   function drawIsland() {
+    // the far islet, small and cool on the horizon
+    if (G.isletPath && inView(ISLET.x, ISLET.y, 460)) {
+      ctx.save();
+      pathFromPoints(ctx, G.isletPath);
+      ctx.fillStyle = 'rgba(246, 240, 218, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(240, 249, 242, 0.55)';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      pathFromPoints(ctx, G.isletPath);
+      ctx.fillStyle = '#e6d3a6';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      pathFromPoints(ctx, G.isletGrass);
+      ctx.fillStyle = '#87a566';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(92, 122, 70, 0.3)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
+    const wet = ctx.createRadialGradient(CX, CY, RX * 0.86, CX, CY, RX * 1.02);
+    wet.addColorStop(0, '#e3cfa2');
+    wet.addColorStop(1, '#d8c190');
     pathFromPoints(ctx, G.outline);
-    ctx.fillStyle = '#e9d6aa';
+    ctx.fillStyle = wet;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(240, 247, 238, 0.5)';
-    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(240, 247, 238, 0.55)';
+    ctx.lineWidth = 11;
     ctx.stroke();
     ctx.restore();
 
     ctx.save();
     pathFromPoints(ctx, G.outlineGrass);
-    ctx.fillStyle = '#8fab69';
+    const grass = ctx.createRadialGradient(CX - RX * 0.2, CY - RY * 0.3, 60, CX, CY, RX);
+    grass.addColorStop(0, '#93b06b');
+    grass.addColorStop(0.62, '#89a763');
+    grass.addColorStop(1, '#78945a');
+    ctx.fillStyle = grass;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(94, 124, 72, 0.32)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(74, 102, 58, 0.34)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+
+    // a soft inner shade so the island has some volume
+    ctx.save();
+    pathFromPoints(ctx, G.outlineGrass);
+    ctx.strokeStyle = 'rgba(58, 84, 48, 0.1)';
+    ctx.lineWidth = 34;
+    ctx.stroke();
+    ctx.restore();
+
+    drawGrassTexture();
+
+    // a warm rim along the sunward shore
+    ctx.save();
+    pathFromPoints(ctx, G.outline);
+    ctx.strokeStyle = 'rgba(255, 240, 198, 0.18)';
+    ctx.lineWidth = 22;
     ctx.stroke();
     ctx.restore();
 
@@ -1615,10 +2819,12 @@
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, TAU);
-      ctx.fillStyle = p.light ? 'rgba(242, 236, 202, 0.16)' : 'rgba(68, 97, 58, 0.12)';
-      ctx.fill();
+      ctx.fillStyle = p.light ? 'rgba(232, 230, 178, 0.09)' : 'rgba(58, 84, 48, 0.075)';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse((i - 1) * p.rx * 0.42, (i % 2 ? 1 : -1) * p.ry * 0.3, p.rx * 0.66, p.ry * 0.7, 0, 0, TAU);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1655,6 +2861,21 @@
       ctx.strokeStyle = 'rgba(212, 241, 240, ' + (0.14 * (1 - ph)) + ')';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWaterSparkle() {
+    // (kept separate so the shore reads clearly under rain)
+    if (nightAmount(G.dayFrac) < 0.5) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(219, 234, 255, 0.1)';
+    for (let i = 0; i < 40; i++) {
+      const x = CX + Math.cos(i * 1.7) * RX * 1.1;
+      const y = CY + Math.sin(i * 2.3) * RY * 1.15;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4, 0, TAU);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1717,11 +2938,460 @@
     }
   }
 
+  function drawStructure(s) {
+    switch (s.type) {
+      case 'fire': return;
+      case 'shelter': return drawShelter(s);
+      case 'hut': return drawHut(s);
+      case 'bed': return drawBed(s);
+      case 'hearth': return drawHearth(s);
+      case 'well': return drawWell(s);
+      case 'rack': return drawRack(s);
+      case 'oven': return drawOven(s);
+      case 'chest': return drawChest(s);
+      case 'table': return drawTable(s);
+      case 'lamp': return drawLamp(s);
+      case 'fence': return drawFence(s);
+      case 'granary': return drawGranary(s);
+      case 'dock': return drawDock(s);
+      case 'raft': return drawSeaCraft(s, 'raft');
+      case 'boat': return drawSeaCraft(s, 'boat');
+      case 'sail': return drawSeaCraft(s, 'sail');
+      case 'beacon': return drawBeacon(s);
+    }
+  }
+
+  function drawHut(s) {
+    const night = nightAmount(G.dayFrac);
+    const w = 40, h = 40;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 4, 58, 17, 0, 0, TAU); ctx.fill();
+
+    ctx.fillStyle = '#c6a675';
+    ctx.beginPath(); ctx.roundRect(-w, -h, w * 2, h, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(118, 86, 54, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(146, 110, 74, 0.38)';
+    for (let i = 1; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-w, -h + i * (h / 6));
+      ctx.lineTo(w, -h + i * (h / 6));
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#b68f4c';
+    ctx.beginPath();
+    ctx.moveTo(-w - 13, -h + 4);
+    ctx.lineTo(0, -h - 38);
+    ctx.lineTo(w + 13, -h + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 98, 50, 0.45)';
+    ctx.lineWidth = 1.2;
+    for (let i = -4; i <= 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * 9, -h - 32 + Math.abs(i) * 3.4);
+      ctx.lineTo(i * 10, -h + 3);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(226, 200, 140, 0.3)';
+    ctx.beginPath();
+    ctx.moveTo(-w - 10, -h + 2);
+    ctx.lineTo(0, -h - 36);
+    ctx.lineTo(4, -h - 35);
+    ctx.lineTo(-w + 4, -h + 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#5f4128';
+    ctx.beginPath(); ctx.roundRect(-11, -24, 22, 24, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 28, 18, 0.5)';
+    ctx.stroke();
+    ctx.fillStyle = '#d8b071';
+    ctx.beginPath(); ctx.arc(4, -12, 1.5, 0, TAU); ctx.fill();
+
+    const winGlow = night > 0.35;
+    ctx.fillStyle = winGlow ? 'rgba(255, 202, 112, ' + (0.6 + 0.12 * Math.sin(G.time * 2.4)) + ')' : 'rgba(118, 152, 164, 0.55)';
+    ctx.beginPath(); ctx.roundRect(w - 19, -h + 9, 12, 11, 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(94, 68, 40, 0.6)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    if (winGlow) {
+      const g = ctx.createRadialGradient(w - 13, -h + 14, 2, w - 13, -h + 14, 46);
+      g.addColorStop(0, 'rgba(255, 196, 108, 0.28)');
+      g.addColorStop(1, 'rgba(255, 196, 108, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(w - 13, -h + 14, 46, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBed(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 26, 9, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a97d4e';
+    ctx.beginPath(); ctx.roundRect(-23, -12, 46, 14, 4); ctx.fill();
+    ctx.strokeStyle = 'rgba(96, 66, 38, 0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = '#d9c48e';
+    ctx.beginPath(); ctx.roundRect(-19, -13, 38, 7, 3); ctx.fill();
+    ctx.fillStyle = '#efe6cf';
+    ctx.beginPath(); ctx.roundRect(-20, -15, 14, 7, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(150, 116, 74, 0.5)';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(-8 + i * 7, -9); ctx.lineTo(-8 + i * 7, -2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawHearth(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 34, 12, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * TAU;
+      const r = i % 2 ? 24 : 26;
+      ctx.fillStyle = i % 2 ? '#9aa19b' : '#8b938d';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * r, Math.sin(a) * 9 + 1, 6.2, 4, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(40, 34, 28, 0.5)';
+    ctx.beginPath(); ctx.ellipse(0, -1, 15, 6, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#6c7370';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(8, -1); ctx.stroke();
+    ctx.fillStyle = '#7b6a58';
+    ctx.beginPath(); ctx.ellipse(0, -7, 8, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#5d4c3c';
+    ctx.beginPath(); ctx.ellipse(0, -9, 6.4, 2.4, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawWell(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 30, 11, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      ctx.fillStyle = i % 2 ? '#a3aba6' : '#8f9893';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(a) * 20, Math.sin(a) * 8, 6, 4.2, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#24404a';
+    ctx.beginPath(); ctx.ellipse(0, -2, 13, 5.4, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#8a6242';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-17, -6); ctx.lineTo(-17, -34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(17, -6); ctx.lineTo(17, -34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-20, -33); ctx.lineTo(20, -33); ctx.stroke();
+    ctx.strokeStyle = '#b8a271';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, -32); ctx.lineTo(0, -16); ctx.stroke();
+    ctx.fillStyle = '#9a7550';
+    ctx.beginPath(); ctx.roundRect(-5, -17, 10, 8, 2); ctx.fill();
+    ctx.fillStyle = '#c2a366';
+    ctx.beginPath();
+    ctx.moveTo(-24, -34); ctx.lineTo(0, -48); ctx.lineTo(24, -34);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 100, 52, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRack(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 24, 8, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#8a6242';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-14, -34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(17, 0); ctx.lineTo(14, -34); ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-16, -29); ctx.lineTo(16, -29); ctx.stroke();
+    const fish = Math.min(3, s.dried || 0) + Math.min(2, s.drying || 0);
+    for (let i = 0; i < fish; i++) {
+      const x = -12 + i * 8;
+      ctx.strokeStyle = '#b7a271';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, -29); ctx.lineTo(x, -24); ctx.stroke();
+      ctx.fillStyle = i < (s.dried || 0) ? '#b07f52' : '#8ab7c9';
+      ctx.beginPath(); ctx.ellipse(x, -19, 3.4, 5.4, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawOven(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 32, 11, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a49c8e';
+    ctx.beginPath();
+    ctx.moveTo(-26, 0);
+    ctx.quadraticCurveTo(-26, -34, 0, -34);
+    ctx.quadraticCurveTo(26, -34, 26, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(96, 88, 78, 0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = -0.9 + i * 0.36;
+      ctx.strokeStyle = 'rgba(122, 112, 100, 0.4)';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 22, -6 + Math.sin(a) * 12);
+      ctx.lineTo(Math.cos(a) * 12, -18 + Math.sin(a) * 8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#3b3833';
+    ctx.beginPath(); ctx.roundRect(-9, -18, 18, 17, 8); ctx.fill();
+    const warm = 0.2 + 0.12 * Math.sin(G.time * 3.4);
+    ctx.fillStyle = 'rgba(240, 160, 80, ' + warm + ')';
+    ctx.beginPath(); ctx.roundRect(-7, -14, 14, 12, 6); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawChest(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 20, 7, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a47644';
+    ctx.beginPath(); ctx.roundRect(-17, -17, 34, 17, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(88, 60, 34, 0.6)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = '#b98a53';
+    ctx.beginPath();
+    ctx.moveTo(-17, -17);
+    ctx.quadraticCurveTo(0, -30, 17, -17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#7d6a4a';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-11, -21); ctx.lineTo(-11, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(11, -21); ctx.lineTo(11, 0); ctx.stroke();
+    ctx.fillStyle = '#d8b071';
+    ctx.beginPath(); ctx.arc(0, -10, 1.8, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTable(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 24, 8, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#8a6242';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-12, -16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(12, -16); ctx.stroke();
+    ctx.fillStyle = '#b08a5c';
+    ctx.beginPath(); ctx.roundRect(-22, -22, 44, 7, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(96, 68, 40, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#8d9591';
+    ctx.beginPath(); ctx.ellipse(-5, -23, 5, 2.6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#7ca959';
+    ctx.beginPath(); ctx.arc(-5, -25, 2.2, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawLamp(s) {
+    const pulse = 0.85 + 0.15 * Math.sin(G.time * 6 + s.seed);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = '#b07f63';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7, 3, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -2, 5, 2.4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd08a';
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.quadraticCurveTo(3 * pulse, -8, 0, -12 * pulse);
+    ctx.quadraticCurveTo(-3 * pulse, -8, 0, -4);
+    ctx.fill();
+    const g = ctx.createRadialGradient(0, -6, 2, 0, -6, 38);
+    g.addColorStop(0, 'rgba(255, 196, 108, 0.3)');
+    g.addColorStop(1, 'rgba(255, 196, 108, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, -6, 38, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFence(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.strokeStyle = '#9a7550';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * 13, 0);
+      ctx.lineTo(i * 13 + 1, -18 - (i % 2 ? 3 : 0));
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(-27, -11); ctx.lineTo(27, -12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-27, -15); ctx.lineTo(27, -16); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawGranary(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 30, 10, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#8a6242';
+    ctx.lineWidth = 3;
+    for (const x of [-18, -6, 6, 18]) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, -18); ctx.stroke();
+    }
+    ctx.fillStyle = '#c6a675';
+    ctx.beginPath(); ctx.roundRect(-23, -44, 46, 27, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(118, 86, 54, 0.5)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.fillStyle = '#b68f4c';
+    ctx.beginPath();
+    ctx.moveTo(-28, -43); ctx.lineTo(0, -60); ctx.lineTo(28, -43);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6d4a2f';
+    ctx.beginPath(); ctx.roundRect(-6, -34, 12, 17, 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDock(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    const dir = s.x < CX ? 1 : -1;
+    ctx.strokeStyle = '#6f4a2e';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const x = dir * (i * 26 + 6);
+      const y = 10 + i * 9;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dir * 6, y - 20); ctx.stroke();
+    }
+    ctx.save();
+    ctx.rotate(0.18 * dir);
+    ctx.fillStyle = '#b08a5c';
+    ctx.beginPath(); ctx.roundRect(-6, -12, 78 * dir, 22, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(96, 68, 40, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(140, 108, 70, 0.5)';
+    for (let i = 1; i < 7; i++) {
+      ctx.beginPath(); ctx.moveTo(-4 + i * 11 * dir, -11); ctx.lineTo(-4 + i * 11 * dir, 9); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawSeaCraft(s, kind) {
+    const bob = Math.sin(G.time * 1.4 + s.seed) * 1.8;
+    ctx.save();
+    ctx.translate(s.x + 40, s.y + 34 + bob);
+    if (kind === 'raft') {
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = i % 2 ? '#9a7550' : '#8a6644';
+        ctx.beginPath(); ctx.roundRect(-24 + i * 10, -12, 8.6, 26, 4); ctx.fill();
+      }
+      ctx.strokeStyle = '#b7a171';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-22, -4); ctx.lineTo(24, -4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-22, 8); ctx.lineTo(24, 8); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#b08a5c';
+      ctx.beginPath();
+      ctx.moveTo(-30, -10);
+      ctx.quadraticCurveTo(0, 16, 30, -10);
+      ctx.quadraticCurveTo(0, 4, -30, -10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(88, 60, 34, 0.6)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#8a6242';
+      ctx.beginPath(); ctx.roundRect(-26, -14, 52, 5, 2); ctx.fill();
+      ctx.strokeStyle = '#8a6242';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, -52); ctx.stroke();
+      if (kind === 'sail') {
+        const billow = Math.sin(G.time * 2 + s.seed) * 2 + 5 + G.weather.wind * 5;
+        ctx.fillStyle = '#f3ead1';
+        ctx.beginPath();
+        ctx.moveTo(2, -50);
+        ctx.quadraticCurveTo(20 + billow, -38, 2, -22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(180, 160, 120, 0.6)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBeacon(s) {
+    const lit = G.fires.some((f) => f.beacon && f.fuel > 0);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 34, 12, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      ctx.fillStyle = i % 2 ? '#a3aba6' : '#8f9893';
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * 26, Math.sin(a) * 10, 6, 4, 0, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = '#6f4b31';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 9, Math.sin(a) * 4 - 2);
+      ctx.lineTo(Math.cos(a) * 4, Math.sin(a) * 2 - 28);
+      ctx.stroke();
+    }
+    if (lit) {
+      ctx.fillStyle = 'rgba(180, 186, 180, 0.16)';
+      for (let i = 0; i < 4; i++) {
+        const drift = Math.sin(G.time * 0.8 + i) * 10;
+        ctx.beginPath();
+        ctx.ellipse(drift, -52 - i * 24, 12 + i * 4, 20 + i * 8, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawEntities() {
     const items = [];
     for (const n of G.nodes) if (inView(n.x, n.y, 150)) items.push({ y: n.y, draw: () => drawNode(n) });
     for (const f of G.fires) if (inView(f.x, f.y, 160)) items.push({ y: f.y, draw: () => drawFire(f) });
-    for (const s of G.shelters) if (inView(s.x, s.y, 160)) items.push({ y: s.y, draw: () => drawShelter(s) });
+    for (const s of G.structures) {
+      if (s.type === 'fire' || !inView(s.x, s.y, 180)) continue;
+      items.push({ y: s.y, draw: () => drawStructure(s) });
+    }
+    for (const s of G.shelters) {
+      if (G.structures.some((q) => Math.abs(q.x - s.x) < 2 && Math.abs(q.y - s.y) < 2)) continue;
+      if (!inView(s.x, s.y, 160)) continue;
+      items.push({ y: s.y, draw: () => drawShelter(s) });
+    }
     if (G.crab && inView(G.crab.x, G.crab.y, 100)) items.push({ y: G.crab.y, draw: drawCrab });
     items.push({ y: G.player.y, draw: drawPlayer });
     items.sort((a, b) => a.y - b.y);
@@ -1741,6 +3411,12 @@
       case 'fish': return drawFishSpot(n);
       case 'pond': return drawPondSpot(n);
       case 'monolith': return drawMonolith(n);
+      case 'clay': return drawClay(n);
+      case 'reed': return drawReed(n);
+      case 'wheat': return drawWheat(n);
+      case 'shell': return drawShells(n);
+      case 'obsidian': return drawObsidian(n);
+      case 'palm': return drawPalm(n);
     }
   }
 
@@ -1924,6 +3600,166 @@
     ctx.restore();
   }
 
+  function drawClay(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(35, 60, 45, 0.12)';
+    ctx.beginPath(); ctx.ellipse(0, 1, 14, 5, 0, 0, TAU); ctx.fill();
+    if (n.dead) {
+      ctx.fillStyle = '#9d7f63';
+      ctx.beginPath(); ctx.ellipse(0, -1, 9, 3, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = '#a9765a';
+    ctx.beginPath(); ctx.ellipse(0, -4, 12, 6, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#bd8a6a';
+    ctx.beginPath(); ctx.ellipse(-2, -6, 8, 4.2, 0.1, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 82, 60, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(-2, -6, 2.4, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(3, -4, 1.6, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(226, 210, 196, 0.4)';
+    ctx.beginPath(); ctx.ellipse(-4, -8, 3, 1.3, -0.4, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawReed(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const lean = (i - 2.5) * 0.28;
+      const h = 30 + (i % 3) * 8;
+      ctx.strokeStyle = i % 2 ? '#93a862' : '#7f9655';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath();
+      ctx.moveTo(lean * 3, 0);
+      ctx.quadraticCurveTo(lean * 8, -h * 0.6, lean * 13 + Math.sin(G.time * 0.9 + i) * 2.4, -h);
+      ctx.stroke();
+      ctx.fillStyle = '#b8a56e';
+      ctx.beginPath();
+      ctx.ellipse(lean * 13 + Math.sin(G.time * 0.9 + i) * 2.4, -h - 2, 1.6, 3.6, lean * 0.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWheat(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    if (n.dead) {
+      ctx.strokeStyle = '#b9a670';
+      ctx.lineWidth = 1.6;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 3, 0); ctx.lineTo(i * 3, -5); ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    for (let i = 0; i < 5; i++) {
+      const lean = (i - 2) * 0.22;
+      const h = 26 + (i % 2) * 6;
+      ctx.strokeStyle = '#a89a58';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(lean * 4, 0);
+      ctx.quadraticCurveTo(lean * 7, -h * 0.6, lean * 9, -h);
+      ctx.stroke();
+      ctx.fillStyle = i % 2 ? '#d8bc6a' : '#cbb05f';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.ellipse(lean * 9 + (k - 1) * 1.8, -h - 2 + k * 2.4, 1.6, 2.6, 0.3, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawShells(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(35, 60, 45, 0.1)';
+    ctx.beginPath(); ctx.ellipse(0, 1, 10, 4, 0, 0, TAU); ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 6, y = -i * 1.5;
+      ctx.fillStyle = i % 2 ? '#e9d6c2' : '#dcbfa8';
+      ctx.beginPath(); ctx.arc(x, y, 4.4, Math.PI, TAU); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(180, 140, 118, 0.5)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawObsidian(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(24, 34, 34, 0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 1, 15, 5, 0, 0, TAU); ctx.fill();
+    if (n.dead) {
+      ctx.fillStyle = '#545764';
+      ctx.beginPath(); ctx.ellipse(0, -2, 8, 3.4, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      return;
+    }
+    ctx.fillStyle = '#333542';
+    ctx.beginPath();
+    ctx.moveTo(-13, 0); ctx.lineTo(-6, -10); ctx.lineTo(2, -16); ctx.lineTo(8, -9); ctx.lineTo(14, -1); ctx.lineTo(3, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a4d5e';
+    ctx.beginPath();
+    ctx.moveTo(-6, -10); ctx.lineTo(2, -16); ctx.lineTo(5, -9); ctx.lineTo(-1, -6);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(206, 216, 235, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(-4, -11); ctx.lineTo(0, -14); ctx.lineTo(1, -10);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPalm(n) {
+    const s = n.scale || 1;
+    const sway = Math.sin(G.time * 0.8 + n.seed) * 3;
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(35, 60, 45, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 22, 7, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#9a7a55';
+    ctx.lineWidth = 9 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-6 * s, -34 * s, sway - 3 * s, -70 * s);
+    ctx.stroke();
+    ctx.strokeStyle = '#8a6a45';
+    ctx.lineWidth = 2;
+    for (let i = 1; i < 4; i++) {
+      const t = i / 4;
+      ctx.beginPath();
+      ctx.moveTo(-2 * s * (1 - t), -70 * s * t);
+      ctx.lineTo(4 * s * (1 - t), -70 * s * t);
+      ctx.stroke();
+    }
+    const top = { x: sway - 3 * s, y: -70 * s };
+    const leaves = 7;
+    for (let i = 0; i < leaves; i++) {
+      const a = -Math.PI * 0.95 + (i / (leaves - 1)) * Math.PI * 0.9;
+      const len = (34 + (i % 2) * 8) * s;
+      const ex = top.x + Math.cos(a) * len;
+      const ey = top.y + Math.sin(a) * len * 0.55;
+      ctx.strokeStyle = i % 2 ? '#6f9a5e' : '#7fae63';
+      ctx.lineWidth = 5.4 * s;
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.quadraticCurveTo(top.x + Math.cos(a) * len * 0.55, top.y + Math.sin(a) * len * 0.4 - 9 * s, ex, ey);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#8a6644';
+    ctx.beginPath(); ctx.arc(top.x + 3, top.y + 4, 3, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
   function drawFlint(n) {
     if (n.dead) return;
     ctx.save();
@@ -2037,6 +3873,8 @@
     const flick = 0.86 + Math.sin(G.time * 9 + f.seed) * 0.09 + Math.sin(G.time * 14.3 + f.seed * 2) * 0.05;
     ctx.save();
     ctx.translate(f.x, f.y);
+    const sc = f.beacon ? 1.9 : f.hearth ? 1.28 : 1;
+    if (sc !== 1) ctx.scale(sc, sc);
 
     ctx.fillStyle = 'rgba(30, 45, 40, 0.22)';
     ctx.beginPath(); ctx.ellipse(0, 3, 26, 9, 0, 0, TAU); ctx.fill();
@@ -2326,46 +4164,101 @@
     c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
   }
 
+  function drawFireflies() {
+    const n = nightAmount(G.dayFrac);
+    if (n < 0.45) return;
+    ctx.save();
+    for (let i = 0; i < 26; i++) {
+      const seed = i * 3.77;
+      const x = 620 + ((seed * 91) % 1500) + Math.sin(G.time * 0.5 + i) * 26;
+      const y = 420 + ((seed * 57) % 980) + Math.cos(G.time * 0.42 + i * 1.7) * 20;
+      if (!inView(x, y, 40)) continue;
+      if (terrainAt(x, y) !== 'grass') continue;
+      const glow = 0.35 + 0.65 * Math.abs(Math.sin(G.time * 1.7 + i));
+      ctx.fillStyle = 'rgba(236, 244, 168, ' + (0.55 * glow * n) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(226, 240, 150, ' + (0.12 * glow * n) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawLighting() {
     const amt = nightAmount(G.dayFrac);
-    if (amt <= 0.01) return;
+    const wet = G.weather.kind === 'storm' ? 0.2 : G.weather.kind === 'rain' ? 0.11 : G.weather.kind === 'cloud' ? 0.04 : 0;
     lctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     lctx.clearRect(0, 0, VW, VH);
-    const dusk = G.dayFrac > 0.64 && G.dayFrac < 0.88;
-    const col = dusk ? '34, 28, 58' : G.dayFrac > 0.14 && G.dayFrac < 0.34 ? '30, 34, 62' : '12, 22, 48';
-    lctx.fillStyle = 'rgba(' + col + ',' + (0.68 * amt) + ')';
-    lctx.fillRect(0, 0, VW, VH);
 
-    lctx.globalCompositeOperation = 'destination-out';
-    const px = G.player.x - G.cam.x + VW / 2;
-    const py = G.player.y - G.cam.y + VH / 2;
-    punchLight(lctx, px, py, 120, 0.5);
-    for (const f of G.fires) {
-      if (f.fuel <= 0) continue;
-      const fl = 0.9 + Math.sin(G.time * 9 + f.seed) * 0.08;
-      punchLight(lctx, f.x - G.cam.x + VW / 2, f.y - G.cam.y + VH / 2, 235 * fl, 0.95);
-    }
-    for (const s of G.shelters) {
-      punchLight(lctx, s.x - G.cam.x + VW / 2, s.y - G.cam.y + VH / 2, 110, 0.35);
-    }
-    lctx.globalCompositeOperation = 'source-over';
+    if (amt > 0.01) {
+      const dusk = G.dayFrac > 0.64 && G.dayFrac < 0.88;
+      const col = dusk ? '34, 28, 58' : G.dayFrac > 0.14 && G.dayFrac < 0.34 ? '30, 34, 62' : '12, 22, 48';
+      lctx.fillStyle = 'rgba(' + col + ',' + (0.7 * amt) + ')';
+      lctx.fillRect(0, 0, VW, VH);
 
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.drawImage(lightCanvas, 0, 0, VW, VH);
+      lctx.globalCompositeOperation = 'destination-out';
+      const px = G.player.x - G.cam.x + VW / 2;
+      const py = G.player.y - G.cam.y + VH / 2;
+      punchLight(lctx, px, py, 125, 0.5);
+      for (const f of G.fires) {
+        if (f.fuel <= 0) continue;
+        const fl = 0.9 + Math.sin(G.time * 9 + f.seed) * 0.08;
+        const r = f.beacon ? 340 : f.hearth ? 275 : 235;
+        punchLight(lctx, f.x - G.cam.x + VW / 2, f.y - G.cam.y + VH / 2, r * fl, 0.95);
+      }
+      for (const s of G.structures) {
+        const meta = BUILDS[s.type];
+        if (!meta || !meta.light) continue;
+        punchLight(lctx, s.x - G.cam.x + VW / 2, s.y - G.cam.y + VH / 2, 95, 0.5);
+      }
+      for (const s of G.structures) {
+        if (s.type !== 'hut') continue;
+        punchLight(lctx, s.x + 27 - G.cam.x + VW / 2, s.y - 31 - G.cam.y + VH / 2, 70, 0.4);
+      }
+      lctx.globalCompositeOperation = 'source-over';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.drawImage(lightCanvas, 0, 0, VW, VH);
+    }
+
+    if (wet > 0) {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.fillStyle = 'rgba(54, 78, 84, ' + wet + ')';
+      ctx.fillRect(0, 0, VW, VH);
+    }
   }
 
   // ---------------------------------------------------------------- journal + endings
   function refreshJournal() {
     if (!els.journalList) return;
-    els.journalSub.textContent = countLearned() + ' of ' + INSIGHTS.length +
-      ' understandings. The stone on the hill hums a little louder with each one.';
-    els.journalList.innerHTML = INSIGHTS.map((ins, i) => {
-      const known = G.learned.has(ins.id);
-      return '<li class="' + (known ? 'known' : '') + '">' +
-        '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
-        '<div><h3>' + (known ? esc(ins.title) : '· · ·') + '</h3>' +
-        '<p>' + (known ? esc(ins.text) : 'Not yet. He has to find this one himself.') + '</p></div></li>';
-    }).join('');
+
+    const homes = [];
+    for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon']) {
+      if (hasBuild(type)) homes.push('<span class="homechip">' + esc((BUILDS[type] || {}).label || type) + '</span>');
+    }
+    if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
+    els.journalSub.innerHTML = countLearned() + ' of ' + INSIGHTS.length +
+      ' understandings · comfort ' + G.comfort + ' · ' + weatherWord() +
+      '<span class="homes">' + homes.join('') + '</span>';
+
+    const chapters = [
+      ['the first days', INSIGHTS.filter((i) => !i.ch)],
+      ['settling in', INSIGHTS.filter((i) => i.ch === 'settling')],
+      ['a life', INSIGHTS.filter((i) => i.ch === 'a life')],
+    ];
+    let html = '';
+    for (const pair of chapters) {
+      const title = pair[0], list = pair[1];
+      if (!list.length) continue;
+      html += '<li class="chap"><h4>' + esc(title) + '</h4></li>';
+      for (const ins of list) {
+        const known = G.learned.has(ins.id);
+        const i = INSIGHTS.indexOf(ins);
+        html += '<li class="' + (known ? 'known' : '') + '">' +
+          '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<div><h3>' + (known ? esc(ins.title) : '· · ·') + '</h3>' +
+          '<p>' + (known ? esc(ins.text) : 'Not yet. He has to find this one himself.') + '</p></div></li>';
+      }
+    }
+    els.journalList.innerHTML = html;
   }
 
   function toggleJournal(force) {
@@ -2382,20 +4275,40 @@
     els.endingTitle.innerHTML = 'It has been<br><em>counting</em>';
     const kept = [];
     if (G.fires.some((f) => f.fuel > 0)) kept.push('the fire he built with his own hands');
-    if (G.shelters.length > 0) kept.push('the roof that leaks on one side');
+    if (hasBuild('hut')) kept.push('the hut that holds the weather off');
+    else if (G.shelters.length > 0) kept.push('the roof that leaks on one side');
+    if (hasBuild('plot')) kept.push('the garden he turned out of bare grass');
+    if (hasBuild('well')) kept.push('the well, and the walk it saved him');
+    if (hasBuild('sail')) kept.push('the boat that would take him anywhere');
     if (G.crab && G.crab.friend) kept.push('the crab that trusts him');
     const look = kept.length === 0 ? 'the small life he has made here'
       : kept.length === 1 ? kept[0]
       : kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1];
     els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He could step through. He looks back at ' + look + ', and he decides to stay. The stone waits, politely, and goes on humming.';
-    els.endActions.innerHTML = '<button id="stayBtn" class="primary" type="button">Keep watching him</button>';
+    els.endActions.innerHTML = '<button id="stayBtn" class="primary" type="button">Keep watching him</button>' +
+      (hasBuild('sail') ? '<button id="sailBtn" class="ghostbtn" type="button">Put out to sea</button>' : '');
     $('stayBtn').addEventListener('click', () => {
       G.overlay = null;
       G.decided = true;
       G.autoPause = 1.2;
       els.ending.classList.add('hidden');
-      toast('He stays.', 'There is still fish to catch, and the roof leaks on one side.');
+      toast('He stays.', 'There is still fish to catch, and always something half-built.');
     });
+    const sailBtn = $('sailBtn');
+    if (sailBtn) {
+      sailBtn.addEventListener('click', () => {
+        G.overlay = null;
+        G.decided = true;
+        els.ending.classList.add('hidden');
+        els.fade.classList.add('on');
+        setTimeout(() => {
+          toast('He sails.', 'The island gets smaller behind him, the way islands do. He takes it with him anyway: the fire, the garden, the roof, the crab.');
+          els.fade.classList.remove('on');
+          G.autoPause = 2.4;
+          think('out there, then.');
+        }, 900);
+      });
+    }
     els.ending.classList.remove('hidden');
   }
 
@@ -2428,7 +4341,11 @@
   });
 
   // ---------------------------------------------------------------- pocket ui
-  const POCKET_ORDER = ['berry', 'mushroom', 'stick', 'log', 'stone', 'sharp', 'flint', 'fiber', 'tinder', 'fish', 'cooked'];
+  const POCKET_ORDER = [
+    'berry', 'mushroom', 'grain', 'veg', 'fish', 'cooked', 'dried', 'bread', 'stew',
+    'stick', 'log', 'plank', 'stone', 'sharp', 'flint', 'fiber', 'rope', 'tinder',
+    'clay', 'reed', 'shell', 'seed', 'obsidian',
+  ];
 
   function refreshPockets() {
     let html = '';
@@ -2439,8 +4356,11 @@
       html += '<span class="chip" title="' + it.name + '">' +
         '<i class="ico" style="--c:' + it.color + '"></i>' + esc(it.name) + '<b>' + n + '</b></span>';
     }
-    if (G.tools.axe > 0) html += '<span class="chip tool"><i class="ico"></i>axe<b>' + G.tools.axe + '</b></span>';
-    if (G.tools.spear > 0) html += '<span class="chip tool"><i class="ico"></i>spear<b>' + G.tools.spear + '</b></span>';
+    for (const t in TOOL_DEF) {
+      if ((G.tools[t] || 0) <= 0) continue;
+      html += '<span class="chip tool" title="' + TOOL_DEF[t].name + ' in his hands">' +
+        '<i class="ico"></i>' + esc(TOOL_DEF[t].name) + '<b>' + G.tools[t] + '</b></span>';
+    }
     els.pockets.innerHTML = html || '<span class="empty">pockets: empty</span>';
   }
 
@@ -2455,7 +4375,7 @@
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1,
+        v: 2,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
@@ -2467,6 +4387,16 @@
         fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
         shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed })),
         crabFriend: !!(G.crab && G.crab.friend),
+        structures: G.structures.map((s) => ({
+          type: s.type, x: s.x, y: s.y, seed: s.seed,
+          drying: s.drying || 0, dried: s.dried || 0,
+          readyAt: s.readyAt ? Math.max(0, Math.round(s.readyAt - G.time)) : 0,
+        })),
+        plots: G.plots.map((pl) => ({ x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe })),
+        onIslet: G.onIslet,
+        seenIslet: G.seenIslet,
+        weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
+        walked: G.walked || 0,
       }));
     } catch (e) {}
   }
@@ -2474,7 +4404,7 @@
   function loadRun() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
-    if (!data || data.v !== 1 || !data.learned) return false;
+    if (!data || (data.v !== 1 && data.v !== 2) || !data.learned) return false;
     if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
 
     G.started = true;
@@ -2485,7 +4415,7 @@
     G.thirst = typeof data.thirst === 'number' ? data.thirst : 55;
     G.spirit = typeof data.spirit === 'number' ? data.spirit : 80;
     G.inv = data.inv || {};
-    G.tools = Object.assign({ axe: 0, spear: 0 }, data.tools || {});
+    G.tools = Object.assign(zeroTools(), data.tools || {});
     G.learned = new Set(data.learned);
     G.decided = !!data.decided;
     G.player.x = data.px; G.player.y = data.py; G.player.facing = data.facing || 1;
@@ -2500,7 +4430,26 @@
       n.regrowAt = G.time + rest;
     });
     G.fires = (data.fires || []).map((f) => ({ x: f.x, y: f.y, fuel: f.fuel, maxFuel: f.maxFuel || 240, seed: f.seed || 0 }));
-    G.shelters = (data.shelters || []).map((s) => ({ x: s.x, y: s.y, seed: s.seed || 0 }));
+    G.shelters = (data.shelters || []).map((s) => ({ x: s.x, y: s.y, seed: s.seed || 0, hut: !!s.hut }));
+    G.structures = (data.structures || []).map((s) => ({
+      type: s.type, x: s.x, y: s.y, seed: s.seed || 0,
+      drying: s.drying || 0, dried: s.dried || 0,
+      readyAt: s.readyAt ? G.time + s.readyAt : 0,
+    }));
+    G.plots = (data.plots || []).map((pl) => ({
+      x: pl.x, y: pl.y, growth: pl.growth || 0,
+      water: pl.water == null ? 0.5 : pl.water,
+      ripe: !!pl.ripe, sown: 'grain', seed: 0,
+    }));
+    if (data.v === 1) {
+      for (const s of G.shelters) G.structures.push({ type: s.hut ? 'hut' : 'shelter', x: s.x, y: s.y, seed: s.seed || 0 });
+      for (const f of G.fires) G.structures.push({ type: f.hearth ? 'hearth' : 'fire', x: f.x, y: f.y - 2, seed: f.seed || 0 });
+    }
+    G.onIslet = !!data.onIslet;
+    G.seenIslet = !!data.seenIslet;
+    G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
+    G.walked = data.walked || 0;
+    G.comfort = comfortScore();
     if (G.crab) G.crab.friend = !!data.crabFriend;
 
     G.plan = null;
@@ -2529,7 +4478,17 @@
     G.thirst = 66;
     G.spirit = 100;
     G.inv = {};
-    G.tools = { axe: 0, spear: 0 };
+    G.tools = zeroTools();
+    G.structures = [];
+    G.plots = [];
+    G.onIslet = false;
+    G.seenIslet = false;
+    G.voyageTimer = 0;
+    G.pendingRec = null;
+    G.trail = [];
+    G.walked = 0;
+    G.comfort = 0;
+    G.weather = { kind: 'clear', t: 0, next: 90, wind: 0.4 };
     G.learned = new Set();
     G.decided = false;
     G.hinted = false;
@@ -2589,6 +4548,7 @@
   }
 
   function init() {
+    if (typeof window !== 'undefined') window.__plucked = G;
     resize();
     buildWorld();
     resetRun();
