@@ -1,0 +1,7 @@
+# downloaded bundle / build output
+*.zip
+
+# verification screenshots and local tooling
+artifacts/
+.freebuff/
+.DS_Store

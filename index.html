@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freshly Plucked</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f8f2e4'/%3E%3Ccircle cx='16' cy='19' r='7' fill='%23f7f2e4' stroke='%232b3931' stroke-width='1.6'/%3E%3Cpath d='M16 12c0-3 1-5 3-6' stroke='%235f8a52' stroke-width='1.6' fill='none'/%3E%3Cellipse cx='20' cy='6.5' rx='3' ry='1.8' fill='%237fae63'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="A small island seen from above"></canvas>
+  <div class="vignette"></div>
+
+  <header id="topbar">
+    <div class="topbar-left">
+      <div class="daychip">
+        <span class="sun" id="sunIcon">☀</span>
+        <span id="dayLabel">Day 1</span>
+        <span class="dot">·</span>
+        <span id="phaseLabel">morning</span>
+      </div>
+      <div id="mindChip" class="mindchip" title="He decides what he does next">
+        <span class="adot"></span>
+        <span class="atext"><b>His own mind</b><span id="mindText">looking around</span></span>
+      </div>
+    </div>
+    <button id="journalBtn" class="ghostbtn" type="button">Field journal</button>
+  </header>
+
+  <section id="vitals" class="card">
+    <div class="vital"><span class="vlabel">Belly</span><div class="bar"><i id="barHunger"></i></div></div>
+    <div class="vital"><span class="vlabel">Thirst</span><div class="bar"><i id="barThirst"></i></div></div>
+    <div class="vital"><span class="vlabel">Spirit</span><div class="bar"><i id="barSpirit"></i></div></div>
+    <div id="pockets" class="pockets"></div>
+  </section>
+
+  <aside id="craftPanel" class="card">
+    <h2>What he could make</h2>
+    <p id="ambition" class="ambition"></p>
+    <div id="craftList" class="craft-list"><p class="empty">Nothing yet. He is still looking at things.</p></div>
+  </aside>
+
+  <div id="toasts" class="toasts"></div>
+
+  <aside id="journal" class="journal hidden" aria-live="polite">
+    <div class="journal-head">
+      <h2>Field journal</h2>
+      <button id="journalClose" class="ghostbtn" type="button">close</button>
+    </div>
+    <p class="journal-sub" id="journalSub"></p>
+    <ol id="journalList" class="journal-list"></ol>
+    <button id="resetBtn" class="ghostbtn resetbtn" type="button">Start a new pluck</button>
+  </aside>
+
+  <div id="start" class="overlay">
+    <div class="startcard">
+      <p class="eyebrow">a very small survival story</p>
+      <h1>Freshly<br><em>Plucked</em></h1>
+      <p class="lede">The aether opens, apologises, and drops him on an island. He is new. He knows nothing &mdash; not water, not fire, not the words for either. He is, however, willing, and nobody is going to show him anything. He will get thirsty, get curious, pick things up, try them, fail, and slowly work the island out.</p>
+      <p class="creed">No controls. No prompts. He decides.</p>
+      <button id="startBtn" class="primary" type="button">Drop him in</button>
+    </div>
+  </div>
+
+  <div id="ending" class="overlay hidden">
+    <div class="endingcard">
+      <p class="eyebrow" id="endingEyebrow">the humming stone</p>
+      <h1 id="endingTitle">It has been counting</h1>
+      <p class="lede" id="endingBody"></p>
+      <div class="ending-actions" id="endActions">
+        <button id="stayBtn" class="primary" type="button">Stay on the island</button>
+        <button id="leaveBtn" class="ghostbtn" type="button">Step into the light</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade"></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
