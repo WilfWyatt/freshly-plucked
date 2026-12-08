@@ -13,7 +13,7 @@
   <div class="vignette"></div>
 
   <header id="topbar">
-    <div class="topbar-left">
+    <div class="topbar-row">
       <div class="daychip">
         <span class="sun" id="sunIcon">☀</span>
         <span id="dayLabel">Day 1</span>
@@ -27,7 +27,16 @@
         <span class="atext"><b>His own mind</b><span id="mindText">looking around</span></span>
       </div>
     </div>
-    <button id="journalBtn" class="ghostbtn" type="button">Field journal</button>
+    <div class="topbar-actions">
+      <button id="journalBtn" type="button" aria-label="Field journal" title="Field journal">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 4.6h9.2A2.8 2.8 0 0 1 17 7.4v12.9H7.9A2.9 2.9 0 0 0 5 23.2V4.6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M5 20.3a2.9 2.9 0 0 1 2.9-2.9H17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M17 4.6h1.6a.9.9 0 0 1 .9.9v14.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M8.6 8.6h4.9M8.6 11.6h3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <section id="vitals" class="card">

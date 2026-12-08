@@ -80,13 +80,25 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   left: 18px;
   right: 18px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   pointer-events: none;
   z-index: 12;
 }
 #topbar > * { pointer-events: auto; }
+
+.topbar-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.topbar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
 .daychip {
   display: inline-flex;
@@ -105,9 +117,26 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 .daychip .dot { color: var(--ink-soft); }
 #phaseLabel { color: var(--ink-soft); font-weight: 500; }
 
-#journalBtn { display: inline-flex; align-items: center; gap: 8px; }
+#journalBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  border-radius: 13px;
+  background: rgba(250, 245, 233, 0.86);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgba(30, 48, 42, 0.12);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+#journalBtn:hover { background: #fffdf7; transform: translateY(-1px); }
+#journalBtn:active { transform: translateY(0); }
+#journalBtn svg { width: 21px; height: 21px; display: block; }
 
-.topbar-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.daychip { flex: 0 0 auto; white-space: nowrap; }
 .mindchip {
   display: inline-flex;
   align-items: center;
@@ -117,7 +146,9 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   background: rgba(246, 238, 213, 0.9);
   border: 1px solid rgba(211, 170, 92, 0.42);
   box-shadow: 0 6px 18px rgba(30, 48, 42, 0.1);
-  max-width: 300px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 340px;
 }
 .mindchip .adot {
   width: 8px;
@@ -274,7 +305,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 
 .toasts {
   position: absolute;
-  top: 66px;
+  top: 116px;
   left: 50%;
   transform: translateX(-50%);
   width: min(420px, calc(100vw - 36px));
@@ -309,7 +340,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 /* ------------------------------------------------ journal */
 .journal {
   position: absolute;
-  top: 100px;
+  top: 116px;
   overscroll-behavior: contain;
   touch-action: pan-y;
   right: 18px;
@@ -445,7 +476,16 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 
 /* phones: two compact cards along the bottom, prompt clear above them */
 @media (max-width: 720px) {
-  #topbar { top: 12px; left: 12px; right: 12px; }
+  #topbar { top: 12px; left: 12px; right: 12px; gap: 6px; }
+  .topbar-row { gap: 6px; }
+  .daychip { flex: 0 0 auto; gap: 5px; padding: 7px 10px; font-size: 10.5px; letter-spacing: 0.01em; }
+  .daychip .sun { font-size: 11px; }
+  .mindchip { gap: 6px; padding: 6px 9px; border-radius: 11px; flex: 1 1 auto; max-width: none; }
+  .mindchip .adot { width: 7px; height: 7px; box-shadow: 0 0 0 2px rgba(211, 170, 92, 0.22); }
+  .mindchip b { font-size: 10px; }
+  .mindchip #mindText { font-size: 9.5px; max-width: none; }
+  #journalBtn { width: 38px; height: 34px; border-radius: 11px; }
+  #journalBtn svg { width: 19px; height: 19px; }
   #vitals {
     left: 10px;
     bottom: 10px;
@@ -483,7 +523,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   .recipe .rname { font-size: 11px; }
   .recipe .rcost { font-size: 9.5px; }
   .craft-list .empty { font-size: 10.5px; }
-  .toasts { top: 104px; width: calc(100vw - 24px); }
+  .toasts { top: 100px; width: calc(100vw - 24px); }
   .toast { padding: 9px 12px 10px; }
   .journal {
     top: 100px;
@@ -501,6 +541,8 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 
 /* short landscape screens: stop the HUD eating the whole view */
 @media (max-height: 520px) {
+  #topbar { top: 10px; gap: 6px; }
+  #journalBtn { height: 32px; width: 36px; }
   #craftPanel { max-height: calc(100vh - 170px); }
   .journal { top: 100px; bottom: 10px; }
   .startcard, .endingcard { padding: 18px 26px; }
