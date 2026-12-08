@@ -450,6 +450,7 @@
     trailTimer: 0,
     seaNotice: 0,
     builtSeen: {},
+    skin: 'husk',
   };
 
   // ---------------------------------------------------------------- dom + canvas
@@ -5755,23 +5756,455 @@
     ctx.restore();
   }
 
+  // ---------------------------------------------------------------- how he looks
+  // Four little fellows live on the island. The run picks one at the start, so
+  // the same island can turn up a different traveller each time. They share one
+  // face, one set of moods and one way of moving, and differ only in shape.
+  const GUY_SKINS = ['husk', 'acorn', 'rootling', 'mossback'];
+  const GUY_INK = '#3a4740';
+  const GUY_CREAM = '#f7f2e4';
+  const GUY_ACT = ['chopping', 'prying', 'spearing', 'gathering', 'picking'];
+
+  function pickSkin() {
+    return GUY_SKINS[(Math.random() * GUY_SKINS.length) | 0];
+  }
+
+  function guyDot(ctx, x, y, rx, ry, rot) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rot || 0, 0, TAU);
+    ctx.fill();
+  }
+
+  function guyLegs(ctx, s, spread) {
+    ctx.strokeStyle = GUY_INK;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-spread, -7); ctx.lineTo(-spread - 1 + s.swing * 3, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(spread, -7); ctx.lineTo(spread + 1 - s.swing * 3, 0); ctx.stroke();
+  }
+
+  function guyArm(ctx, sx, sy, hand, w) {
+    ctx.strokeStyle = GUY_INK;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+  }
+
+  // one face for every body, so a feeling always reads the same way
+  function guyFace(ctx, s, o) {
+    const cx = o.x || 0;
+    const cy = o.y === undefined ? -20 : o.y;
+    const gap = o.gap === undefined ? 4.6 : o.gap;
+    const r = o.r === undefined ? 1.9 : o.r;
+    const drift = s.facing * 2.1 + (s.scared ? Math.sin(s.t * 1.3) * 2.2 : 0);
+    const ex = cx + drift;
+    const low = s.low;
+    const scared = s.scared;
+    const glad = s.glad;
+
+    if (s.blink && !scared) {
+      ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(ex - gap - 1.9, cy); ctx.lineTo(ex - gap + 1.4, cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex + gap - 1.4, cy); ctx.lineTo(ex + gap + 1.9, cy); ctx.stroke();
+    } else if (glad) {
+      ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.75; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(ex - gap, cy + 0.9, 2.2, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ex + gap, cy + 0.9, 2.2, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke();
+    } else {
+      if (scared) {
+        ctx.fillStyle = '#fbf7ec';
+        guyDot(ctx, ex - gap, cy, r + 1.4, r + 1.5);
+        guyDot(ctx, ex + gap, cy, r + 1.4, r + 1.5);
+      }
+      ctx.fillStyle = '#2c3a33';
+      const ew = scared ? r * 0.7 : low ? r * 1.05 : r;
+      const eh = scared ? r * 0.9 : low ? r * 0.62 : r * 1.2;
+      guyDot(ctx, ex - gap, cy + (low ? 0.5 : 0), ew, eh);
+      guyDot(ctx, ex + gap, cy + (low ? 0.5 : 0), ew, eh);
+      if (!low) {
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        guyDot(ctx, ex - gap - 0.6, cy - 0.9, 0.72, 0.72);
+        guyDot(ctx, ex + gap - 0.6, cy - 0.9, 0.72, 0.72);
+      }
+    }
+
+    if (scared || low) {
+      ctx.strokeStyle = 'rgba(44,58,51,0.65)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+      const inner = low ? cy - 4.4 : cy - 5.1;
+      const outer = low ? cy - 3.2 : cy - 4.7;
+      ctx.beginPath(); ctx.moveTo(ex - gap - 2.7, outer); ctx.lineTo(ex - gap + 1.3, inner); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex + gap + 2.7, outer); ctx.lineTo(ex + gap - 1.3, inner); ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(58,71,64,0.55)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    if (scared) {
+      ctx.beginPath(); ctx.ellipse(ex, cy + 5, 1.6, 1.2, 0, 0, TAU); ctx.stroke();
+    } else if (low) {
+      ctx.beginPath(); ctx.arc(ex, cy + 6.6, 2.2, 1.12 * Math.PI, 1.88 * Math.PI); ctx.stroke();
+    } else if (glad) {
+      ctx.fillStyle = '#3a4740';
+      ctx.beginPath();
+      ctx.moveTo(ex - 2.4, cy + 4.2);
+      ctx.quadraticCurveTo(ex, cy + 7.4, ex + 2.4, cy + 4.2);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(ex, cy + 4.8, 2.1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    }
+
+    if (o.blush !== false) {
+      ctx.fillStyle = glad ? 'rgba(226, 126, 108, 0.55)' : 'rgba(226, 138, 122, 0.5)';
+      guyDot(ctx, ex - gap - 3.4, cy + 3.6, 2.1, 1.3);
+      guyDot(ctx, ex + gap + 3.4, cy + 3.6, 2.1, 1.3);
+    }
+  }
+
+  // what he has worked out shows in leaves. It sits behind the body, so every
+  // fellow wears his learning the same way.
+  function guySprig(ctx, s, x, y, side) {
+    const n = s.leaves;
+    const droop = s.slump * 5;
+    ctx.strokeStyle = '#8fae6a';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y + 3);
+    ctx.quadraticCurveTo(x + side * 2.4, y - 3, x + side * (2 + n * 1.7), y - (n - 1) * 2.3 + droop);
+    ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const ly = y - i * 2.2 + droop * 0.8;
+      ctx.fillStyle = i % 2 === 0 ? '#7fae63' : '#6b9a54';
+      ctx.beginPath();
+      ctx.ellipse(x + side * (2.6 + i * 1.7), ly, 3.2, 1.8, side * (0.5 + i * 0.12) + s.slump * 0.6, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // ---- Husk: the sprout grown into a hood --------------------------------
+  function guyHusk(ctx, s) {
+    guyLegs(ctx, s, 4.5);
+
+    ctx.save();
+    ctx.translate(0, s.hunch * 2.4 + s.slump * 2.8);
+    ctx.scale(1 + s.hunch * 0.06 + s.slump * 0.04, 1 - s.hunch * 0.04 - s.slump * 0.06);
+
+    guySprig(ctx, s, -13, -27, -1);
+
+    const sway = Math.sin(s.t * 1.5) * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-13, -27);
+    ctx.bezierCurveTo(-14.5, -38, -6, -45, 4 + sway * 0.5, -43.5);
+    ctx.bezierCurveTo(13 + sway, -42, 17 + sway, -34, 15 + sway, -27.5);
+    ctx.bezierCurveTo(9, -25.5, 2, -25.5, -13, -27);
+    ctx.closePath();
+    ctx.fillStyle = '#6b9a54';
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.stroke();
+    ctx.strokeStyle = 'rgba(34,62,40,0.38)'; ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-12.6, -27.4);
+    ctx.quadraticCurveTo(-3, -38, 14.4 + sway, -28.4);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const px = -8 + i * 5.4;
+      ctx.beginPath();
+      ctx.moveTo(px, -31.6 - i * 0.4);
+      ctx.lineTo(px + 2.2, -36.6 - i * 0.3);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(13.6 + sway, -28.6);
+    ctx.bezierCurveTo(19 + sway, -25, 20.5 + sway, -17, 19 + sway, -12.6);
+    ctx.bezierCurveTo(15.6 + sway, -17.4, 13 + sway, -23, 11.6 + sway, -27.4);
+    ctx.closePath();
+    ctx.fillStyle = '#7fae63';
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.5; ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, -33);
+    ctx.bezierCurveTo(-9, -33, -13, -25, -13.4, -16);
+    ctx.bezierCurveTo(-13.8, -7, -8, -5, 0, -5);
+    ctx.bezierCurveTo(8, -5, 13.8, -7, 13.4, -16);
+    ctx.bezierCurveTo(13, -25, 9, -33, 0, -33);
+    ctx.closePath();
+    ctx.fillStyle = GUY_CREAM;
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-4.4, -17, 4.4, 7.4, 0.14, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+
+    guyFace(ctx, s, { y: -19.5, gap: 4.7 });
+
+    guyArm(ctx, -11, -21, s.handL, 2.7);
+    guyArm(ctx, 11, -21, s.handR, 2.7);
+    ctx.restore();
+  }
+
+  // ---- Acorn: the cap that keeps sprouting --------------------------------
+  function guyAcorn(ctx, s) {
+    guyLegs(ctx, s, 4.4);
+
+    ctx.save();
+    ctx.translate(0, s.hunch * 2.4 + s.slump * 2.8);
+    ctx.scale(1 + s.hunch * 0.06 + s.slump * 0.04, 1 - s.hunch * 0.04 - s.slump * 0.06);
+
+    guySprig(ctx, s, -12.6, -25, -1);
+
+    ctx.beginPath();
+    ctx.moveTo(-12.6, -22);
+    ctx.bezierCurveTo(-12.6, -34, -7, -35, 0, -35);
+    ctx.bezierCurveTo(7, -35, 12.6, -34, 12.6, -22);
+    ctx.bezierCurveTo(12.6, -10, 8, -6, 0, -6);
+    ctx.bezierCurveTo(-8, -6, -12.6, -10, -12.6, -22);
+    ctx.closePath();
+    ctx.fillStyle = GUY_CREAM;
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-4, -22, 4.4, 6.6, 0.14, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
+
+    // the cap
+    ctx.beginPath();
+    ctx.moveTo(-13.4, -24.5);
+    ctx.bezierCurveTo(-14.4, -34, -6.5, -38.6, 0, -38.6);
+    ctx.bezierCurveTo(6.5, -38.6, 14.4, -34, 13.4, -24.5);
+    ctx.quadraticCurveTo(0, -21.6, -13.4, -24.5);
+    ctx.closePath();
+    ctx.fillStyle = '#8a6242';
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.stroke();
+    ctx.strokeStyle = 'rgba(58, 40, 26, 0.32)'; ctx.lineWidth = 0.9;
+    for (let i = -4; i <= 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * 2.7, -38 + Math.abs(i) * 0.55);
+      ctx.lineTo(i * 3.1, -24.6);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(58, 40, 26, 0.45)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-13.2, -25.6); ctx.quadraticCurveTo(0, -22.8, 13.2, -25.6); ctx.stroke();
+
+    // the stem, and a leaf for every few things he has worked out
+    const sway = Math.sin(s.t * 1.7) * 0.9;
+    ctx.strokeStyle = '#6f5033'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0.5, -38); ctx.quadraticCurveTo(1.8 + sway, -42, 2.6 + sway * 1.4, -44); ctx.stroke();
+    for (let i = 0; i < Math.min(3, s.leaves); i++) {
+      const ly = -41.4 - i * 2.4;
+      ctx.fillStyle = i % 2 === 0 ? '#7fae63' : '#6b9a54';
+      ctx.beginPath();
+      ctx.ellipse(4.4 + sway + i * 1.8, ly - 1.6, 3.1 - i * 0.4, 1.7, -0.32 + s.slump * 0.5, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+
+    guyFace(ctx, s, { y: -17.6, gap: 4.5, r: 2 });
+
+    guyArm(ctx, -11, -19, s.handL, 2.7);
+    guyArm(ctx, 11, -19, s.handR, 2.7);
+    ctx.fillStyle = GUY_CREAM;
+    guyDot(ctx, s.handL.x, s.handL.y, 2.5, 2.4);
+    guyDot(ctx, s.handR.x, s.handR.y, 2.5, 2.4);
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(s.handL.x, s.handL.y, 2.5, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s.handR.x, s.handR.y, 2.5, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---- Rootling: ear-leaves and root feet --------------------------------
+  function guyRootling(ctx, s) {
+    // root feet, planted flat
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      const fx = side * 7.6;
+      const fy = -3.4 + (side < 0 ? s.swing : -s.swing) * 1.1;
+      ctx.fillStyle = '#e6d9bc';
+      ctx.beginPath();
+      ctx.moveTo(fx - 6.2, fy - 3.4);
+      ctx.bezierCurveTo(fx - 7.6, fy + 1.6, fx - 5.4, fy + 5.2, fx - 1.2, fy + 5);
+      ctx.lineTo(fx + 1.6, fy + 5);
+      ctx.bezierCurveTo(fx + 5.6, fy + 5.2, fx + 7.2, fy + 1.4, fx + 5.6, fy - 3.2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(58,71,64,0.5)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(fx - 0.2, fy + 1.6); ctx.lineTo(fx - 0.4, fy + 4.6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fx + 3.4, fy + 1.2); ctx.lineTo(fx + 4.4, fy + 3.8); ctx.stroke();
+      ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9;
+    }
+
+    ctx.save();
+    ctx.translate(0, s.hunch * 2.2 + s.slump * 3.4);
+    ctx.scale(1 + s.hunch * 0.06 + s.slump * 0.04, 1 - s.hunch * 0.04 - s.slump * 0.06);
+
+    // ear leaves, behind the body
+    for (const side of [-1, 1]) {
+      const lean = Math.sin(s.t * 1.4 + (side > 0 ? 1.1 : 0)) * 1.3 + (s.low ? side * 3.6 : 0);
+      ctx.save();
+      ctx.translate(side * 5.4, -28.6);
+      ctx.rotate(side * (0.42 + (s.low ? 0.55 : 0)));
+      const tipX = side * 1.6 + lean;
+      const tipY = -14.6;
+      ctx.beginPath();
+      ctx.moveTo(-0.4, 1);
+      ctx.bezierCurveTo(side * 5.6, -3.2, side * 5.4 + lean, -10.4, tipX, tipY);
+      ctx.bezierCurveTo(side * 0.2 + lean * 0.6, -10.4, -side * 2.6, -4.2, -0.4, 1);
+      ctx.closePath();
+      ctx.fillStyle = side > 0 ? '#7fae63' : '#67954f';
+      ctx.fill();
+      ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = 'rgba(34,62,40,0.34)'; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(0, 0.4);
+      ctx.quadraticCurveTo(side * 2.4, -7, tipX * 0.9, tipY + 1.4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    guySprig(ctx, s, -13.4, -22, -1);
+
+    ctx.beginPath();
+    ctx.moveTo(0, -31);
+    ctx.bezierCurveTo(-10, -31, -14, -24, -14, -16);
+    ctx.bezierCurveTo(-14, -7.5, -8, -4, 0, -4);
+    ctx.bezierCurveTo(8, -4, 14, -7.5, 14, -16);
+    ctx.bezierCurveTo(14, -24, 10, -31, 0, -31);
+    ctx.closePath();
+    ctx.fillStyle = GUY_CREAM;
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-4.6, -17, 4.8, 7, 0.14, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fill();
+
+    guyFace(ctx, s, { y: -18.4, gap: 5.2, r: 2.2 });
+
+    guyArm(ctx, -12.4, -19, s.handL, 2.6);
+    guyArm(ctx, 12.4, -19, s.handR, 2.6);
+    ctx.restore();
+  }
+
+  // ---- Mossback: stone skin, moss on top, a mushroom ----------------
+  function guyMossback(ctx, s) {
+    guyLegs(ctx, s, 4.8);
+
+    ctx.save();
+    ctx.translate(0, s.hunch * 2.4 + s.slump * 2.6);
+    ctx.scale(1 + s.hunch * 0.06 + s.slump * 0.04, 1 - s.hunch * 0.04 - s.slump * 0.06);
+
+    guySprig(ctx, s, -13.6, -23, -1);
+
+    ctx.beginPath();
+    ctx.moveTo(-12.8, -18);
+    ctx.bezierCurveTo(-13.4, -30, -7.4, -35, 0, -35);
+    ctx.bezierCurveTo(7.4, -35, 13.4, -30, 12.8, -18);
+    ctx.bezierCurveTo(12.4, -9, 7.6, -6.4, 0, -6.4);
+    ctx.bezierCurveTo(-7.6, -6.4, -12.4, -9, -12.8, -18);
+    ctx.closePath();
+    ctx.fillStyle = '#cfd6c2';
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(58,71,64,0.22)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(-9.6, -26); ctx.quadraticCurveTo(-5, -28.6, -2, -27.4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4.4, -12.6); ctx.quadraticCurveTo(2, -15.4, 6.6, -12.8); ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-4.2, -22, 4.6, 6.4, 0.14, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+
+    // moss on the crown
+    const wob = Math.sin(s.t * 1.3) * 0.6;
+    ctx.fillStyle = '#7fae63';
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-13.4, -28.4);
+    ctx.bezierCurveTo(-15, -38.6, -7.4, -43.4, 0.4 + wob, -42.6);
+    ctx.bezierCurveTo(7.8 + wob, -42, 13.8, -37.4, 13.2, -28.6);
+    ctx.quadraticCurveTo(10, -25.4, 7.4, -28.6);
+    ctx.quadraticCurveTo(3.6, -25.2, 0.4, -28.2);
+    ctx.quadraticCurveTo(-3.6, -25, -7, -28.6);
+    ctx.quadraticCurveTo(-10.6, -25.6, -13.4, -28.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(168, 201, 131, 0.7)';
+    ctx.beginPath(); ctx.ellipse(-4.4, -38, 5.4, 2.4, 0.12, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#a8c983'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    const shoots = 3 + Math.min(4, s.leaves);
+    for (let i = -shoots; i <= shoots; i++) {
+      const x = i * 2.6 - 1;
+      ctx.beginPath();
+      ctx.moveTo(x, -37.4 + Math.abs(i) * 0.9);
+      ctx.lineTo(x - 0.6, -41.6 + Math.abs(i) * 0.9);
+      ctx.stroke();
+    }
+
+    // the mushroom he keeps with him
+    ctx.strokeStyle = '#f2ead6'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(8.2, -39.6); ctx.lineTo(8.2, -44.4); ctx.stroke();
+    ctx.fillStyle = '#c76b4b';
+    ctx.beginPath(); ctx.ellipse(8.2, -45.2, 3.6, 2.7, 0, Math.PI, TAU); ctx.fill();
+    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#f6edda';
+    guyDot(ctx, 7, -46, 0.85, 0.6);
+    guyDot(ctx, 9.7, -45.6, 0.75, 0.55);
+
+    guyFace(ctx, s, { y: -17.4, gap: 4.6, r: 1.9 });
+
+    guyArm(ctx, -11.4, -18.6, s.handL, 2.8);
+    guyArm(ctx, 11.4, -18.6, s.handR, 2.8);
+    ctx.restore();
+  }
+
+  const GUY_BODIES = { husk: guyHusk, acorn: guyAcorn, rootling: guyRootling, mossback: guyMossback };
+
   function drawPlayer() {
     const p = G.player;
-    const moving = p.moving;
-    const swing = moving ? Math.sin(p.walk * 9) : 0;
     const breathe = Math.sin(G.time * 2) * 0.8;
     const shiver = G.cold ? Math.sin(G.time * 26) * 0.7 : 0;
 
-    // A feeling he could not name still reads in how he stands. Shoulders come
-    // up and the eyes go wide when the dark is behind him; when something has
-    // gone wrong again, all of him sinks.
+    // a feeling he could not name still reads in how he stands
     const moodKind = G.mood ? G.mood.kind : null;
     const scared = moodKind === 'fear' || G.fear >= 0.66;
     const tense = !scared && G.fear >= 0.46;
     const low = moodKind === 'sad';
+    const glad = !scared && !low && (moodKind === 'joy' || moodKind === 'wonder');
     const hunch = scared ? 1 : tense ? 0.45 : 0;
     const slump = low ? 1 : 0;
     const tremble = scared ? Math.sin(G.time * 31) * 0.55 : 0;
+    const swing = p.moving ? Math.sin(p.walk * 9) : 0;
+
+    // where his hands are: hanging, tucked up when frightened, or reaching for
+    // the thing he is working on
+    const drop = low ? 4.2 : 0;
+    const inward = low ? 2.4 : 0;
+    const lift = scared ? 4.6 : 0;
+    const handL = { x: -13 + inward, y: -15 + drop - lift + swing * 2 };
+    const handR = { x: 13 - inward, y: -15 + drop - lift - swing * 2 };
+    let tool = null;
+    if (G.action && GUY_ACT.indexOf(G.action.verb) >= 0) {
+      const dir = p.facing;
+      const ang = -0.9 + Math.sin(G.time * 14) * 0.5;
+      const hx = Math.cos(ang) * 15 * dir;
+      const hy = -19 + Math.sin(ang) * 15;
+      if (dir > 0) { handR.x = hx; handR.y = hy; } else { handL.x = hx; handL.y = hy; }
+      tool = { x: hx, y: hy, dir, verb: G.action.verb };
+    }
+
+    const s = {
+      t: G.time,
+      mood: moodKind,
+      scared,
+      low,
+      glad,
+      blink: (G.time % 5.2) < 0.11,
+      moving: p.moving,
+      walk: p.walk,
+      swing,
+      facing: p.facing,
+      hunch,
+      slump,
+      handL,
+      handR,
+      leaves: Math.min(5, 1 + Math.floor(countLearned() / 4))
+    };
 
     ctx.save();
     ctx.translate(p.x + shiver + tremble, p.y);
@@ -5785,132 +6218,25 @@
     ctx.beginPath(); ctx.arc(0, -20, 50, 0, TAU); ctx.fill();
 
     ctx.translate(0, -breathe);
+    (GUY_BODIES[G.skin] || guyHusk)(ctx, s);
 
-    // legs
-    ctx.strokeStyle = '#39463f';
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-4.5, -7); ctx.lineTo(-5.5 + swing * 3, 0); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(4.5, -7); ctx.lineTo(5.5 - swing * 3, 0); ctx.stroke();
-
-    // the whole upper body leans into the mood, pivoting on his feet
-    ctx.save();
-    ctx.translate(0, hunch * 2.4 + slump * 2.8);
-    ctx.scale(1 + hunch * 0.06 + slump * 0.04, 1 - hunch * 0.04 - slump * 0.06);
-
-    // body
-    ctx.beginPath();
-    ctx.ellipse(0, -19, 12.5, 14.5, 0, 0, TAU);
-    ctx.fillStyle = '#f7f2e4';
-    ctx.fill();
-    ctx.strokeStyle = '#3a4740';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(-3.5, -16, 4.8, 6.5, 0.15, 0, TAU);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.fill();
-
-    // eyes, wide and darting when he is frightened
-    let ex = p.facing * 2.1 + (scared ? Math.sin(G.time * 1.3) * 2.4 : 0);
-    const blink = (G.time % 5.2) < 0.11;
-    if (blink) {
-      ctx.strokeStyle = '#2c3a33';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(ex - 6.2, -20.5); ctx.lineTo(ex - 3, -20.5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(ex + 3, -20.5); ctx.lineTo(ex + 6.2, -20.5); ctx.stroke();
-    } else {
-      if (scared) {
-        ctx.fillStyle = '#fbf7ec';
-        ctx.beginPath(); ctx.ellipse(ex - 4.6, -20, 3.2, 3.4, 0, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(ex + 4.6, -20, 3.2, 3.4, 0, 0, TAU); ctx.fill();
-      }
-      ctx.fillStyle = '#2c3a33';
-      const ew = scared ? 1.35 : 1.9, eh = scared ? 1.8 : 2.3;
-      ctx.beginPath(); ctx.ellipse(ex - 4.6, -20, ew, eh, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(ex + 4.6, -20, ew, eh, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      if (!scared) {
-        ctx.beginPath(); ctx.arc(ex - 5.2, -20.9, 0.7, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(ex + 4, -20.9, 0.7, 0, TAU); ctx.fill();
-      }
-    }
-
-    // brows: pinched down and in when frightened, fallen outward when low
-    if (scared || low) {
-      ctx.strokeStyle = 'rgba(44, 58, 51, 0.7)';
-      ctx.lineWidth = 1.15;
-      // low: inner ends up, so it falls away outward. scared: both ends lifted.
-      const inner = low ? -24.6 : -25.1;
-      const outer = low ? -23.2 : -24.7;
-      ctx.beginPath(); ctx.moveTo(ex - 7.4, outer); ctx.lineTo(ex - 3.1, inner); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(ex + 7.4, outer); ctx.lineTo(ex + 3.1, inner); ctx.stroke();
-    }
-
-    // mouth
-    ctx.strokeStyle = 'rgba(58, 71, 64, 0.55)';
-    ctx.lineWidth = 1.1;
-    if (scared) {
-      // a small tight o
-      ctx.beginPath(); ctx.ellipse(ex, -15.1, 1.65, 1.15, 0, 0, TAU); ctx.stroke();
-    } else if (low) {
-      // turned down, and lower on his face than it was
-      ctx.beginPath(); ctx.arc(ex, -13.5, 2.2, 1.12 * Math.PI, 1.88 * Math.PI); ctx.stroke();
-    } else {
-      ctx.beginPath(); ctx.arc(ex, -15.3, 2.1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-    }
-
-    // arms
-    ctx.strokeStyle = '#3a4740';
-    ctx.lineWidth = 2.8;
-    if (G.action && (G.action.verb === 'chopping' || G.action.verb === 'prying' || G.action.verb === 'spearing' || G.action.verb === 'gathering' || G.action.verb === 'picking')) {
-      const dir = p.facing;
-      const ang = -0.9 + Math.sin(G.time * 14) * 0.5;
-      const hx = Math.cos(ang) * 15 * dir;
-      const hy = -19 + Math.sin(ang) * 15;
-      ctx.beginPath(); ctx.moveTo(dir * 9, -21); ctx.lineTo(hx, hy); ctx.stroke();
-      if (G.action.verb === 'chopping' && G.tools.axe > 0) {
-        ctx.strokeStyle = '#8a6242'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + dir * 11, hy - 9); ctx.stroke();
+    // what he is holding
+    if (tool) {
+      ctx.save();
+      ctx.translate(0, hunch * 2.4 + slump * 2.8);
+      if (tool.verb === 'chopping' && G.tools.axe > 0) {
+        ctx.strokeStyle = '#8a6242'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tool.x, tool.y); ctx.lineTo(tool.x + tool.dir * 11, tool.y - 9); ctx.stroke();
         ctx.fillStyle = '#98a2a4';
-        ctx.beginPath(); ctx.arc(hx + dir * 11, hy - 9, 3.4, 0, TAU); ctx.fill();
-      } else if (G.action.verb === 'spearing' && G.tools.spear > 0) {
-        ctx.strokeStyle = '#8a6242'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(hx - dir * 9, hy + 6); ctx.lineTo(hx + dir * 18, hy - 8); ctx.stroke();
+        ctx.beginPath(); ctx.arc(tool.x + tool.dir * 11, tool.y - 9, 3.4, 0, TAU); ctx.fill();
+      } else if (tool.verb === 'spearing' && G.tools.spear > 0) {
+        ctx.strokeStyle = '#8a6242'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tool.x - tool.dir * 9, tool.y + 6); ctx.lineTo(tool.x + tool.dir * 18, tool.y - 8); ctx.stroke();
         ctx.fillStyle = '#7c8a8e';
-        ctx.beginPath(); ctx.arc(hx + dir * 18, hy - 8, 2.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(tool.x + tool.dir * 18, tool.y - 8, 2.6, 0, TAU); ctx.fill();
       }
-    } else {
-      // hands up and close when frightened, hanging heavily when low
-      const drop = low ? 4.2 : 0;
-      const inward = low ? 2.4 : 0;
-      const lift = scared ? 4.6 : 0;
-      ctx.beginPath(); ctx.moveTo(-9, -21); ctx.lineTo(-13 + inward, -15 + drop - lift + swing * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(9, -21); ctx.lineTo(13 - inward, -15 + drop - lift - swing * 2); ctx.stroke();
+      ctx.restore();
     }
-
-    // sprout of understanding, which also droops when he does
-    const leaves = Math.min(5, 1 + Math.floor(countLearned() / 4));
-    const droop = slump * 5.5;
-    ctx.strokeStyle = '#5f8a52';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(0, -33);
-    ctx.quadraticCurveTo(1.5, -38 + droop * 0.3, 2.5 + droop * 0.35, -43 + droop);
-    ctx.stroke();
-    for (let i = 0; i < leaves; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const y = -34 - i * 2.4 + droop * 0.75;
-      ctx.fillStyle = i % 2 === 0 ? '#7fae63' : '#6b9a54';
-      ctx.beginPath();
-      ctx.ellipse(2.5 + side * 3.4 + droop * 0.3, y, 3.4, 1.9, side * (0.5 + slump * 0.7), 0, TAU);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#a8c983';
-    ctx.beginPath(); ctx.ellipse(2.7 + droop * 0.35, -44 + droop, 2.2, 1.4, 0.4 + slump * 0.9, 0, TAU); ctx.fill();
-
-    ctx.restore();
 
     // action progress
     if (G.action) {
@@ -6193,6 +6519,7 @@
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
         inv: G.inv, tools: G.tools, bag: G.bag ? 1 : 0,
+        skin: G.skin || 'husk',
         learned: [...G.learned],
         witnessed: G.witnessed,
         explained: G.explained,
@@ -6245,6 +6572,9 @@
     G.inv = data.inv || {};
     G.tools = Object.assign(zeroTools(), data.tools || {});
     G.bag = !!data.bag;
+    // a saved run keeps the fellow it started with. A save from before there
+    // were four of them gets whichever one turns up.
+    G.skin = GUY_SKINS.indexOf(data.skin) >= 0 ? data.skin : pickSkin();
     G.learned = new Set(data.learned);
     G.witnessed = data.witnessed || {};
     G.explained = data.explained || {};
@@ -6333,6 +6663,7 @@
     G.inv = {};
     G.tools = zeroTools();
     G.bag = false;
+    G.skin = pickSkin();
     G.carryFullUntil = 0;
     G.structures = [];
     G.plots = [];
