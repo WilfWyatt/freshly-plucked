@@ -329,6 +329,7 @@
     // edges and binding
     { id: 'sharp',   name: 'Knap a sharp stone',      cost: { stone: 2 },                       out: { sharp: 1 }, gate: 'stone' },
     { id: 'rope',    name: 'Twist a rope',            cost: { fiber: 3 },                       out: { rope: 1 },  gate: 'cord' },
+    { id: 'bag',     name: 'Stitch a little bag',     cost: { fiber: 4, stick: 2 },             bag: true,        gate: 'cord' },
     { id: 'axe',     name: 'Haft an axe',             cost: { sharp: 1, stick: 2, fiber: 1 },   tool: 'axe',      gate: 'cord' },
     { id: 'spear',   name: 'Haft a spear',            cost: { sharp: 1, stick: 1, fiber: 1 },   tool: 'spear',    gate: 'cord' },
     { id: 'knife',   name: 'Haft a knife',            cost: { sharp: 1, stick: 1, fiber: 1 },   tool: 'knife',    gate: 'cord' },
@@ -378,6 +379,7 @@
     spirit: 100,
     inv: {},
     tools: zeroTools(),
+    bag: false,
     learned: new Set(),
     beliefs: {},
     mood: null,
@@ -459,7 +461,7 @@
   const els = {
     vitals: $('vitals'),
     barHunger: $('barHunger'), barThirst: $('barThirst'), barSpirit: $('barSpirit'),
-    pockets: $('pockets'), craftList: $('craftList'),
+    pockets: $('pockets'), carryLine: $('carryLine'), craftList: $('craftList'),
     toasts: $('toasts'), journal: $('journal'), journalList: $('journalList'), journalSub: $('journalSub'),
     journalBtn: $('journalBtn'), journalClose: $('journalClose'),
     dayLabel: $('dayLabel'), phaseLabel: $('phaseLabel'), sunIcon: $('sunIcon'),
@@ -1054,6 +1056,72 @@
     refreshCraft();
   }
 
+  // ---------------------------------------------------------------- what he can carry
+  // A man's hands are only so big. Three kinds of thing and three kinds of food,
+  // and no more, until he makes something with a mouth to put them in.
+  const FOOD_KINDS = new Set(['berry', 'mushroom', 'grain', 'veg', 'fig', 'fish', 'cooked', 'dried', 'bread', 'stew']);
+  const CARRY_PLAIN = { thing: 3, food: 3 };
+  const CARRY_BAG = { thing: 6, food: 6 };
+
+  function carryCaps() { return G.bag ? CARRY_BAG : CARRY_PLAIN; }
+  function carryKind(key) { return FOOD_KINDS.has(key) ? 'food' : 'thing'; }
+  function carried(kind) {
+    const out = [];
+    for (const k in G.inv) if ((G.inv[k] || 0) > 0 && carryKind(k) === kind) out.push(k);
+    return out;
+  }
+  function roomFor(key) {
+    if ((G.inv[key] || 0) > 0) return true;
+    const kind = carryKind(key);
+    return carried(kind).length < carryCaps()[kind];
+  }
+
+  function carryFull() {
+    G.carryFullUntil = G.time + 40;
+    note('hands-full', 'His hands are full.',
+      'Three kinds of thing, three kinds of food, and that is a man with no pockets. Something has to go down, or something has to be made to carry it.', '', 26);
+    think('nowhere to put it.');
+    return false;
+  }
+
+  // what the thing he is working towards will need, so he does not set down the
+  // very stone he is about to haft
+  function wantedKinds() {
+    const want = new Set();
+    const rec = G.ambition || nextAmbition();
+    if (!rec) return want;
+    for (const s of planStepsFor(rec)) {
+      if (s.rec) for (const k in s.rec.cost) want.add(k);
+      if (s.item) want.add(s.item);
+    }
+    return want;
+  }
+
+  // His hands are full and he wants something else: he sets down the least of
+  // what he is not using. It stays where he leaves it, and he can come back.
+  function makeRoom(key) {
+    if (roomFor(key)) return true;
+    const want = wantedKinds();
+    const held = carried(carryKind(key)).filter((k) => k !== key && !want.has(k));
+    if (!held.length) return carryFull();
+    held.sort((a, b) => (G.inv[a] - G.inv[b]) || (a < b ? -1 : 1));
+    const drop = held[0];
+    const name = (ITEMS[drop] || {}).name || drop;
+    G.inv[drop] = 0;
+    refreshPockets();
+    note('put-down', 'He sets something down.',
+      'His hands are only so big. The ' + name + ' stays where he leaves it, and he can pick it up again.', '', 55, 'sets down the ' + name);
+    return true;
+  }
+
+  // a small thing that comes with the main one: it fits, or it is left
+  function give(key, n) {
+    if (!roomFor(key)) return false;
+    addItem(key, n || 1);
+    gathered(key, n || 1);
+    return true;
+  }
+
   function hasCost(cost) {
     return Object.keys(cost).every((k) => (G.inv[k] || 0) >= cost[k]);
   }
@@ -1193,6 +1261,7 @@
     'oven-empty': 'oven empty', 'hearth-idle': 'the fire', bed: 'the bed', chest: 'the chest',
     beacon: 'the signal fire', nocraft: 'too wide to walk', 'raft-shy': 'not yet',
     cold: 'the cold', firedout: 'the fire went out', cooked: 'cooked',
+    'hands-full': 'hands full', 'put-down': 'set down', 'bag-made': 'a bag',
     missing: 'not enough yet', ashes: 'only ash', 'harvest-toast': 'a harvest',
   };
 
@@ -1443,6 +1512,12 @@
         if (rec.id === 'plank') learn('walls');
         if (rec.id === 'bucket') learn('water');
         thinkingTool(rec);
+      } else if (rec.bag) {
+        G.bag = true;
+        refreshPockets();
+        feel('joy', 6, 'somewhere to put things');
+        note('bag-made', 'A bag.',
+          'Grass and sticks, knotted into something with a mouth. His hands are the same size. What they can hold is not.', '', 40, 'a bag');
       } else if (rec.out) {
         for (const k in rec.out) addItem(k, rec.out[k]);
         if (rec.id === 'sharp') learn('knap');
@@ -1952,9 +2027,10 @@
       return;
     }
     if (pl.ripe) {
+      if (!makeRoom('grain')) return;
       startAction(1.2, 'harvesting', () => {
         addItem('grain', 3);
-        addItem('seed', 2);
+        give('seed', 2);
         pl.ripe = false;
         pl.growth = 0;
         pl.water = Math.max(0.35, pl.water);
@@ -1994,6 +2070,7 @@
         note('rack-fish', 'On the rack.', 'Smoke and wind will do the rest. Food that waits is a different kind of wealth.', '', 9);
       });
     } else if (r.dried > 0) {
+      if (!makeRoom('dried')) return;
       startAction(0.5, 'taking the fish', () => {
         const n = r.dried;
         r.dried = 0;
@@ -2210,6 +2287,7 @@
 
   // ---------------------------------------------------------------- interaction
   function harvestNode(n, item, count, dur, verb, after) {
+    if (!makeRoom(item)) return;
     startAction(dur, verb, () => {
       addItem(item, count);
       gathered(item, count);
@@ -2237,6 +2315,7 @@
 
       case 'tree':
         if (G.tools.axe > 0) {
+          if (!makeRoom('log')) return;
           startAction(0.95, 'chopping', () => {
             useTool('axe');
             addItem('log', 2);
@@ -2309,8 +2388,7 @@
       case 'wheat':
         harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
           learn('grain');
-          addItem('seed', 1);
-          gathered('seed', 1);
+          give('seed', 1);
         });
         break;
 
@@ -2326,8 +2404,7 @@
 
       case 'palm':
         harvestNode(n, 'stick', 1, 0.6, 'tearing', () => {
-          addItem('fiber', 1);
-          gathered('fiber', 1);
+          give('fiber', 1);
           explainOnce('palm', 'Palm.', 'The leaves tear into long strips. Good for roof and rope both.');
         });
         break;
@@ -2366,11 +2443,11 @@
 
       case 'wreck':
         if (n.uses > 0) {
+          if (!makeRoom('rope')) return;
           startAction(1.6, 'searching the wreck', () => {
             addItem('rope', 2);
             gathered('rope', 2);
-            addItem('plank', 1);
-            gathered('plank', 1);
+            give('plank', 1);
             n.uses = 0;
             learn('wreck');
             learnGround(n.x, n.y);
@@ -2396,6 +2473,7 @@
           startAction(1.0, 'spearing', () => {
             useTool('spear');
             if (Math.random() < 0.78) {
+              if (!makeRoom('fish')) return;
               addItem('fish', 1);
               gathered('fish', 1);
               learn('fish');
@@ -2703,7 +2781,7 @@
   };
 
   const WANTED = [
-    'sharp', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
+    'sharp', 'bag', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
     'bucket', 'hoe', 'plot', 'well', 'rack', 'granary', 'chest', 'table', 'lamp', 'pick',
     'oven', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon',
   ];
@@ -2829,6 +2907,7 @@
     if (!toolOk(r) || !buildOk(r)) return false;
     if (r.tool && (G.tools[r.tool] || 0) > 0) return false;
     if (r.id === 'sharp' && (G.inv.sharp || 0) > 0) return false;
+    if (r.bag) return !G.bag;
     if (r.build === 'plot') return G.plots.length < 4;
     if (r.build === 'fence') return hasBuild('plot') && !hasBuild('fence');
     if (r.build) return !hasBuild(r.build);
@@ -3100,6 +3179,13 @@
       }
       const bush = nearestNodeOfType('bush', 5000) || nearestNodeOfType('wheat', 5000);
       if (bush) { say('looking for something to eat'); return goToNode(bush); }
+    }
+
+    // his hands are full and the island keeps offering him things. That is the
+    // moment the bag stops being an idea.
+    if (!G.bag && G.time < (G.carryFullUntil || 0)) {
+      const bagRec = RECIPES.find((r) => r.id === 'bag');
+      if (bagRec && pursue(bagRec)) return;
     }
 
     // the garden asks for very little, but it does ask
@@ -6085,6 +6171,10 @@
         '<i class="ico"></i>' + esc(TOOL_DEF[t].name) + '<b>' + G.tools[t] + '</b></span>';
     }
     els.pockets.innerHTML = html || '<span class="empty">pockets: empty</span>';
+    const caps = carryCaps();
+    els.carryLine.innerHTML = (G.bag ? 'bag · ' : '') +
+      '<b>' + carried('thing').length + '/' + caps.thing + '</b> things · ' +
+      '<b>' + carried('food').length + '/' + caps.food + '</b> food';
   }
 
   // ---------------------------------------------------------------- keeping the run
@@ -6102,7 +6192,7 @@
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
-        inv: G.inv, tools: G.tools,
+        inv: G.inv, tools: G.tools, bag: G.bag ? 1 : 0,
         learned: [...G.learned],
         witnessed: G.witnessed,
         explained: G.explained,
@@ -6154,6 +6244,7 @@
     G.spirit = typeof data.spirit === 'number' ? data.spirit : 80;
     G.inv = data.inv || {};
     G.tools = Object.assign(zeroTools(), data.tools || {});
+    G.bag = !!data.bag;
     G.learned = new Set(data.learned);
     G.witnessed = data.witnessed || {};
     G.explained = data.explained || {};
@@ -6241,6 +6332,8 @@
     G.spirit = 100;
     G.inv = {};
     G.tools = zeroTools();
+    G.bag = false;
+    G.carryFullUntil = 0;
     G.structures = [];
     G.plots = [];
     G.home = null;

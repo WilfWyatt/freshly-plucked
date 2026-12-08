@@ -214,11 +214,20 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 #barSpirit { background: linear-gradient(90deg, #8aa464, #b1c286); }
 .bar i.low { background: linear-gradient(90deg, #be5b4a, #d1795f) !important; }
 
+.carryline {
+  margin-top: 10px;
+  font: 600 9.5px/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.carryline b { color: var(--ink); font-weight: 700; }
+
 .pockets {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
-  margin-top: 11px;
+  margin-top: 8px;
   padding-top: 10px;
   border-top: 1px dashed var(--line);
   min-height: 20px;
