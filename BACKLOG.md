@@ -1,35 +1,26 @@
 # Next update
 
-## He should meet the crab by chance, not by plan
+## Done in this pass
 
-Seen in a Day 1 run: the moment he had a berry in his pocket and the crab was
-anywhere within 1200px, he stopped what he was doing and walked straight at it.
-The crab stands stillish and the branch fires every frame, so the meeting is
-guaranteed rather than lucky. It reads as a fetch quest, not as an animal he
-bumped into.
+- **The crab is met, not hunted.** There is no longer any plan that walks him at
+  it. It lives on the beach he lands on, roams a wide stretch of its own shore,
+  backs away when he comes at it, and only comes close when he has been standing
+  still for a few seconds. If he happens to be holding food in that moment he
+  offers it; if not, the chance goes by and the crab keeps its own company.
+- **One panel per thing.** Every repeatable notice now says its sentence once,
+  then becomes a small word over his head: harvests, eating, cooking, the garden
+  ripening, the fire dying, waking up, trying a recipe, every building. The
+  corner of the screen no longer repeats itself.
+- **Beds keep off the props.** A garden cell now has to be 72px clear of every
+  node, not only the solid ones, so a bed is never turned next to a bush,
+  bramble or rock.
 
-Where it lives now (game.js):
+## Still open
 
-- `deliberate()` — the `// the crab keeps watching him` branch sets `goToCrab()`
-  as soon as `G.crab` is 1200px away and he holds a berry.
-- `goToCrab()` — a full walking plan to the crab.
-- `updateCrab()` — the crab only drifts 16–34 px/s for 1.2–3.2s at a time, so it
-  loiters on the same patch of sand and can never surprise him.
-
-What the next update should do:
-
-- Delete the crab plan. No intentional walk to it, ever.
-- The meeting happens when the crab's own wandering brings it to him: within a
-  short radius while he is busy with something else (sitting, resting, eating,
-  tending a fire, watching the water) or simply passing close enough for him to
-  notice. A one-time "something is watching him" beat, not a queue entry.
-- Make the crab genuinely roam — wider wander, and if it is fed it follows him.
-  Before it is fed it should keep its distance and be hard to corner.
-- Kindness becomes an offer he can only make in that accidental moment: he has a
-  berry, the crab is at his feet, he holds it out. If he has no food in that
-  moment, the chance passes and may not come again that day.
-- Keep it unlearnable by brute force: a crab he spooks scuttles off and stays
-  wary for a while, so feeding it is earned rather than farmed.
-- Same principle for the rest of the island as it grows: creatures and one-off
-  sights are found by being in the right place, not targeted from 1200px away.
-  (The monolith deliberately stays a goal — that one is the ending.)
+- Creatures and one-off sights are found by being in the right place, not
+  targeted from across the map. The monolith stays the exception: that one is a
+  goal, because it is the ending.
+- Region-specific weather (sea fog in the marsh, dry wind in the dunes, rain shed
+  by the high ground) — offered, not yet built.
+- A minimap or overview, now that the island is five big grounds and the journal
+  only hints at its shape.

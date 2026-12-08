@@ -804,9 +804,27 @@
       G.deco.push({ type, x, y, rot: wr(0, TAU), scale: wr(0.7, 1.35), tint: wrng(), biome: b });
     }
 
-    G.crab = { x: 0, y: 0, vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1 };
-    const cs = sampleSpot('sand', 20, 0);
-    if (cs) { G.crab.x = cs.x; G.crab.y = cs.y; } else { G.crab.x = CX; G.crab.y = CY + RY * 0.9; }
+    G.crab = {
+      x: 0, y: 0, home: { x: 0, y: 0 }, roam: null, lx: 0, ly: 0, still: 0, offer: 0,
+      vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1,
+    };
+    // it lives on the beach he lands on, not on the far side of the island. He
+    // will never look for it; it is simply there, doing its own small business.
+    const landing = { x: CX, y: CY + RY * 0.9 };
+    let cs = null;
+    for (let i = 0; i < 500; i++) {
+      const a = wr(0, TAU), rr = mr(90, 620);
+      const x = clamp(landing.x + Math.cos(a) * rr, 40, WORLD_W - 40);
+      const y = clamp(landing.y + Math.sin(a) * rr, 40, WORLD_H - 40);
+      if (terrainAt(x, y) !== 'sand' || inPond(x, y)) continue;
+      cs = { x, y };
+      break;
+    }
+    if (!cs) cs = sampleSpot('sand', 20, 0) || landing;
+    G.crab.x = cs.x;
+    G.crab.y = cs.y;
+    G.crab.home.x = G.crab.x;
+    G.crab.home.y = G.crab.y;
   }
 
   function addPondRing(type, count) {
@@ -1111,13 +1129,14 @@
     }, 4600);
   }
 
-  // one sentence, the first time only
-  function explainOnce(key, title, text) {
+  // one sentence, the first time only. After that it is a word over his head.
+  function explainOnce(key, title, text, label) {
     if (!G.explained[key]) {
       G.explained[key] = 1;
       toast(title, text);
       return true;
     }
+    if (label) floatWord(label);
     return false;
   }
 
@@ -1138,6 +1157,15 @@
     G.labels.push({ gain: true, label, n, text: '+' + n + ' ' + label, x: G.player.x, y: G.player.y - 46 - lift * 15, t: 0, life: 1.7 });
   }
 
+  // the same thing said small: no count, just what happened
+  function floatWord(text) {
+    const old = G.labels.find((l) => !l.gain && l.text === text && l.t < 1.1);
+    if (old) { old.t = Math.min(old.t, 0.4); return; }
+    if (G.labels.length > 8) G.labels.shift();
+    const lift = Math.min(3, G.labels.filter((l) => l.t < 0.9).length);
+    G.labels.push({ text, x: G.player.x, y: G.player.y - 46 - lift * 15, t: 0, life: 1.7 });
+  }
+
   // the first of a thing gets a sentence. The rest are just things in his hands.
   function gathered(item, n) {
     n = n || 1;
@@ -1154,12 +1182,37 @@
     floatGain(g.label, n);
   }
 
+  // the short version, used over his head once the panel has been spent
+  const NOTE_WORDS = {
+    'ate-berry': 'berries', 'ate-mushroom': 'bitter', 'ate-fish': 'raw fish',
+    'ate-cooked': 'warm food', 'ate-dried': 'dried fish', 'ate-grain': 'grain',
+    'ate-veg': 'greens', 'ate-fig': 'prickly pear', 'ate-stew': 'stew', 'ate-bread': 'bread',
+    full: 'full', ripe: 'garden ready', wilt: 'not taking', 'garden-wait': 'still growing',
+    'thin-bed': 'thin ground', 'plot-gone': 'bed turned over', 'no-plot': 'nowhere to dig',
+    'well-drink': 'water at home', 'rack-fish': 'on the rack', 'rack-empty': 'rack empty',
+    'oven-empty': 'oven empty', 'hearth-idle': 'the fire', bed: 'the bed', chest: 'the chest',
+    beacon: 'the signal fire', nocraft: 'too wide to walk', 'raft-shy': 'not yet',
+    cold: 'the cold', firedout: 'the fire went out', cooked: 'cooked',
+    missing: 'not enough yet', ashes: 'only ash', 'harvest-toast': 'a harvest',
+  };
+
   const noteTimes = {};
-  function note(key, title, text, kind, cooldown) {
+  // A thing is worth a panel once. Every time after that it is a small word over
+  // his head; the corner of the screen is not a feed.
+  function note(key, title, text, kind, cooldown, label) {
     const now = performance.now() / 1000;
-    if (noteTimes[key] && now - noteTimes[key] < (cooldown || 5)) return;
+    if (!G.explained['n-' + key]) {
+      G.explained['n-' + key] = 1;
+      noteTimes[key] = now;
+      toast(title, text, kind);
+      return true;
+    }
+    if (noteTimes[key] && now - noteTimes[key] < (cooldown || 8)) return false;
     noteTimes[key] = now;
-    toast(title, text, kind);
+    const words = label || NOTE_WORDS[key] ||
+      (key.indexOf('broke-') === 0 ? 'the ' + key.slice(6) + ' broke' : 'again');
+    floatWord(words);
+    return false;
   }
 
   function countLearned() { return G.learned.size; }
@@ -1413,7 +1466,7 @@
       bucket: ['A pot.', 'It holds water, and water is heavy everywhere else.'],
     };
     const w = words[rec.id];
-    if (w) toast(w[0], w[1]);
+    if (w) explainOnce('tool-' + rec.id, w[0], w[1], w[0].replace(/\.$/, '').toLowerCase());
   }
 
   // ---------------------------------------------------------------- the homestead
@@ -1503,7 +1556,9 @@
     if (terrainAt(slot.x, slot.y) !== 'grass' || inPond(slot.x, slot.y)) return false;
     if (G.structures.some((s) => s.type !== 'plot' && s.type !== 'fire' && dist2(s.x, s.y, slot.x, slot.y) < 34 * 34)) return false;
     if (G.plots.some((q) => q !== ignore && dist2(q.x, q.y, slot.x, slot.y) < 46 * 46)) return false;
-    if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, slot.x, slot.y) < 74 * 74)) return false;
+    // beds are not laid against a bush or a rock: the ground has to be clear.
+    // Every prop counts here, not only the ones he can walk into.
+    if (G.nodes.some((n) => dist2(n.x, n.y, slot.x, slot.y) < 72 * 72)) return false;
     return true;
   }
 
@@ -1695,7 +1750,7 @@
     if (type === 'fire') {
       G.fires.push({ x, y: y + 2, fuel: 170, maxFuel: 250, seed: s.seed });
       burst(x, y, '#f2a65a', 16, 100);
-      toast('Fire.', 'He made fire. It is small, and it is his.');
+      explainOnce('build-fire', 'Fire.', 'He made fire. It is small, and it is his.', 'a fire');
       feel('joy', 7, 'a fire of his own');
       // the first flame feels like a possession. Understanding comes when he
       // finds out what it costs to keep one.
@@ -1703,11 +1758,11 @@
     } else if (type === 'hearth') {
       G.fires.push({ x, y: y + 2, fuel: 300, maxFuel: 360, seed: s.seed, hearth: true });
       burst(x, y, '#f2a65a', 18, 110);
-      toast('A hearth.', 'Stone around a flame. The fire has a home before he does.');
+      explainOnce('build-hearth', 'A hearth.', 'Stone around a flame. The fire has a home before he does.', 'a hearth');
     } else if (type === 'beacon') {
       G.fires.push({ x, y: y + 2, fuel: 420, maxFuel: 620, seed: s.seed, beacon: true });
       burst(x, y, '#f7b768', 26, 140);
-      toast('A signal fire.', 'Dry wood, a high flame, and a great deal of hope about ships.');
+      explainOnce('build-beacon', 'A signal fire.', 'Dry wood, a high flame, and a great deal of hope about ships.', 'the beacon');
     } else if (type === 'shelter' || type === 'hut') {
       if (type === 'hut') {
         // the lean-to was the first try. The hut is the same idea, done properly.
@@ -1716,42 +1771,42 @@
       }
       G.shelters.push({ x, y, seed: s.seed, hut: type === 'hut' });
       burst(x, y, '#c2a366', 16, 90);
-      if (type === 'shelter') toast('A roof.', 'Three logs, some cord, and a great deal of optimism.');
-      else toast('A hut.', 'Walls, a roof that holds, and a door he can shut. It is not the aether\u2019s doing. It is his.');
+      if (type === 'shelter') explainOnce('build-shelter', 'A roof.', 'Three logs, some cord, and a great deal of optimism.', 'a roof');
+      else explainOnce('build-hut', 'A hut.', 'Walls, a roof that holds, and a door he can shut. It is not the aether\u2019s doing. It is his.', 'a hut');
     } else if (type === 'plot') {
       const soil = soilAt(x, y);
       const plot = { x, y, growth: 0, water: 0.55, sown: 'grain', ripe: false, seed: s.seed, soil, failed: false, bad: 0, checked: false };
       G.plots.push(plot);
       s.plot = plot;
       burst(x, y, '#8a6a45', 14, 70);
-      toast('A garden.', 'A rectangle of turned earth. It looks like a promise, or a mistake. Time will say.');
+      explainOnce('build-plot', 'A garden.', 'A rectangle of turned earth. It looks like a promise, or a mistake. Time will say.', 'a bed of soil');
     } else if (type === 'well') {
       burst(x, y, '#bfe6e0', 14, 70);
-      toast('A well.', 'He dug until the island gave him water where he lives.');
+      explainOnce('build-well', 'A well.', 'He dug until the island gave him water where he lives.', 'a well');
       learn('wellwater');
     } else if (type === 'bed') {
-      toast('A bed.', 'Planks, cord, and a heap of dry grass. He lies on it and understands why people invented them.');
+      explainOnce('build-bed', 'A bed.', 'Planks, cord, and a heap of dry grass. He lies on it and understands why people invented them.', 'a bed');
       learn('comfort');
     } else if (type === 'lamp') {
-      toast('A lamp.', 'A little flame in a clay dish. The dark pulls back to a polite distance.');
+      explainOnce('build-lamp', 'A lamp.', 'A little flame in a clay dish. The dark pulls back to a polite distance.', 'a lamp');
       learn('lamp');
     } else if (type === 'dock') {
       const water = findLandNear(x + 20, y + 20);
-      toast('A dock.', 'Planks out over the water. The sea has a doorway now.');
+      explainOnce('build-dock', 'A dock.', 'Planks out over the water. The sea has a doorway now.', 'a dock');
       learn('sea');
     } else if (type === 'raft') {
-      toast('A raft.', 'Logs, rope, and no dignity at all. It floats.');
+      explainOnce('build-raft', 'A raft.', 'Logs, rope, and no dignity at all. It floats.', 'a raft');
       learn('boat');
     } else if (type === 'boat') {
-      toast('A boat.', 'It sits in the water like it belongs there. The horizon has stopped being a wall.');
+      explainOnce('build-boat', 'A boat.', 'It sits in the water like it belongs there. The horizon has stopped being a wall.', 'a boat');
     } else if (type === 'sail') {
-      toast('A sail.', 'A square of woven fibre and rope. The wind takes an interest in him.');
+      explainOnce('build-sail', 'A sail.', 'A square of woven fibre and rope. The wind takes an interest in him.', 'a sail');
     } else if (type === 'oven') {
-      toast('An oven.', 'Stone and clay with a hot mouth. Grain is about to become something else.');
+      explainOnce('build-oven', 'An oven.', 'Stone and clay with a hot mouth. Grain is about to become something else.', 'an oven');
     } else if (type === 'rack') {
-      toast('A drying rack.', 'Sticks in the wind. Fish will learn to wait on it.');
+      explainOnce('build-rack', 'A drying rack.', 'Sticks in the wind. Fish will learn to wait on it.', 'a drying rack');
     } else if (type === 'granary') {
-      toast('A granary.', 'A dry little house for food. The harvest has somewhere to go.');
+      explainOnce('build-granary', 'A granary.', 'A dry little house for food. The harvest has somewhere to go.', 'a granary');
     }
 
     if (type !== 'plot' && type !== 'fire') G.structures.push(s);
@@ -1857,7 +1912,7 @@
           holdBelief('soil', 'technique');
           pl.failed = false; pl.bad = 0; pl.growth = 0; pl.water = 0.9;
           burst(pl.x, pl.y - 4, '#8a6a45', 12, 60);
-          toast('A theory.', 'The seed came up, so the seed is fine. It must be him — too shallow, too dry, planted at the wrong hour. He turns this bed over and puts another seed in it, more carefully.');
+          explainOnce('garden-theory', 'A theory.', 'The seed came up, so the seed is fine. It must be him — too shallow, too dry, planted at the wrong hour. He turns this bed over and puts another seed in it, more carefully.', 'a theory');
           think('it must be how he is planting them.');
           saveRunSoon();
         });
@@ -1866,20 +1921,20 @@
       startAction(1.7, 'turning the bed over', () => {
         if (!knew) {
           belief.tests += 1;
-          toast('Wrong twice.', 'Not the seed. Not his hands. The ground itself — pale, shallow, a hand of sand over rock. Some of this island will not grow a thing, however carefully he asks it.');
+          explainOnce('garden-wrong', 'Wrong twice.', 'Not the seed. Not his hands. The ground itself — pale, shallow, a hand of sand over rock. Some of this island will not grow a thing, however carefully he asks it.', 'wrong again');
           learn('soil');
           const anchor = findGardenOrigin(true) || findGardenOrigin(false);
           if (anchor) {
             G.garden = anchor;
             packGarden(anchor);
             burst(anchor.x, anchor.y - 4, '#8a6a45', 18, 90);
-            toast('The garden moves.', 'That ground was never going to grow anything. He carries every bed to a clearing that will, and puts them all back in one row.');
+            explainOnce('garden-moves', 'The garden moves.', 'That ground was never going to grow anything. He carries every bed to a clearing that will, and puts them all back in one row.', 'the garden moves');
             return;
           }
         }
         if (thin && movePlot(pl)) {
-          if (knew) toast('A better patch.', 'He looks at the ground before he plants now. This one is darker and deeper, and it sits where the rain collects.');
-          else toast('A better patch.', 'That ground would not grow anything. This ground, a short walk off, might.');
+          if (knew) explainOnce('garden-better', 'A better patch.', 'He looks at the ground before he plants now. This one is darker and deeper, and it sits where the rain collects.', 'better ground');
+          else explainOnce('garden-better-2', 'A better patch.', 'That ground would not grow anything. This ground, a short walk off, might.', 'better ground');
           return;
         }
         if (!pl.failed) {
@@ -1905,7 +1960,7 @@
         pl.water = Math.max(0.35, pl.water);
         learn('harvest');
         burst(pl.x, pl.y - 6, '#d6b76a', 14, 70);
-        toast('A harvest.', 'Grain, and seeds for the next one. The garden is not a lucky find. It is a plan.');
+        note('harvest-toast', 'A harvest.', 'Grain, and seeds for the next one. The garden is not a lucky find. It is a plan.', '', 30, 'a harvest');
       });
       return;
     }
@@ -1943,7 +1998,7 @@
         const n = r.dried;
         r.dried = 0;
         addItem('dried', n);
-        toast('Dried fish.', 'It is tough, salty, and will keep. He feels like a person with a pantry.');
+        note('dried', 'Dried fish.', 'It is tough, salty, and will keep. He feels like a person with a pantry.', '', 30, 'dried fish');
       });
     } else {
       note('rack-empty', 'The rack is empty.', 'It wants fish, and a little patience.', '', 8);
@@ -1957,7 +2012,7 @@
         addItem('bread', 1);
         learn('bread');
         burst(o.x, o.y - 10, '#e3c38c', 12, 60);
-        toast('Bread.', 'Grain, crushed and wet and baked. It smells like the idea of staying.');
+        note('bread-made', 'Bread.', 'Grain, crushed and wet and baked. It smells like the idea of staying.', '', 30, 'bread');
       });
     } else {
       note('oven-empty', 'The oven is warm and empty.', 'It would like three grain and a little time.', '', 8);
@@ -1982,7 +2037,7 @@
         addItem('stew', 1);
         learn('stew');
         burst(f.x, f.y - 12, '#e6a860', 14, 70);
-        toast('Stew.', 'Fish, greens, and time in one pot. He eats standing up, and it is the best thing he has ever made.');
+        note('stew-made', 'Stew.', 'Fish, greens, and time in one pot. He eats standing up, and it is the best thing he has ever made.', '', 30, 'stew');
       });
     } else if ((G.inv.fish || 0) > 0) {
       interactFire(f);
@@ -2043,12 +2098,12 @@
         G.player.y = s.y;
         G.seenIslet = true;
         learn('voyage');
-        toast('Another shore.', 'Sand, palms, and black glass underfoot. The sea had another side all along.');
+        explainOnce('shore-new', 'Another shore.', 'Sand, palms, and black glass underfoot. The sea had another side all along.', 'the far shore');
       } else {
         const s = findLandNear(craft.x, craft.y);
         G.player.x = s.x;
         G.player.y = s.y;
-        toast('Home water.', 'The island is exactly where he left it.');
+        explainOnce('shore-home', 'Home water.', 'The island is exactly where he left it.', 'home water');
       }
       G.cam.x = G.player.x;
       G.cam.y = G.player.y;
@@ -2118,7 +2173,7 @@
       const was = w.kind;
       w.kind = roll < 0.44 ? 'clear' : roll < 0.7 ? 'cloud' : roll < 0.91 ? 'rain' : 'storm';
       if (w.kind !== was && w.kind === 'storm') {
-        toast('A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.');
+        explainOnce('squall', 'A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.', 'a squall');
       }
     }
     const target = w.kind === 'storm' ? 1 : w.kind === 'rain' ? 0.72 : w.kind === 'cloud' ? 0.5 : 0.32;
@@ -2368,7 +2423,7 @@
             const line = left > 0
               ? 'It is counting what he knows. ' + left + ' understandings still missing.'
               : 'It has stopped counting. It is only humming now, the way a friend hums.';
-            toast('The stone hums.', line);
+            note('mono-hum', 'The stone hums.', line, '', 35, 'it is counting');
             burst(n.x, n.y - 50, '#d9c98f', 12, 60);
           });
         }
@@ -2498,9 +2553,9 @@
       if (roofed) learn('home');
       G.weather.t = 0;
       G.weather.next = mr(90, 160);
-      toast('He wakes.', 'Day ' + G.day + '. ' + (inBed
+      note('wake', 'He wakes.', 'Day ' + G.day + '. ' + (inBed
         ? 'He slept in a bed, under a roof he built himself. The morning is almost polite.'
-        : 'The sky is doing its early, apologetic grey.'));
+        : 'The sky is doing its early, apologetic grey.'), '', 40, 'Day ' + G.day);
       els.fade.classList.remove('on');
       saveRunSoon();
     }, 520);
@@ -2534,7 +2589,7 @@
     G.cam.y = p.y;
     els.fade.classList.add('on');
     setTimeout(() => els.fade.classList.remove('on'), 620);
-    toast('The aether catches him.', 'It sets him down again at the waterline. Nothing is lost but time.');
+    explainOnce('aether-catch', 'The aether catches him.', 'It sets him down again at the waterline. Nothing is lost but time.', 'the aether took him back');
     burst(p.x, p.y - 20, '#f2dd9a', 20, 110);
   }
 
@@ -2888,10 +2943,6 @@
     G.plan = { kind: 'site', target: site, arrive: 26, t: 0, bestD: Infinity, stuck: 0 };
   }
 
-  function goToCrab() {
-    G.plan = { kind: 'crab', target: G.crab, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
-  }
-
   function pursue(rec) {
     const step = nextStepFor(rec);
     if (!step) return false;
@@ -2941,7 +2992,7 @@
     G.tries[rec.id] = G.time + 55;
     say('testing ' + costWords(rec));
     think('what if these go together?');
-    toast('He tries something.', costWords(rec) + ', arranged in a way he has not tried before.');
+    note('try-recipe', 'He tries something.', costWords(rec) + ', arranged in a way he has not tried before.', '', 45, 'testing it');
     startAction(1.7, 'experimenting', () => {
       if (Math.random() < 0.62) {
         learn(rec.gate);
@@ -3153,13 +3204,8 @@
       if (night) { sleep(); G.autoPause = 1.2; return; }
     }
 
-    // the crab keeps watching him
-    if (G.crab && !G.crab.friend && (G.inv.berry || 0) > 0 && !G.learned.has('kindness')) {
-      if (dist2(G.crab.x, G.crab.y, p.x, p.y) < 1200 * 1200) {
-        say('the crab keeps watching him');
-        return goToCrab();
-      }
-    }
+    // the crab is not on any list. If it is nearby and he is still, it may
+    // wander over; if he walks at it, it leaves. That is the whole arrangement.
 
     // the stone, once he is worth counting
     const mono = G.nodes.find((n) => n.type === 'monolith');
@@ -3222,7 +3268,6 @@
     else if (kind === 'plot') interactPlot(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
     else if (kind === 'voyage') voyage();
-    else if (kind === 'crab') interactCrab();
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
   }
 
@@ -3418,12 +3463,12 @@
           startAction(1.1, 'piling dry grass', () => {
             burst(G.player.x, G.player.y - 4, '#c3ac6b', 10, 55);
           });
-          toast('A theory.', 'The cold is climbing up out of the earth. He piles dry grass and lies on it, off the ground, and waits to be warm.');
+          explainOnce('cold-theory', 'A theory.', 'The cold is climbing up out of the earth. He piles dry grass and lies on it, off the ground, and waits to be warm.', 'a theory');
           think('not the sky. the ground.');
           feel('worry', 8, 'the cold');
         } else if (G.time - b.formed > 9) {
           holdBelief('roof', 'above');
-          toast('Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.');
+          explainOnce('cold-wrong', 'Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.', 'wrong again');
           feel('sad', 5, 'nothing over his head');
           learn('roof');
         }
@@ -3478,7 +3523,7 @@
           if (!G.learned.has('fire') && b.claim === 'made') {
             holdBelief('fire', 'fuel');
             feel('sad', 7, 'the fire went out');
-            toast('A fire goes out.', 'It was not a thing he had. It was eating the whole time, and it has finished the wood. He did not know it had to be fed.');
+            explainOnce('fire-out', 'A fire goes out.', 'It was not a thing he had. It was eating the whole time, and it has finished the wood. He did not know it had to be fed.', 'the fire went out');
             think('it was hungry and he did not notice.');
           }
         }
@@ -3497,6 +3542,14 @@
     const p = G.player;
     c.timer -= dt;
 
+    // how long has he stood still? a sitting man is not a threat, and a crab is
+    // a curious thing. He never goes to it. It comes to him, or it does not.
+    const moved = Math.hypot(p.x - (c.lx || p.x), p.y - (c.ly || p.y));
+    c.lx = p.x;
+    c.ly = p.y;
+    c.still = moved > 0.4 ? 0 : (c.still || 0) + dt;
+    const still = c.still > 2.6 && !G.plan;
+
     if (c.friend) {
       const d2 = dist2(c.x, c.y, p.x, p.y);
       if (d2 > 110 * 110) {
@@ -3508,15 +3561,60 @@
         c.vx = lerp(c.vx, 0, 0.1);
         c.vy = lerp(c.vy, 0, 0.1);
       }
-    } else if (c.timer <= 0) {
-      c.timer = mr(1.2, 3.2);
-      if (Math.random() < 0.65) {
-        const a = mr(0, TAU);
-        const s = mr(16, 34);
-        c.vx = Math.cos(a) * s;
-        c.vy = Math.sin(a) * s;
+    } else {
+      const dx = p.x - c.x, dy = p.y - c.y;
+      const pd = Math.hypot(dx, dy) || 1;
+      if (pd < 120 && !still) {
+        // he came at it. It wants nothing to do with that.
+        c.vx = (-dx / pd) * 92;
+        c.vy = (-dy / pd) * 92;
+        c.facing = c.vx < 0 ? -1 : 1;
+        c.timer = 1.1;
+        c.offer = 0;
+        c.roam = null;
+        if (!G.learned.has('kindness')) {
+          explainOnce('crab-shy', 'It backs off sideways.', 'It has opinions about being approached.');
+        }
+      } else if (still && pd < 700) {
+        // drawn to a man who is not moving
+        if (pd > 44) {
+          c.vx = (dx / pd) * 34;
+          c.vy = (dy / pd) * 34;
+        } else {
+          c.vx = lerp(c.vx, 0, 0.25);
+          c.vy = lerp(c.vy, 0, 0.25);
+          c.offer = (c.offer || 0) + dt;
+        }
+        c.facing = c.vx < 0 ? -1 : 1;
+        c.timer = 1.0;
+        c.roam = null;
       } else {
-        c.vx = 0; c.vy = 0;
+        // the everyday wandering: a stretch of its own shore, walked slowly
+        if (!c.roam || Math.hypot(c.roam.x - c.x, c.roam.y - c.y) < 12) {
+          c.roam = null;
+          if (c.timer <= 0) {
+            c.timer = mr(2.2, 6);
+            const home = c.home || { x: c.x, y: c.y };
+            for (let i = 0; i < 20; i++) {
+              const a = mr(0, TAU), rr = mr(50, 460);
+              const x = home.x + Math.cos(a) * rr, y = home.y + Math.sin(a) * rr;
+              if (terrainAt(x, y) === 'water' || inPond(x, y)) continue;
+              c.roam = { x, y };
+              break;
+            }
+          }
+        }
+        if (c.roam) {
+          const rx = c.roam.x - c.x, ry = c.roam.y - c.y;
+          const rd = Math.hypot(rx, ry) || 1;
+          const s = 30 + Math.sin(G.time * 0.9 + (c.home.x || 0)) * 8;
+          c.vx = (rx / rd) * s;
+          c.vy = (ry / rd) * s;
+          c.facing = c.vx < 0 ? -1 : 1;
+        } else {
+          c.vx = lerp(c.vx, 0, 0.14);
+          c.vy = lerp(c.vy, 0, 0.14);
+        }
       }
     }
 
@@ -3526,9 +3624,22 @@
     }
 
     const nx = c.x + c.vx * dt;
-    if (terrainAt(nx, c.y) !== 'water') c.x = nx; else c.vx *= -1;
+    if (terrainAt(nx, c.y) !== 'water' && !inPond(nx, c.y)) c.x = nx; else c.vx *= -1;
     const ny = c.y + c.vy * dt;
-    if (terrainAt(c.x, ny) !== 'water') c.y = ny; else c.vy *= -1;
+    if (terrainAt(c.x, ny) !== 'water' && !inPond(c.x, ny)) c.y = ny; else c.vy *= -1;
+
+    // it stays close for a while, and if he happens to be holding food, he
+    // offers it. If he is not, the chance goes by.
+    if (!c.friend && c.offer > 1.4 && (G.inv.berry || 0) > 0 && !G.action && !G.sleepTimer && !G.overlay) {
+      c.offer = 0;
+      interactCrab();
+    }
+
+    // seeing it at all is luck
+    if (!G.explained['crab-seen'] && !G.learned.has('kindness') &&
+        inView(c.x, c.y, 260) && dist2(c.x, c.y, p.x, p.y) < 300 * 300) {
+      explainOnce('crab-seen', 'A crab.', 'It walks sideways, as if the shortest way anywhere is a diagonal. It watches him watch it.', 'a crab');
+    }
   }
 
   function updateParticles(dt) {
@@ -6223,7 +6334,7 @@
   }
 
   function init() {
-    if (typeof window !== 'undefined') { window.__plucked = G; window.__pluckedBiome = biomeAt; }
+    if (typeof window !== 'undefined') { window.__plucked = G; window.__pluckedBiome = biomeAt; window.__pluckedPlot = plotSite; }
     resize();
     buildWorld();
     resetRun();
