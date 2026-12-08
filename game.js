@@ -62,6 +62,27 @@
     obsidian: { name: 'obsidian',    color: '#3b3d4a' },
   };
 
+  // What a thing is, said once when he first gets his hands on it. After that it
+  // is only a thing in his pockets, and one small line over his head.
+  const GATHER = {
+    berry:    { label: 'berries',     title: 'Berries.',      blurb: 'Tart. He approves of them enormously.' },
+    stone:    { label: 'stone',       title: 'Stone.',        blurb: 'It comes loose with a grunt. Some are sharper than others.' },
+    fiber:    { label: 'cord',        title: 'Cord.',         blurb: 'Twisted grass holds a knot. That feels important.' },
+    tinder:   { label: 'tinder',      title: 'Tinder.',       blurb: 'Dry straw would catch a spark, if he had one.' },
+    stick:    { label: 'sticks',      title: 'Sticks.',       blurb: 'Dry wood, lying where it fell.' },
+    log:      { label: 'logs',        title: 'Wood.',         blurb: 'Two lengths of trunk. Heavy, and worth the carrying.' },
+    flint:    { label: 'flint',       title: 'Flint.',        blurb: 'Dark, hard, and strangely warm from the sun.' },
+    clay:     { label: 'clay',        title: 'Clay.',         blurb: 'It comes up in a wet lump and keeps the shape of his fingers.' },
+    reed:     { label: 'reeds',       title: 'Reeds.',        blurb: 'Long, hollow, and good for bending into things.' },
+    grain:    { label: 'grain',       title: 'Grain.',        blurb: 'Fat seeds on a tall stalk. He could eat them now, or plant them instead.' },
+    seed:     { label: 'seed',        title: 'A seed.',       blurb: 'One seed, kept back from the meal.' },
+    shell:    { label: 'a shell',     title: 'A shell.',      blurb: 'A small cup, already made, left on the beach by someone else.' },
+    obsidian: { label: 'black glass', title: 'Black glass.',  blurb: 'It breaks into edges that would cut the air if it looked at it wrong.' },
+    fish:     { label: 'a fish',      title: 'A fish.',       blurb: 'Cold and silver, and still surprised about it.' },
+    mushroom: { label: 'a mushroom',  title: 'A mushroom.',   blurb: 'It looks like food. It is a lesson.' },
+    veg:      { label: 'greens',      title: 'Greens.',       blurb: 'Leaf and root, out of his own ground.' },
+  };
+
   // tools are not inventory: each is a thing in his hands with a life of its own
   const TOOL_DEF = {
     axe:    { name: 'axe',    dur: 9 },
@@ -369,6 +390,10 @@
     decided: false,
     thought: null,
     thoughtCd: 0,
+    labels: [],
+    witnessed: {},
+    explained: {},
+    nextLearnAt: 0,
     modeCache: '',
     ambCache: '',
     outline: null,
@@ -796,10 +821,27 @@
   }
 
   // ---------------------------------------------------------------- knowledge
+  // He does not understand a thing the first time it happens to him. It has to
+  // happen, and happen again, before it settles into something he knows, and
+  // only so much of it lands in one stretch.
+  const LEARN_NEED = {
+    berries: 3, stone: 3, cord: 2, tinder: 2, thirst: 2, flint: 2, hands: 2,
+    clay: 2, grain: 2, fish: 2, obsidian: 2,
+  };
+  const LEARN_GAP = 10;
+
   function learn(id) {
-    if (!id || G.learned.has(id)) return;
+    if (!id || G.learned.has(id)) return false;
     const ins = INSIGHTS.find((i) => i.id === id);
-    if (!ins) return;
+    if (!ins) return false;
+    const need = LEARN_NEED[id] || 1;
+    if (need > 1) {
+      const seen = (G.witnessed[id] || 0) + 1;
+      G.witnessed[id] = seen;
+      if (seen < need) return false;
+    }
+    if (G.time < G.nextLearnAt) return false;
+    G.nextLearnAt = G.time + LEARN_GAP;
     G.learned.add(id);
     // an understanding settles whatever belief was pointing at it
     if (BELIEFS[id]) {
@@ -813,6 +855,7 @@
     refreshCraft();
     if (IDEAS[id]) G.idea = { text: IDEAS[id], t: 7 };
     think('oh!');
+    return true;
   }
 
   function toast(title, text, kind) {
@@ -825,6 +868,49 @@
       el.classList.add('out');
       setTimeout(() => el.remove(), 550);
     }, 4600);
+  }
+
+  // one sentence, the first time only
+  function explainOnce(key, title, text) {
+    if (!G.explained[key]) {
+      G.explained[key] = 1;
+      toast(title, text);
+      return true;
+    }
+    return false;
+  }
+
+  // a small line over his head, not a panel. Gains of the same thing in quick
+  // succession fold into one, so a bush does not stack three notices.
+  function floatGain(label, n) {
+    n = n || 1;
+    const old = G.labels.find((l) => l.gain && l.label === label && l.t < 1.1);
+    if (old) {
+      old.n += n;
+      old.text = '+' + old.n + ' ' + label;
+      old.t = Math.min(old.t, 0.4);
+      return;
+    }
+    if (G.labels.length > 8) G.labels.shift();
+    // a second thing picked up at the same moment sits above the first
+    const lift = Math.min(3, G.labels.filter((l) => l.t < 0.9).length);
+    G.labels.push({ gain: true, label, n, text: '+' + n + ' ' + label, x: G.player.x, y: G.player.y - 46 - lift * 15, t: 0, life: 1.7 });
+  }
+
+  // the first of a thing gets a sentence. The rest are just things in his hands.
+  function gathered(item, n) {
+    n = n || 1;
+    const g = GATHER[item];
+    if (!g) {
+      floatGain((ITEMS[item] || {}).name || item, n);
+      return;
+    }
+    if (!G.explained['g-' + item]) {
+      G.explained['g-' + item] = 1;
+      toast(g.title, g.blurb);
+      return;
+    }
+    floatGain(g.label, n);
   }
 
   const noteTimes = {};
@@ -1825,6 +1911,7 @@
   function harvestNode(n, item, count, dur, verb, after) {
     startAction(dur, verb, () => {
       addItem(item, count);
+      gathered(item, count);
       burst(n.x, n.y - 8, ITEMS[item].color, 8, 60);
       n.uses -= 1;
       if (n.uses <= 0) {
@@ -1842,7 +1929,7 @@
           G.thirst = clamp(G.thirst + 42, 0, 100);
           burst(n.x, n.y - 6, '#bfe6e0', 9, 60);
           learn('thirst');
-          note('drink', 'Water.', 'Cold, clean, unmistakable. How did he ever not know this?', '', 8);
+          explainOnce('drink', 'Water.', 'Cold, clean, unmistakable. How did he ever not know this?');
         });
         break;
 
@@ -1851,6 +1938,7 @@
           startAction(0.95, 'chopping', () => {
             useTool('axe');
             addItem('log', 2);
+            gathered('log', 2);
             burst(n.x, n.y - 22, '#c49a6c', 11, 80);
             n.uses -= 1;
             if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
@@ -1858,35 +1946,31 @@
         } else {
           learn('hands');
           burst(n.x, n.y - 14, '#c49a6c', 5, 40);
-          note('punch', 'The trunk does not care.', 'Bare hands and wood have never been friends.', '', 6);
+          explainOnce('punch', 'The trunk does not care.', 'Bare hands and wood have never been friends.');
         }
         break;
 
       case 'rock':
         harvestNode(n, 'stone', Math.random() < 0.35 ? 2 : 1, 0.8, 'prying', () => {
           learn('stone');
-          note('rock', 'Stone.', 'It comes loose with a grunt. Some are sharper than others.', '', 9);
         });
         break;
 
       case 'bush':
         harvestNode(n, 'berry', 2, 0.55, 'picking', () => {
           learn('berries');
-          note('berry', 'Berries.', 'Tart. He approves of them enormously.', '', 9);
         });
         break;
 
       case 'tuft':
         harvestNode(n, 'fiber', 2, 0.45, 'gathering', () => {
           learn('cord');
-          note('cord', 'Cord.', 'Twisted grass holds a knot. That feels important.', '', 8);
         });
         break;
 
       case 'dry':
         harvestNode(n, 'tinder', 2, 0.45, 'gathering', () => {
           learn('tinder');
-          note('tinder', 'Tinder.', 'Dry straw would catch a spark, if he had one.', '', 8);
         });
         break;
 
@@ -1905,48 +1989,42 @@
       case 'flint':
         harvestNode(n, 'flint', 1, 0.5, 'collecting', () => {
           learn('flint');
-          note('flint', 'Flint.', 'Dark, hard, and strangely warm from the sun.', '', 8);
         });
         break;
 
       case 'clay':
         harvestNode(n, 'clay', 2, 0.7, 'digging', () => {
           learn('clay');
-          note('clay', 'Clay.', 'It comes up in a wet lump and keeps the shape of his fingers.', '', 8);
         });
         break;
 
       case 'reed':
-        harvestNode(n, 'reed', 2, 0.45, 'cutting', () => {
-          note('reed', 'Reeds.', 'Long, hollow, and good for bending into things.', '', 8);
-        });
+        harvestNode(n, 'reed', 2, 0.45, 'cutting');
         break;
 
       case 'wheat':
         harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
           learn('grain');
           addItem('seed', 1);
-          note('wheat', 'Grain.', 'Fat seeds on a tall stalk. He could eat them now, or plant them instead.', '', 7);
+          gathered('seed', 1);
         });
         break;
 
       case 'shell':
-        harvestNode(n, 'shell', 1, 0.35, 'collecting', () => {
-          note('shell', 'A shell.', 'A small cup, already made, left on the beach by someone else.', '', 10);
-        });
+        harvestNode(n, 'shell', 1, 0.35, 'collecting');
         break;
 
       case 'obsidian':
         harvestNode(n, 'obsidian', 1, 0.7, 'breaking off', () => {
           learn('obsidian');
-          note('obsidian', 'Black glass.', 'It breaks into edges that would cut the air if it looked at it wrong.', '', 7);
         });
         break;
 
       case 'palm':
         harvestNode(n, 'stick', 1, 0.6, 'tearing', () => {
           addItem('fiber', 1);
-          note('palm', 'Palm.', 'The leaves tear into long strips. Good for roof and rope both.', '', 10);
+          gathered('fiber', 1);
+          explainOnce('palm', 'Palm.', 'The leaves tear into long strips. Good for roof and rope both.');
         });
         break;
 
@@ -1956,17 +2034,17 @@
             useTool('spear');
             if (Math.random() < 0.78) {
               addItem('fish', 1);
+              gathered('fish', 1);
               learn('fish');
               burst(n.x, n.y, '#bfe6ea', 12, 70);
-              note('fish', 'A fish.', 'It is furious about the whole arrangement.', '', 8);
               n.uses -= 1;
               if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
             } else {
-              note('miss', 'A miss.', 'The shallows laugh, in their way.', '', 3);
+              explainOnce('miss', 'A miss.', 'The shallows laugh, in their way.');
             }
           });
         } else {
-          note('fishless', 'Something moves under the surface.', 'A hand is not a spear. He will need to make one.', '', 7);
+          explainOnce('fishless', 'Something moves under the surface.', 'A hand is not a spear. He will need to make one.');
         }
         break;
 
@@ -2013,7 +2091,7 @@
         fireKept();
       });
     } else {
-      note('warm', 'He warms his hands.', 'No fish to cook, no wood to burn.', '', 6);
+      explainOnce('warm', 'He warms his hands.', 'No fish to cook, no wood to burn.');
     }
   }
 
@@ -2026,9 +2104,9 @@
       burst(c.x, c.y - 4, '#f2dd9a', 10, 50);
       toast('It accepts.', 'The crab eats the berry and then, somehow, looks grateful.');
     } else if (c.friend) {
-      note('crab-friend', 'It scuttles after him.', 'Small company is still company.', '', 9);
+      explainOnce('crab-friend', 'It scuttles after him.', 'Small company is still company.');
     } else {
-      note('crab', 'It skitters sideways.', 'It has opinions about being approached.', '', 9);
+      explainOnce('crab', 'It skitters sideways.', 'It has opinions about being approached.');
     }
   }
 
@@ -2085,7 +2163,7 @@
     const f = G.dayFrac;
     const isNight = f > 0.75 || f < 0.18;
     if (!isNight && G.spirit > 55) {
-      note('notsleepy', 'Wide awake.', 'He will sleep when the sky does.', '', 5);
+      explainOnce('notsleepy', 'Wide awake.', 'He will sleep when the sky does.');
       return;
     }
     const bed = buildAt('bed');
@@ -2720,8 +2798,11 @@
       const shelter = nearestShelter();
       if (bed && !G.onIslet && (G.spirit < 80 || G.dayFrac > 0.87)) { say('bed, and sleep'); return goToStructure(bed, 'structure'); }
       if (shelter && !G.onIslet && (G.spirit < 72 || G.dayFrac > 0.87)) { say('sleepy'); return goToShelter(shelter); }
-      // no roof yet: a fire and a dry patch are still somewhere to lie down
-      if (fire && !G.onIslet && dist2(fire.x, fire.y, p.x, p.y) < 200 * 200 && G.spirit < 64) {
+      // no roof yet: a fire and a dry patch are still somewhere to lie down.
+      // He does not wait to be exhausted. It gets properly dark, he is warm, and
+      // he lies down where he is, which is how the first people slept.
+      if (fire && !G.onIslet && dist2(fire.x, fire.y, p.x, p.y) < 210 * 210 &&
+          (G.spirit < 78 || nightAmount(G.dayFrac) > 0.75)) {
         say('lying down by the fire');
         sleep();
         G.autoPause = 1.2;
@@ -2804,7 +2885,7 @@
   function fireKept() {
     if (G.learned.has('fire')) return;
     if (beliefOf('fire').claim !== 'fuel') return;
-    learn('fire');
+    if (!learn('fire')) return;
     toast('It comes back.', 'Wood, and attention, and the flame picks itself up. A fire is not made once. It is kept.');
     feel('joy', 7, 'the fire came back');
   }
@@ -2956,6 +3037,31 @@
     ctx.restore();
   }
 
+  // what he just picked up, said quietly over his head
+  function drawLabels() {
+    if (!G.labels.length) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 10px "Iowan Old Style", Georgia, serif';
+    for (const l of G.labels) {
+      const k = l.t / l.life;
+      const a = k < 0.12 ? k / 0.12 : 1 - Math.max(0, (k - 0.5) / 0.5);
+      if (a <= 0) continue;
+      const y = l.y - k * 18;
+      const w = ctx.measureText(l.text).width + 10;
+      ctx.globalAlpha = Math.min(1, a) * 0.8;
+      ctx.fillStyle = 'rgba(251, 246, 233, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(l.x - w / 2, y - 7.5, w, 15, 7.5);
+      ctx.fill();
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.fillStyle = '#5b6a5f';
+      ctx.fillText(l.text, l.x, y + 0.5);
+    }
+    ctx.restore();
+  }
+
   function updateNeeds(dt) {
     // moving faster spends him faster: hunger and thirst go with the effort, and a
     // run costs spirit that a walk would not have cost him
@@ -2980,7 +3086,8 @@
     if (drain > 0) {
       G.spirit = clamp(G.spirit - drain * dt, 0, 100);
     } else if (G.hunger > 30 && G.thirst > 30) {
-      G.spirit = clamp(G.spirit + 0.55 * dt, 0, 100);
+      // daylight mends him. standing up in the dark does not.
+      G.spirit = clamp(G.spirit + (night ? -0.05 : 0.55) * dt, 0, 100);
     }
 
     if (G.cold) {
@@ -3117,6 +3224,14 @@
     }
   }
 
+  function updateLabels(dt) {
+    for (let i = G.labels.length - 1; i >= 0; i--) {
+      const l = G.labels[i];
+      l.t += dt;
+      if (l.t >= l.life) G.labels.splice(i, 1);
+    }
+  }
+
   function updateCamera(dt) {
     const p = G.player;
     const k = 1 - Math.exp(-dt * 5.5);
@@ -3168,6 +3283,7 @@
 
     if (!G.started || G.overlay || G.sleepTimer) {
       updateParticles(dt);
+      updateLabels(dt);
       updateCrab(dt);
       updateCamera(dt);
       updateUI(dt);
@@ -3186,6 +3302,7 @@
     updateWeather(dt);
     updateCrab(dt);
     updateParticles(dt);
+    updateLabels(dt);
     updateCamera(dt);
     updateUI(dt);
 
@@ -3245,6 +3362,7 @@
     drawEntities();
     drawCuriosityCues();
     drawThought();
+    drawLabels();
     drawParticles();
     drawFireflies();
     drawFirelight();
@@ -5363,6 +5481,8 @@
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
         inv: G.inv, tools: G.tools,
         learned: [...G.learned],
+        witnessed: G.witnessed,
+        explained: G.explained,
         beliefs: G.beliefs,
         wear: Object.keys(G.wear || {}).map((k) => {
           const w = G.wear[k];
@@ -5411,6 +5531,8 @@
     G.inv = data.inv || {};
     G.tools = Object.assign(zeroTools(), data.tools || {});
     G.learned = new Set(data.learned);
+    G.witnessed = data.witnessed || {};
+    G.explained = data.explained || {};
     G.beliefs = {};
     for (const k in (data.beliefs || {})) {
       const def = BELIEFS[k];
@@ -5506,6 +5628,10 @@
     G.trail = [];
     G.walked = 0;
     G.wear = {};
+    G.witnessed = {};
+    G.explained = {};
+    G.labels = [];
+    G.nextLearnAt = 0;
     G.mood = null;
     G.fear = 0;
     G.sitUntil = 0;
