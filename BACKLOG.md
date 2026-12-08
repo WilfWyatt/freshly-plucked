@@ -2,33 +2,42 @@
 
 ## Done in this pass
 
-- **The crab is met, not hunted.** There is no longer any plan that walks him at
-  it. It lives on the beach he lands on, roams a wide stretch of its own shore,
-  backs away when he comes at it, and only comes close when he has been standing
-  still for a few seconds. If he happens to be holding food in that moment he
-  offers it; if not, the chance goes by and the crab keeps its own company.
-- **One panel per thing.** Every repeatable notice now says its sentence once,
-  then becomes a small word over his head: harvests, eating, cooking, the garden
-  ripening, the fire dying, waking up, trying a recipe, every building. The
-  corner of the screen no longer repeats itself.
-- **Beds keep off the props.** A garden cell now has to be 72px clear of every
-  node, not only the solid ones, so a bed is never turned next to a bush,
-  bramble or rock.
+- **The island has other lives on it.** Gulls on the shore, hares in the
+  meadows, lizards on the high ground and frogs at the pool. None of them can be
+  called, fed or followed. He meets them by turning up, and each kind says its
+  one sentence the first time only.
+- **Each ground has its own air.** The wet ground carries sea fog and a closed-in
+  view; the dry country blows dust and takes water out of him faster; the high
+  ground has a wind with nothing to stop it; the woods are still. Rain that
+  starts while he is on the hill comes sideways, and he notices.
+- **He draws his own map.** The journal shows the ground he has actually walked
+  over, a cell at a time, with his fire, his roof, the island on the horizon and
+  his own place marked. The edge of the map is where he has not been.
+- **Sound, made on the spot.** Wind, sea and fire, birds by day, crickets at
+  night, and a soft chime when he understands something. A speaker button turns
+  it off and the choice is kept.
+- **Needs have teeth.** Hunger and thirst go faster, the dry country drinks from
+  him, rain soaks him through and a soaked man gets cold quicker, and raw fish
+  can turn his stomach until he learns what the fire is for.
+- **The watcher can lean on the world.** Three small omens sit in the corner: a
+  gust of wind that lifts the gulls, one leaf that falls near him, and a falling
+  star he may or may not look up in time to see. None of them steers him. He
+  still decides everything.
 
-- **Four fellows, one island.** Husk, Acorn, Rootling and Mossback are all in the
-  game. A new run picks one at random and the save keeps him.
-- **He sits down at a view.** A long look is now a seated pose: lower body, folded
-  legs, hands on his knees.
-- **No shape gets lost.** The hood, ear-leaves and moss cap are paler than the
-  canopy, the acorn cap is warmer than a trunk and has a light rim, night gets a
-  small bright pool close around him, and tree cover no longer swallows him.
+### Fixed while testing
+
+- **The garden no longer stalls for days.** A bed on dead ground is remembered,
+  so he stops turning the same failed row over and looks further out for a
+  clearing that will grow something. A five-day run now reaches a full row, a
+  hut, a hearth, a well and a beacon.
+- **The lizard reads on green ground.** It has a warm body and a pale edge now,
+  instead of the colour of the grass it sits on.
 
 ## Still open
 
-- Creatures and one-off sights are found by being in the right place, not
-  targeted from across the map. The monolith stays the exception: that one is a
-  goal, because it is the ending.
-- Region-specific weather (sea fog in the marsh, dry wind in the dunes, rain shed
-  by the high ground) — offered, not yet built.
-- A minimap or overview, now that the island is five big grounds and the journal
-  only hints at its shape.
+- Discoveries that are not creatures: a wreck, bones, a spring, a stand of
+  something he has no name for. The monolith stays the one goal.
+- Weather that changes what he can do, not only how a place feels: a fog thick
+  enough to lose the path, a wind that puts a fire out, rain that fills the well.
+- The map could carry his own marks: a crossed-out bed, a remembered spring, a
+  line where he means to go next.

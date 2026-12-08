@@ -450,7 +450,18 @@
     trailTimer: 0,
     seaNotice: 0,
     builtSeen: {},
+    badBeds: [],
     skin: 'husk',
+    wilds: [],
+    charted: {},
+    landCells: 0,
+    wet: 0,
+    sick: 0,
+    gustUntil: 0,
+    omens: [],
+    omenCool: { breeze: 0, leaf: 0, star: 0 },
+    starSeen: 0,
+    soundOn: true,
   };
 
   // ---------------------------------------------------------------- dom + canvas
@@ -467,11 +478,14 @@
     journalBtn: $('journalBtn'), journalClose: $('journalClose'),
     dayLabel: $('dayLabel'), phaseLabel: $('phaseLabel'), sunIcon: $('sunIcon'),
     mindText: $('mindText'), ambition: $('ambition'), resetBtn: $('resetBtn'), weatherLabel: $('weatherLabel'),
+    mapNote: $('mapNote'), soundBtn: $('soundBtn'), omenBtns: Array.from(document.querySelectorAll('.omenbtn')),
     start: $('start'), startBtn: $('startBtn'),
     ending: $('ending'), endingEyebrow: $('endingEyebrow'), endingTitle: $('endingTitle'),
     endingBody: $('endingBody'), endActions: $('endActions'),
     fade: $('fade'),
   };
+
+  try { G.soundOn = localStorage.getItem('fp-sound') !== '0'; } catch (e) {}
 
   let VW = 0, VH = 0, DPR = 1;
 
@@ -828,6 +842,58 @@
     G.crab.y = cs.y;
     G.crab.home.x = G.crab.x;
     G.crab.home.y = G.crab.y;
+
+    seedWilds();
+
+    // how much land there is to draw, so his map can say how far along it is
+    G.landCells = 0;
+    for (let y = 0; y < WORLD_H; y += 100) {
+      for (let x = 0; x < WORLD_W; x += 100) {
+        if (terrainAt(x + 50, y + 50) !== 'water') G.landCells++;
+      }
+    }
+  }
+
+  // two gulls on the shore he lands on, and one each of the shy things, spread
+  // over the grounds where they belong. None of them is placed near a plan.
+  function seedWilds() {
+    G.wilds = [];
+    const kinds = ['gull', 'gull', 'gull', 'hare', 'hare', 'lizard', 'lizard', 'frog', 'frog'];
+    let gullOnBeach = false;
+    for (const kind of kinds) {
+      const def = WILDS[kind];
+      let s;
+      if (kind === 'gull' && !gullOnBeach) {
+        // one gull is always on the beach he lands on. The rest are wherever
+        // the island put them, and are met, or are not.
+        gullOnBeach = true;
+        const landing = { x: CX, y: CY + RY * 0.9 };
+        for (let i = 0; i < 240 && !s; i++) {
+          const a = mr(0, TAU), rr = mr(120, 520);
+          const x = clamp(landing.x + Math.cos(a) * rr, 60, WORLD_W - 60);
+          const y = clamp(landing.y + Math.sin(a) * rr, 60, WORLD_H - 60);
+          if (terrainAt(x, y) !== 'sand' || inPond(x, y)) continue;
+          s = { x, y };
+        }
+      } else if (kind === 'frog') {
+        // frogs live at the pool, not somewhere vaguely in the marsh
+        for (let i = 0; i < 200 && !s; i++) {
+          const a = mr(0, TAU), k = mr(1.06, 1.34);
+          const x = POND.x + Math.cos(a) * POND.rx * k;
+          const y = POND.y + Math.sin(a) * POND.ry * k;
+          if (terrainAt(x, y) !== 'grass') continue;
+          if (G.nodes.some((n) => dist2(x, y, n.x, n.y) < 36 * 36)) continue;
+          s = { x, y };
+        }
+      } else {
+        s = sampleSpot(def.near, 40, 0.5, null, def.biome);
+      }
+      if (!s) continue;
+      G.wilds.push({
+        kind, x: s.x, y: s.y, hx: s.x, hy: s.y, vx: 0, vy: 0,
+        t: mr(0, 3), face: 1, walk: 0, gone: 0, fled: 0, lift: 0, peck: mr(0.5, 2.5),
+      });
+    }
   }
 
   function addPondRing(type, count) {
@@ -911,6 +977,42 @@
 
   // what the ground under him is willing to grow
   const BIOME_SOIL = { meadow: 0.56, forest: 0.64, dunes: 0.18, marsh: 0.62, crags: 0.34 };
+
+  // Each ground has its own air. It is not a forecast and nobody announces it;
+  // he only finds out what a place feels like by standing in it.
+  const REGION_AIR = {
+    meadow: { note: '', thirst: 1, mood: 0 },
+    forest: { note: 'still air', thirst: 0.9, mood: 0 },
+    dunes: { note: 'dry wind', thirst: 1.35, mood: 0.05, fx: 'dust' },
+    marsh: { note: 'sea fog', thirst: 0.85, mood: 0.04, fx: 'fog' },
+    crags: { note: 'high wind', thirst: 1.1, mood: 0.03, fx: 'gust' },
+    islet: { note: 'sea wind', thirst: 1, mood: 0.02, fx: 'spray' },
+  };
+
+  // Other lives. He cannot call them, feed them or follow them anywhere. They
+  // are here because the island is not only his, and he meets them by turning up.
+  const WILDS = {
+    gull: {
+      near: 'sand', flee: 150, speed: 34, rate: 22,
+      title: 'A gull.', mood: 'wonder', label: 'a gull',
+      text: 'It stands on the wet sand with its feet in the cold and does not care that he is here, until it does.',
+    },
+    hare: {
+      near: 'grass', biome: 'meadow', flee: 190, speed: 46, rate: 150,
+      title: 'A hare.', mood: 'joy', label: 'a hare',
+      text: 'It sits very still, which is what it does instead of hiding. Then the still thing is gone, and the grass is moving where it was.',
+    },
+    lizard: {
+      near: 'grass', biome: 'crags', flee: 120, speed: 26, rate: 95,
+      title: 'A lizard.', mood: 'wonder', label: 'a lizard',
+      text: 'It is the colour of the stone it is on. He would not have seen it at all if it had not blinked.',
+    },
+    frog: {
+      near: 'grass', biome: 'marsh', flee: 100, speed: 24, rate: 70,
+      title: 'A frog.', mood: 'joy', label: 'a frog',
+      text: 'It sits on a leaf with its hands together, like a small serious person.',
+    },
+  };
 
   function hash01(ix, iy) {
     let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + 1013904223;
@@ -1177,6 +1279,7 @@
       if (b) { b.claim = id; b.sure = 0.92; }
     }
     toast('Understanding · ' + ins.title, ins.text, 'insight');
+    sfx.chime();
     feel('joy', 7, 'understanding');
     burst(G.player.x, G.player.y - 22, '#f2dd9a', 16, 90);
     refreshJournal();
@@ -1695,10 +1798,21 @@
     return best;
   }
 
+  // ground that has already killed a bed is not offered to him again. Without
+  // this he turns the same dead corner over for days, which is not learning,
+  // it is only repetition.
+  function badBedNear(x, y) {
+    for (const b of (G.badBeds || [])) {
+      if (dist2(x, y, b.x, b.y) < 130 * 130) return true;
+    }
+    return false;
+  }
+
   function plotSite(ignore) {
     const good = G.learned.has('soil');
     const origin = gardenAnchor();
     let slot = origin ? freeGardenSlot(origin, ignore) : null;
+    if (slot && badBedNear(slot.x, slot.y)) slot = null;
     if (slot && (!good || soilAt(slot.x, slot.y) >= SOIL_GOOD)) return slot;
 
     // the row is full, or the ground there will not do. He finds a new clearing
@@ -1712,6 +1826,7 @@
       if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
       if (dist2(x, y, POND.x, POND.y) < 195 * 195) continue;
       if (!rowFree({ x, y }, 4, ignore)) continue;
+      if (badBedNear(x, y)) continue;
       const q = soilAt(x, y);
       if (q > bq) { bq = q; best = { x, y }; }
     }
@@ -1722,7 +1837,24 @@
     }
     if (origin) {
       slot = freeGardenSlot(origin, ignore);
+      if (slot && !badBedNear(slot.x, slot.y) &&
+          (!good || soilAt(slot.x, slot.y) >= SOIL_GOOD)) return slot;
+    }
+
+    // His own ground is crowded with trees and his own buildings, and a bed may
+    // not go against any of them. If nothing fits near home, he walks further
+    // out rather than turning the same failed row over for a week.
+    for (let i = 0; i < 900; i++) {
+      const x = mr(140, WORLD_W - 140), y = mr(140, WORLD_H - 140);
+      if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+      if (dist2(x, y, POND.x, POND.y) < 195 * 195) continue;
+      if (!rowFree({ x, y }, 4, ignore)) continue;
+      if (badBedNear(x, y)) continue;
+      if (soilAt(x, y) < (good ? SOIL_GOOD : 0.12)) continue;
+      G.garden = { x, y };
+      slot = freeGardenSlot(G.garden, ignore);
       if (slot) return slot;
+      break;
     }
     return null;
   }
@@ -2021,6 +2153,9 @@
           return;
         }
         burst(pl.x, pl.y - 4, '#a8997e', 10, 50);
+        G.badBeds = G.badBeds || [];
+        G.badBeds.push({ x: pl.x, y: pl.y });
+        if (G.badBeds.length > 24) G.badBeds.shift();
         removePlot(pl);
         note('plot-gone', 'That bed is finished.', 'He turns the dead ground back over and counts the seed lost.', '', 14);
         saveRunSoon();
@@ -2253,6 +2388,10 @@
       if (w.kind !== was && w.kind === 'storm') {
         explainOnce('squall', 'A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.', 'a squall');
       }
+      if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
+          biomeAt(G.player.x, G.player.y) === 'crags') {
+        explainOnce('crags-rain', 'The rain comes off the high ground.', 'It arrives sideways, all at once, as if the hill had been holding it. Nowhere on this ground is out of the wind.', 'rain off the hill');
+      }
     }
     const target = w.kind === 'storm' ? 1 : w.kind === 'rain' ? 0.72 : w.kind === 'cloud' ? 0.5 : 0.32;
     w.wind = lerp(w.wind, target, dt * 0.5);
@@ -2260,7 +2399,10 @@
 
   function weatherWord() {
     const w = G.weather.kind;
-    return w === 'rain' ? 'rain' : w === 'storm' ? 'squall' : w === 'cloud' ? 'cloud' : 'clear';
+    const base = w === 'rain' ? 'rain' : w === 'storm' ? 'squall' : w === 'cloud' ? 'cloud' : 'clear';
+    const air = regionAir();
+    if (air.note) return base + ' · ' + air.note;
+    return base;
   }
 
   function saveRunSoon() {
@@ -2539,6 +2681,13 @@
     }
   }
 
+  // the first time it happens he learns what the fire is actually for
+  function loveCooked() {
+    explainOnce('raw-fish', 'His stomach turns over.', 'The fish was wet and cold and came out of the sea. His body has an opinion about that, and the opinion is strong. The fire was not only for warmth.', 'a bad belly');
+    feel('worry', 9, 'a bad belly');
+    think('the fire. the fire makes it better.');
+  }
+
   function interactCrab() {
     const c = G.crab;
     if (!c.friend && (G.inv.berry || 0) > 0) {
@@ -2574,9 +2723,15 @@
     } else if (key === 'fish') {
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       note('ate-fish', 'Raw fish.', 'It is food, technically.', '', 7);
+      if (Math.random() < 0.42) {
+        G.sick = G.time + 34;
+        G.spirit = clamp(G.spirit - 9, 0, 100);
+        loveCooked();
+      }
     } else if (key === 'cooked') {
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       G.spirit = clamp(G.spirit + 3, 0, 100);
+      G.sick = 0;
       note('ate-cooked', 'Warm food.', 'He feels briefly, unreasonably happy.', '', 7);
     } else if (key === 'dried') {
       G.hunger = clamp(G.hunger + it.food, 0, 100);
@@ -3517,22 +3672,43 @@
     // moving faster spends him faster: hunger and thirst go with the effort, and a
     // run costs spirit that a walk would not have cost him
     const ex = G.player.exert || 1;
-    G.hunger = clamp(G.hunger - 0.20 * dt * ex, 0, 100);
-    G.thirst = clamp(G.thirst - 0.30 * dt * ex, 0, 100);
+    const air = regionAir();
+    G.hunger = clamp(G.hunger - 0.23 * dt * ex, 0, 100);
+    G.thirst = clamp(G.thirst - 0.34 * air.thirst * dt * ex, 0, 100);
     if (ex > 1.2) G.spirit = clamp(G.spirit - (ex - 1.2) * 0.9 * dt, 0, 100);
 
     const night = nightAmount(G.dayFrac) > 0.55;
     // warmth leaves a body slowly and comes back slowly. Without that he turns
     // round the instant he steps out of the firelight, all night long.
     const warm = nearWarmth();
+    // rain soaks him through, and a soaked man is colder than a dry one. A roof
+    // and a fire take it back out of him.
+    const soaked = (G.weather.kind === 'rain' || G.weather.kind === 'storm') && !indoorNow();
+    const dryRate = indoorNow() ? 3 : warm ? 2.2 : 0.5;
+    G.wet = clamp((G.wet || 0) + (soaked ? dt / 26 : -dt * dryRate / 34), 0, 1);
     if (!night) G.chill = 0;
-    else G.chill = clamp((G.chill || 0) + (warm ? -dt / 5 : dt / 5.5), 0, 1);
-    G.cold = night && G.chill > 0.55;
+    else G.chill = clamp((G.chill || 0) + (warm ? -dt / 5 : dt / (5.6 - G.wet * 2.1)), 0, 1);
+    G.cold = night && G.chill > 0.52;
 
     let drain = 0;
-    if (G.cold) drain += 0.55;
+    if (G.cold) drain += 0.7;
     if (G.hunger <= 0) drain += 1.2;
     if (G.thirst <= 0) drain += 1.05;
+
+    if (G.sick > G.time) {
+      // raw fish sits badly, and it keeps sitting badly for a while
+      drain += 0.35;
+      if (G.time > (G.sickSaid || 0)) {
+        G.sickSaid = G.time + 34;
+        floatWord('a bad belly');
+      }
+    } else if (G.sick) {
+      G.sick = 0;
+      note('belly-ok', 'His belly settles.', 'It passes, the way it does. He will think about the fire next time.', '', 30);
+    }
+
+    // what the air of this ground does to a person, standing out in it
+    if (air.mood && !indoorNow() && !warm) G.spirit = clamp(G.spirit - air.mood * dt, 0, 100);
 
     if (drain > 0) {
       G.spirit = clamp(G.spirit - drain * dt, 0, 100);
@@ -3729,6 +3905,381 @@
     }
   }
 
+  // ---------------------------------------------------------------- wild things
+  function updateWilds(dt) {
+    const p = G.player;
+    for (const c of G.wilds) {
+      if (c.gone > 0) {
+        c.gone -= dt;
+        if (c.gone <= 0) {
+          c.x = c.hx; c.y = c.hy; c.vx = c.vy = 0;
+          c.fled = 0; c.lift = 0;
+        }
+        continue;
+      }
+      const def = WILDS[c.kind];
+      const d = Math.hypot(p.x - c.x, p.y - c.y);
+
+      if (c.fled > 0) {
+        // it leaves the way its kind leaves: the gull goes up, the rest go along
+        c.fled -= dt;
+        if (c.kind === 'gull') c.lift = Math.min(1, c.lift + dt * 1.9);
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        if (c.fled <= 0) c.gone = mr(22, 58);
+        continue;
+      }
+
+      if (G.started && !G.overlay && d < def.flee) {
+        const sp = def.speed * 2.6;
+        c.vx = ((c.x - p.x) / (d || 1)) * sp;
+        c.vy = ((c.y - p.y) / (d || 1)) * sp;
+        c.face = c.vx < 0 ? -1 : 1;
+        c.fled = c.kind === 'gull' ? 2.6 : 1.1;
+        c.peck = 0;
+        continue;
+      }
+
+      // the everyday business of an animal: a little walking, a lot of doing
+      // nothing, always around the same quiet corner of its ground
+      c.t -= dt;
+      if (c.t <= 0) {
+        c.t = mr(1.8, 4.6);
+        if (Math.random() < 0.5) {
+          c.vx = 0; c.vy = 0;
+        } else {
+          const a = mr(0, TAU), rr = mr(18, 150);
+          const tx = c.hx + Math.cos(a) * rr, ty = c.hy + Math.sin(a) * rr;
+          if (terrainAt(tx, ty) !== 'water') {
+            const dd = Math.hypot(tx - c.x, ty - c.y) || 1;
+            c.vx = ((tx - c.x) / dd) * def.rate;
+            c.vy = ((ty - c.y) / dd) * def.rate;
+          }
+        }
+      }
+      c.peck -= dt;
+      if (c.peck < -1.6) c.peck = mr(1.2, 3.6);
+
+      const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
+      if (terrainAt(nx, c.y) !== 'water') c.x = nx; else c.vx *= -1;
+      if (terrainAt(c.x, ny) !== 'water') c.y = ny; else c.vy *= -1;
+      if (c.vx || c.vy) {
+        c.face = c.vx < 0 ? -1 : 1;
+        c.walk += dt;
+      }
+
+      // seeing one is luck. The first time it is worth a sentence; after that it
+      // is only itself, which is the point.
+      if (inView(c.x, c.y, 120) && d < 330 && !G.explained['wild-' + c.kind]) {
+        explainOnce('wild-' + c.kind, def.title, def.text);
+        feel(def.mood, 7, def.label);
+        G.spirit = clamp(G.spirit + 2, 0, 100);
+      }
+    }
+  }
+
+  function drawWild(c) {
+    const lift = c.lift || 0;
+    const wob = Math.sin(c.walk * 15 + c.hx) * 3.2;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    if (lift) {
+      ctx.globalAlpha = 1 - lift * 0.7;
+      ctx.translate(0, -lift * 30);
+    }
+    ctx.fillStyle = 'rgba(30, 45, 40, ' + (0.16 * (1 - lift)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(0, 2, 10, 3.4, 0, 0, TAU); ctx.fill();
+    ctx.scale(c.face, 1);
+
+    if (c.kind === 'gull') {
+      // the wings go wide when it lifts
+      ctx.fillStyle = '#eef1e8';
+      ctx.beginPath();
+      ctx.moveTo(-4, -8);
+      ctx.quadraticCurveTo(-14, -12 - lift * 8, -20, -4 - lift * 10);
+      ctx.quadraticCurveTo(-11, -5, -3, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(2, -8);
+      ctx.quadraticCurveTo(12, -12 - lift * 8, 18, -4 - lift * 10);
+      ctx.quadraticCurveTo(9, -5, 2, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#dfe4da';
+      ctx.beginPath(); ctx.ellipse(-1, -8, 8, 5.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#f4f6ee';
+      ctx.beginPath(); ctx.arc(6, -12, 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#d99a4e';
+      ctx.beginPath();
+      ctx.moveTo(9.4, -12); ctx.lineTo(14, -11.2); ctx.lineTo(9.4, -10.2);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2c3a33';
+      ctx.beginPath(); ctx.arc(7.4, -13, 0.9, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#d99a4e';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(-1, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(5, 0); ctx.stroke();
+    } else if (c.kind === 'hare') {
+      ctx.fillStyle = '#9a7a53';
+      ctx.beginPath(); ctx.ellipse(0, -7, 9, 6.4, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(7, -12, 5, 4.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8a6b48';
+      ctx.beginPath(); ctx.ellipse(5.4, -18, 1.8, 6, -0.35, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8.6, -17.4, 1.8, 5.6, -0.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#e6dcc8';
+      ctx.beginPath(); ctx.arc(-8, -6, 2.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#2c3a33';
+      ctx.beginPath(); ctx.arc(9.6, -13, 0.9, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#8a6b48';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-3 + wob * 0.4, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, -2); ctx.lineTo(4 - wob * 0.4, 0); ctx.stroke();
+    } else if (c.kind === 'lizard') {
+      // warm enough to sit apart from the grass, with a pale edge so the stone
+      // country does not swallow it
+      ctx.fillStyle = '#a6a86a';
+      ctx.strokeStyle = '#6b6f45';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.ellipse(0, -4, 8, 3.6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(6, -6, 3, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#d6d2a0';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-5, -5.4); ctx.quadraticCurveTo(0, -6.6, 5, -5.8); ctx.stroke();
+      ctx.strokeStyle = '#a6a86a';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-6, -4);
+      ctx.quadraticCurveTo(-12, -5 + wob, -17, -1 + wob);
+      ctx.stroke();
+      ctx.lineWidth = 1.1;
+      for (const sx of [-4, 2]) {
+        ctx.beginPath(); ctx.moveTo(sx, -2); ctx.lineTo(sx - 2, 1); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sx + 2, -2); ctx.lineTo(sx + 4, 1); ctx.stroke();
+      }
+      ctx.fillStyle = '#2c3a33';
+      ctx.beginPath(); ctx.arc(7.4, -6.6, 0.8, 0, TAU); ctx.fill();
+    } else {
+      // frog
+      ctx.fillStyle = '#6f9a54';
+      ctx.beginPath(); ctx.ellipse(0, -5, 8, 5.6, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-6, -2, 3.4, 2.4, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(6, -2, 3.4, 2.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8fbb69';
+      ctx.beginPath(); ctx.arc(-3.4, -9.4, 2.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.4, -9.4, 2.4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#2c3a33';
+      ctx.beginPath(); ctx.arc(-3.4, -9.6, 1, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(3.4, -9.6, 1, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- small omens
+  // The watcher can lean on the world a little. Nothing here is a command: he
+  // still decides what he does with what falls.
+  function watchOmen(kind) {
+    if (!G.started || G.overlay || G.sleepTimer) return false;
+    const cool = G.omenCool[kind] || 0;
+    if (G.time < cool) return false;
+    const p = G.player;
+    if (kind === 'breeze') {
+      G.omenCool.breeze = G.time + 22;
+      G.gustUntil = G.time + 2.4;
+      G.weather.wind = Math.min(1, G.weather.wind + 0.28);
+      for (let i = 0; i < 16; i++) {
+        const a = mr(0, TAU), rr = mr(40, 260);
+        G.omens.push({
+          kind: 'leaf', x: p.x + Math.cos(a) * rr, y: p.y + Math.sin(a) * rr - mr(10, 60),
+          t: 0, life: mr(1.4, 3.2), rot: mr(0, TAU), spin: mr(-3, 3),
+          vx: mr(60, 150), vy: mr(-30, 10), color: wrpick(['#8fbb69', '#c9b46a', '#7fae63']),
+        });
+      }
+      G.omens.push({ kind: 'gust', t: 0, life: 1.6 });
+      for (const c of G.wilds) {
+        if (c.kind !== 'gull' || c.gone > 0 || c.fled > 0) continue;
+        c.fled = mr(1.4, 2.2);
+        c.lift = 0.15;
+        c.vx = mr(30, 70);
+        c.vy = mr(-30, -8);
+      }
+      return true;
+    }
+    if (kind === 'leaf') {
+      G.omenCool.leaf = G.time + 14;
+      const side = p.facing;
+      G.omens.push({
+        kind: 'leaf', x: p.x + side * mr(24, 70), y: p.y - mr(60, 95),
+        t: 0, life: 5.2, rot: mr(0, TAU), spin: mr(-1.6, 1.6),
+        vx: mr(-14, 14), vy: mr(8, 16), color: wrpick(['#8fbb69', '#c9b46a', '#7fae63', '#b4674f']),
+      });
+      return true;
+    }
+    if (kind === 'star') {
+      if (nightAmount(G.dayFrac) < 0.4) return false;
+      G.omenCool.star = G.time + 46;
+      G.omens.push({ kind: 'star', t: 0, life: 2.1, x: mr(0.15, 0.8), y: mr(0.08, 0.3) });
+      G.starSeen = G.time;
+      return true;
+    }
+    return false;
+  }
+
+  function updateOmens(dt) {
+    for (let i = G.omens.length - 1; i >= 0; i--) {
+      const o = G.omens[i];
+      o.t += dt;
+      if (o.t >= o.life) {
+        if (o.kind === 'leaf' && o.near !== false) {
+          // it landed close to him. He may or may not have been looking.
+          const d = Math.hypot(o.x - G.player.x, o.y - G.player.y);
+          if (d < 90 && !G.action && Math.random() < 0.5) {
+            think(pickOne(['a leaf. no wind in it.', 'that fell from nothing.', 'hm.']));
+            feel('wonder', 4, 'a leaf out of nowhere');
+          }
+        }
+        G.omens.splice(i, 1);
+        continue;
+      }
+      if (o.kind === 'leaf') {
+        o.vy = Math.min(24, o.vy + dt * 9);
+        o.x += (o.vx + Math.sin(o.t * 2.4) * 14) * dt;
+        o.y += o.vy * dt;
+        o.rot += o.spin * dt;
+      } else if (o.kind === 'star' && o.t > 0.5 && o.t < 0.9 && !o.thought) {
+        o.thought = true;
+        if (!G.overlay && nightAmount(G.dayFrac) > 0.4) {
+          feel('wonder', 8, 'a star fell');
+          G.spirit = clamp(G.spirit + 4, 0, 100);
+          think('something crossed the sky. it did not fall on him.');
+          explainOnce('star-fall', 'A star falls.', 'It draws a line over the island and is gone. He does not know what it was, and he is glad he saw it.', 'a falling star');
+        }
+      }
+    }
+  }
+
+  function drawOmens() {
+    for (const o of G.omens) {
+      if (o.kind === 'leaf') {
+        const a = clamp((o.life - o.t) / 1.2, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(o.x, o.y);
+        ctx.rotate(o.rot);
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4.2, 2.2, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawGustLines() {
+    if (G.time > G.gustUntil) return;
+    const k = clamp((G.gustUntil - G.time) / 2.4, 0, 1);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(238, 244, 230, ' + (0.16 * k).toFixed(3) + ')';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const seed = i * 131.7;
+      const x = ((seed * 17 + G.time * 620) % (VW + 160)) - 80;
+      const y = 60 + ((seed * 29) % (VH - 120));
+      const len = 18 + (i % 4) * 14;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y - 3, x + len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawRegionAir() {
+    const air = regionAir();
+    if (!air.fx) return;
+    ctx.save();
+    if (air.fx === 'fog') {
+      const k = clamp(0.5 + 0.5 * Math.sin(G.time * 0.026 + 2.1), 0.25, 1);
+      for (let i = 0; i < 8; i++) {
+        const y = ((i * 149 + G.time * 9) % (VH + 220)) - 110;
+        const x = VW * (0.5 + 0.34 * Math.sin(G.time * 0.07 + i * 1.3));
+        ctx.fillStyle = 'rgba(230, 240, 232, ' + (0.085 * k).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.ellipse(x, y, VW * 0.62, 52 + i * 5, 0, 0, TAU);
+        ctx.fill();
+      }
+      // the wet ground keeps its own weather, and it closes the view in
+      const g = ctx.createRadialGradient(VW / 2, VH * 0.46, Math.min(VW, VH) * 0.24, VW / 2, VH * 0.46, Math.max(VW, VH) * 0.7);
+      g.addColorStop(0, 'rgba(226, 236, 228, 0)');
+      g.addColorStop(1, 'rgba(226, 236, 228, ' + (0.15 + 0.16 * k).toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, VH);
+    } else if (air.fx === 'dust') {
+      ctx.strokeStyle = 'rgba(232, 216, 174, 0.2)';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 60; i++) {
+        const seed = i * 91.3;
+        const x = ((seed * 11 + G.time * 260) % (VW + 200)) - 100;
+        const y = ((seed * 7 + Math.sin(G.time * 0.6 + i) * 40) % VH);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 14 + (i % 3) * 6, y + 1.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(222, 200, 148, 0.05)';
+      ctx.fillRect(0, 0, VW, VH);
+    } else if (air.fx === 'gust' || air.fx === 'spray') {
+      const salt = air.fx === 'spray';
+      ctx.strokeStyle = salt ? 'rgba(216, 236, 238, 0.22)' : 'rgba(226, 236, 232, 0.16)';
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = 'round';
+      const n = salt ? 26 : 34;
+      for (let i = 0; i < n; i++) {
+        const seed = i * 151.9;
+        const x = ((seed * 13 + G.time * (280 + (i % 5) * 40)) % (VW + 200)) - 100;
+        const y = ((seed * 31) % VH);
+        const len = 22 + (i % 4) * 16;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - len, y + len * 0.12);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawStarFall() {
+    for (const o of G.omens) {
+      if (o.kind !== 'star') continue;
+      const f = clamp(o.t / o.life, 0, 1);
+      const x0 = VW * o.x, y0 = VH * o.y;
+      const x = x0 + f * VW * 0.42;
+      const y = y0 + f * VH * 0.26;
+      const a = Math.sin(f * Math.PI);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(246, 244, 214, ' + (0.85 * a).toFixed(3) + ')';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - VW * 0.11, y - VH * 0.068);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 252, 226, ' + a.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 2.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(250, 246, 210, ' + (0.2 * a).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function regionAir() {
+    const b = G.onIslet ? 'islet' : (G.ground || biomeAt(G.player.x, G.player.y));
+    return REGION_AIR[b] || REGION_AIR.meadow;
+  }
+
   function updateParticles(dt) {
     for (let i = G.particles.length - 1; i >= 0; i--) {
       const q = G.particles[i];
@@ -3773,6 +4324,13 @@
     els.sunIcon.textContent = nightAmount(G.dayFrac) > 0.5 ? '☾' : '☀';
     if (els.weatherLabel) els.weatherLabel.textContent = weatherWord();
 
+    const dark = nightAmount(G.dayFrac) < 0.4;
+    for (const b of els.omenBtns) {
+      const kind = b.dataset.omen;
+      const dim = G.time < (G.omenCool[kind] || 0) || (kind === 'star' && dark);
+      b.classList.toggle('cooling', dim);
+    }
+
     const intent = G.intent || 'looking around';
     if (intent !== G.modeCache) {
       G.modeCache = intent;
@@ -3810,6 +4368,7 @@
     advanceTime(dt);
     updatePlayer(dt);
     trackGround();
+    chartAround();
     if (G.learnQueue.length && G.time >= G.nextLearnAt) learn(G.learnQueue.shift());
     updateAction(dt);
     updateNeeds(dt);
@@ -3820,6 +4379,8 @@
     updatePlots(dt);
     updateWeather(dt);
     updateCrab(dt);
+    updateWilds(dt);
+    updateOmens(dt);
     updateParticles(dt);
     updateLabels(dt);
     updateCamera(dt);
@@ -3859,6 +4420,7 @@
   }
 
   function render() {
+    if (G.started) sfx.tick();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     const cols = skyColors();
     const bg = ctx.createLinearGradient(0, 0, 0, VH);
@@ -3879,6 +4441,7 @@
     drawDeco();
     drawPlots();
     drawEntities();
+    drawOmens();
     drawCuriosityCues();
     drawThought();
     drawLabels();
@@ -3888,6 +4451,9 @@
     ctx.restore();
 
     drawBirds();
+    drawRegionAir();
+    drawGustLines();
+    drawStarFall();
     drawLighting();
     drawRain();
   }
@@ -5004,6 +5570,11 @@
       items.push({ y: s.y, draw: () => drawShelter(s) });
     }
     if (G.crab && inView(G.crab.x, G.crab.y, 100)) items.push({ y: G.crab.y, draw: drawCrab });
+    for (const w of G.wilds) {
+      if (w.gone > 0) continue;
+      if (!inView(w.x, w.y, 90)) continue;
+      items.push({ y: w.y, draw: () => drawWild(w) });
+    }
     items.push({ y: G.player.y, draw: drawPlayer });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
@@ -6434,6 +7005,132 @@
       }
     }
     els.journalList.innerHTML = html;
+    drawChart();
+  }
+
+  // ---------------------------------------------------------------- his map
+  // Nobody gives him a map. He draws one, cell by cell, out of the ground he has
+  // actually walked over. The edge of it is simply where he has not been yet.
+  const CHART_STEP = 100;
+  const CHART_INK = { m: '#b3c78a', f: '#7d9871', d: '#dbc78d', a: '#93b0a3', c: '#b2b4a4', s: '#e3d6ae', w: '#a9c7c7' };
+  const BIOME_CODE = { meadow: 'm', forest: 'f', dunes: 'd', marsh: 'a', crags: 'c' };
+
+  function chartAround() {
+    if (!G.started || G.onIslet) return;
+    if (G.time < (G.chartAt || 0)) return;
+    G.chartAt = G.time + 0.5;
+    const p = G.player;
+    const gx = Math.floor(p.x / CHART_STEP), gy = Math.floor(p.y / CHART_STEP);
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        const x = (gx + dx + 0.5) * CHART_STEP, y = (gy + dy + 0.5) * CHART_STEP;
+        if (Math.hypot(x - p.x, y - p.y) > 240) continue;
+        const key = (gx + dx) + ',' + (gy + dy);
+        if (G.charted[key]) continue;
+        const t = terrainAt(x, y);
+        if (t === 'water') G.charted[key] = 'w';
+        else if (t === 'sand') G.charted[key] = 's';
+        else G.charted[key] = BIOME_CODE[biomeAt(x, y)] || 'm';
+      }
+    }
+  }
+
+  function drawChart() {
+    const cv = $('mapCanvas');
+    if (!cv) return;
+    const g = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#f4ecd8';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(122, 108, 78, 0.09)';
+    g.lineWidth = 1;
+    for (let y = 22; y < H; y += 22) {
+      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    }
+
+    const s = 0.086;
+    const ox = W / 2 - CX * s, oy = H / 2 - CY * s;
+    const cell = CHART_STEP * s;
+    let land = 0;
+    for (const key in G.charted) {
+      const parts = key.split(',');
+      const gx = Number(parts[0]), gy = Number(parts[1]);
+      const code = G.charted[key];
+      const x = (gx + 0.5) * CHART_STEP * s + ox;
+      const y = (gy + 0.5) * CHART_STEP * s + oy;
+      const nudge = (hash01(gx, gy) - 0.5) * 1.6;
+      g.fillStyle = CHART_INK[code] || '#b3c78a';
+      g.globalAlpha = 0.72;
+      g.fillRect(x - cell * 0.58 + nudge, y - cell * 0.58 - nudge, cell * 1.16, cell * 1.16);
+      if (code !== 'w') land++;
+    }
+    g.globalAlpha = 1;
+
+    const m = (wx, wy) => [wx * s + ox, wy * s + oy];
+    const dot = (wx, wy, r, color) => {
+      const c = m(wx, wy);
+      g.fillStyle = color;
+      g.beginPath(); g.arc(c[0], c[1], r, 0, TAU); g.fill();
+    };
+
+    // his fire, his roof, and the two places he has actually heard of
+    for (const f of G.fires) dot(f.x, f.y, 2.4, 'rgba(199, 106, 74, 0.9)');
+    if (G.home) {
+      const c = m(G.home.x, G.home.y);
+      g.fillStyle = '#5b6a5f';
+      g.beginPath();
+      g.moveTo(c[0], c[1] - 5);
+      g.lineTo(c[0] + 5, c[1] - 0.6);
+      g.lineTo(c[0] - 5, c[1] - 0.6);
+      g.closePath();
+      g.fill();
+      g.fillRect(c[0] - 3.2, c[1] - 0.6, 6.4, 4.4);
+    }
+    if (G.seenIslet) dot(ISLET.x, ISLET.y, 3, 'rgba(88, 110, 96, 0.75)');
+    if (G.monoAwed || G.decided) {
+      const mono = G.nodes.find((n) => n.type === 'monolith');
+      if (mono) {
+        const c = m(mono.x, mono.y);
+        g.strokeStyle = 'rgba(70, 90, 80, 0.85)';
+        g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(c[0], c[1] + 3); g.lineTo(c[0], c[1] - 5); g.stroke();
+      }
+    }
+
+    // where he is, right now
+    const pc = m(G.player.x, G.player.y);
+    g.strokeStyle = 'rgba(43, 57, 49, 0.3)';
+    g.lineWidth = 1.4;
+    g.beginPath(); g.arc(pc[0], pc[1], 6, 0, TAU); g.stroke();
+    g.fillStyle = '#c76a4a';
+    g.beginPath(); g.arc(pc[0], pc[1], 3.1, 0, TAU); g.fill();
+
+    // a small north, because he would put one on a map
+    g.fillStyle = 'rgba(70, 84, 72, 0.55)';
+    g.font = '600 13px ui-sans-serif, system-ui, sans-serif';
+    g.textAlign = 'right';
+    g.fillText('N', W - 14, 26);
+    g.strokeStyle = 'rgba(70, 84, 72, 0.4)';
+    g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(W - 20, 32); g.lineTo(W - 20, 50); g.stroke();
+    g.beginPath(); g.moveTo(W - 23.5, 36); g.lineTo(W - 20, 31); g.lineTo(W - 16.5, 36); g.stroke();
+
+    g.strokeStyle = 'rgba(122, 108, 78, 0.26)';
+    g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, W - 1, H - 1);
+
+    const pct = G.landCells ? Math.round((100 * land) / G.landCells) : 0;
+    if (els.mapNote) {
+      els.mapNote.textContent = land < 26
+        ? 'Only the sand under his feet so far. He has not drawn anything yet.'
+        : pct < 34
+          ? 'He draws what he walks over. ' + pct + '% of the island, so far.'
+          : pct < 70
+            ? 'The shape of the island is starting to come out of the paper. ' + pct + '% of it.'
+            : 'Most of the island, in his own hand. ' + pct + '%, and the rest is still somewhere.';
+    }
   }
 
   function toggleJournal(force) {
@@ -6510,6 +7207,28 @@
   els.resetBtn.addEventListener('click', restartRun);
   els.startBtn.addEventListener('click', startGame);
 
+  for (const b of els.omenBtns) {
+    b.addEventListener('click', () => {
+      if (watchOmen(b.dataset.omen)) sfx.init();
+    });
+  }
+
+  if (els.soundBtn) {
+    els.soundBtn.addEventListener('click', () => {
+      G.soundOn = !G.soundOn;
+      try { localStorage.setItem('fp-sound', G.soundOn ? '1' : '0'); } catch (e) {}
+      sfx.setOn(G.soundOn);
+      els.soundBtn.classList.toggle('off', !G.soundOn);
+      els.soundBtn.title = G.soundOn ? 'Sound on' : 'Sound off';
+    });
+    els.soundBtn.classList.toggle('off', !G.soundOn);
+    els.soundBtn.title = G.soundOn ? 'Sound on' : 'Sound off';
+  }
+
+  document.addEventListener('pointerdown', () => {
+    if (G.started) sfx.init();
+  });
+
   window.addEventListener('pagehide', saveRun);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveRun();
@@ -6564,6 +7283,7 @@
         witnessed: G.witnessed,
         explained: G.explained,
         visited: G.visited,
+        chart: G.charted,
         beliefs: G.beliefs,
         wear: Object.keys(G.wear || {}).map((k) => {
           const w = G.wear[k];
@@ -6592,6 +7312,7 @@
         seenIslet: G.seenIslet,
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
         walked: G.walked || 0,
+        badBeds: G.badBeds || [],
       }));
     } catch (e) {}
   }
@@ -6619,6 +7340,8 @@
     G.witnessed = data.witnessed || {};
     G.explained = data.explained || {};
     G.visited = data.visited || {};
+    G.charted = data.chart || {};
+    G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
     for (const k in (data.beliefs || {})) {
@@ -6672,6 +7395,7 @@
     G.seenIslet = !!data.seenIslet;
     G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
     G.walked = data.walked || 0;
+    G.badBeds = data.badBeds || [];
     G.comfort = comfortScore();
     if (G.crab) G.crab.friend = !!data.crabFriend;
 
@@ -6707,6 +7431,7 @@
     G.carryFullUntil = 0;
     G.structures = [];
     G.plots = [];
+    G.badBeds = [];
     G.home = null;
     G.garden = null;
     G.soilPatches = [];
@@ -6721,6 +7446,15 @@
     G.witnessed = {};
     G.explained = {};
     G.visited = {};
+    G.charted = {};
+    G.chartAt = 0;
+    G.wilds = [];
+    G.omens = [];
+    G.wet = 0;
+    G.sick = 0;
+    G.sickSaid = 0;
+    G.gustUntil = 0;
+    G.omenCool = { breeze: 0, leaf: 0, star: 0 };
     G.probes = {};
     G.ground = '';
     G.learnQueue = [];
@@ -6781,6 +7515,8 @@
   function startGame() {
     if (G.started) return;
     G.started = true;
+    sfx.init();
+    sfx.setOn(G.soundOn);
     G.startTime = G.time;
     G.plan = null;
     G.autoPause = 1.4;
@@ -6797,8 +7533,137 @@
     // nothing else yet
   }
 
+  // ---------------------------------------------------------------- sound
+  // No files. Wind, sea and fire are filtered noise, the birds and the crickets
+  // are two short tones, and the only tune is the one that plays when he
+  // understands something. It starts on a click, because browsers insist.
+  const sfx = {
+    ac: null, master: null, windG: null, seaG: null, fireG: null,
+    on: true, last: 0, birdAt: 0, cricketAt: 0,
+    init() {
+      if (this.ac) {
+        if (this.ac.state === 'suspended') this.ac.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC();
+      this.ac = ac;
+      this.master = ac.createGain();
+      this.master.gain.value = this.on ? 0.55 : 0;
+      this.master.connect(ac.destination);
+
+      const len = Math.floor(ac.sampleRate * 2);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      let v = 0;
+      for (let i = 0; i < len; i++) {
+        v = v * 0.97 + (Math.random() * 2 - 1) * 0.03;
+        d[i] = v * 22;
+      }
+      const noise = () => {
+        const s = ac.createBufferSource();
+        s.buffer = buf;
+        s.loop = true;
+        s.start();
+        return s;
+      };
+
+      const windF = ac.createBiquadFilter();
+      windF.type = 'lowpass';
+      windF.frequency.value = 400;
+      windF.Q.value = 0.9;
+      this.windG = ac.createGain();
+      this.windG.gain.value = 0;
+      noise().connect(windF).connect(this.windG).connect(this.master);
+
+      const seaF = ac.createBiquadFilter();
+      seaF.type = 'lowpass';
+      seaF.frequency.value = 800;
+      this.seaG = ac.createGain();
+      this.seaG.gain.value = 0;
+      noise().connect(seaF).connect(this.seaG).connect(this.master);
+
+      const fireF = ac.createBiquadFilter();
+      fireF.type = 'bandpass';
+      fireF.frequency.value = 1700;
+      fireF.Q.value = 0.7;
+      this.fireG = ac.createGain();
+      this.fireG.gain.value = 0;
+      noise().connect(fireF).connect(this.fireG).connect(this.master);
+
+      this.last = performance.now();
+      this.birdAt = G.time + mr(2, 7);
+      this.cricketAt = G.time;
+    },
+    setOn(v) {
+      this.on = !!v;
+      if (this.master) this.master.gain.value = this.on ? 0.55 : 0;
+    },
+    tone(f0, f1, dur, vol, type) {
+      const ac = this.ac;
+      if (!ac || !this.on) return;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(Math.max(40, f0), ac.currentTime);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), ac.currentTime + dur);
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(vol, ac.currentTime + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      o.connect(g).connect(this.master);
+      o.start();
+      o.stop(ac.currentTime + dur + 0.03);
+    },
+    tick() {
+      if (!this.ac || !this.on) return;
+      const now = performance.now();
+      const dt = Math.min(0.2, (now - this.last) / 1000 || 0);
+      this.last = now;
+      if (dt <= 0) return;
+      const t = this.ac.currentTime;
+      const night = nightAmount(G.dayFrac);
+      const wet = G.weather.kind === 'storm' || G.weather.kind === 'rain';
+      const wind = 0.012 + G.weather.wind * 0.04 + (G.time < G.gustUntil ? 0.055 : 0);
+      this.windG.gain.setTargetAtTime(wind, t, 0.5);
+
+      const p = G.player;
+      const shore = clamp(1 - Math.abs(Math.hypot((p.x - CX) / RX, (p.y - CY) / RY) - 0.9) * 6, 0, 1);
+      this.seaG.gain.setTargetAtTime(0.008 + shore * 0.05 + (wet ? 0.012 : 0), t, 0.7);
+
+      let near = false;
+      for (const f of G.fires) {
+        if (f.fuel > 0 && dist2(f.x, f.y, p.x, p.y) < 260 * 260) { near = true; break; }
+      }
+      const crackle = near ? 0.035 + Math.random() * 0.03 : 0;
+      this.fireG.gain.setTargetAtTime(crackle, t, 0.18);
+
+      if (!wet && night < 0.32 && G.time > this.birdAt) {
+        this.birdAt = G.time + mr(5, 12);
+        this.tone(mr(1500, 2300), mr(2100, 3200), 0.1, 0.05, 'sine');
+        if (Math.random() < 0.4) setTimeout(() => this.tone(mr(2200, 2800), mr(1700, 2200), 0.09, 0.035, 'sine'), 130);
+      }
+      if (!wet && night > 0.6 && G.time > this.cricketAt) {
+        this.cricketAt = G.time + mr(0.4, 1.5);
+        this.tone(mr(3800, 4300), mr(3400, 3800), 0.045, 0.018, 'triangle');
+      }
+    },
+    chime() {
+      if (!this.ac || !this.on) return;
+      const notes = [523.25, 587.33, 659.25, 783.99];
+      const a = notes[Math.floor(Math.random() * notes.length)];
+      this.tone(a, a, 1.1, 0.06, 'sine');
+      setTimeout(() => this.tone(a * 1.5, a * 1.5, 1.0, 0.038, 'sine'), 150);
+    },
+  };
+
   function init() {
-    if (typeof window !== 'undefined') { window.__plucked = G; window.__pluckedBiome = biomeAt; window.__pluckedPlot = plotSite; }
+    if (typeof window !== 'undefined') {
+      window.__plucked = G;
+      window.__pluckedBiome = biomeAt;
+      window.__pluckedTerrain = terrainAt;
+      window.__pluckedPlot = plotSite;
+      window.__pluckedSfx = sfx;
+    }
     resize();
     buildWorld();
     resetRun();

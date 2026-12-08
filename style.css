@@ -169,6 +169,50 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   text-overflow: ellipsis;
   max-width: 245px;
 }
+/* the watcher's tray: three small ways to lean on the world */
+.watchtray {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: rgba(250, 245, 233, 0.7);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(30, 48, 42, 0.1);
+}
+.omenbtn, .soundbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+.omenbtn:hover { background: rgba(255, 253, 247, 0.95); color: var(--ink); transform: translateY(-1px); }
+.omenbtn svg { width: 18px; height: 18px; display: block; }
+.omenbtn.cooling { opacity: 0.32; cursor: default; }
+.omenbtn.cooling:hover { background: transparent; color: var(--ink-soft); transform: none; }
+
+.soundbtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: rgba(250, 245, 233, 0.86);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgba(30, 48, 42, 0.12);
+}
+.soundbtn:hover { background: #fffdf7; transform: translateY(-1px); }
+.soundbtn svg { width: 19px; height: 19px; display: block; }
+.soundbtn.off { color: rgba(43, 57, 49, 0.4); }
+.soundbtn.off svg path:last-child { opacity: 0; }
+
 @keyframes wonder-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
@@ -412,6 +456,27 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 .journal-list li:not(.known) p { font-style: italic; opacity: 0.7; }
 .resetbtn { margin-top: 18px; }
 
+/* the map he draws himself, one walked stretch at a time */
+.mapwrap {
+  margin: 2px 0 16px;
+  padding: 9px 9px 7px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 253, 247, 0.66);
+}
+#mapCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #f4ecd8;
+}
+.mapnote {
+  margin: 7px 2px 0;
+  font: italic 10.5px/1.4 var(--serif);
+  color: var(--ink-soft);
+}
+
 .journal, #craftPanel { scrollbar-width: thin; scrollbar-color: rgba(43, 57, 49, 0.3) transparent; }
 .journal::-webkit-scrollbar, #craftPanel::-webkit-scrollbar { width: 6px; }
 .journal::-webkit-scrollbar-track, #craftPanel::-webkit-scrollbar-track { background: transparent; }
@@ -495,6 +560,11 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   .mindchip #mindText { font-size: 9.5px; max-width: none; }
   #journalBtn { width: 38px; height: 34px; border-radius: 11px; }
   #journalBtn svg { width: 19px; height: 19px; }
+  .soundbtn { width: 34px; height: 34px; border-radius: 11px; }
+  .soundbtn svg { width: 17px; height: 17px; }
+  .watchtray { padding: 2px; border-radius: 11px; }
+  .omenbtn { width: 27px; height: 28px; border-radius: 9px; }
+  .omenbtn svg { width: 16px; height: 16px; }
   #vitals {
     left: 10px;
     bottom: 10px;
