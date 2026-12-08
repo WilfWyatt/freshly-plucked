@@ -5779,6 +5779,16 @@
     ctx.strokeStyle = GUY_INK;
     ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
+    if (s.sit) {
+      // folded in front of him, the way a body rests on the ground
+      ctx.beginPath();
+      ctx.moveTo(-4, -7); ctx.lineTo(-spread - 3.6, -2); ctx.lineTo(-1.4, -0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(4, -7); ctx.lineTo(spread + 3.6, -2); ctx.lineTo(1.4, -0.9);
+      ctx.stroke();
+      return;
+    }
     ctx.beginPath(); ctx.moveTo(-spread, -7); ctx.lineTo(-spread - 1 + s.swing * 3, 0); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(spread, -7); ctx.lineTo(spread + 1 - s.swing * 3, 0); ctx.stroke();
   }
@@ -5896,13 +5906,20 @@
     ctx.bezierCurveTo(13 + sway, -42, 17 + sway, -34, 15 + sway, -27.5);
     ctx.bezierCurveTo(9, -25.5, 2, -25.5, -13, -27);
     ctx.closePath();
-    ctx.fillStyle = '#6b9a54';
+    // a paler leaf than the canopy, so the hood never disappears into trees
+    ctx.fillStyle = '#8cbd63';
     ctx.fill();
     ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.stroke();
     ctx.strokeStyle = 'rgba(34,62,40,0.38)'; ctx.lineWidth = 1.1;
     ctx.beginPath();
     ctx.moveTo(-12.6, -27.4);
     ctx.quadraticCurveTo(-3, -38, 14.4 + sway, -28.4);
+    ctx.stroke();
+    // a rim of light along the top edge
+    ctx.strokeStyle = 'rgba(230, 244, 196, 0.6)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-11.4, -29.2);
+    ctx.bezierCurveTo(-12, -37, -4, -42.6, 3.4 + sway * 0.5, -42);
     ctx.stroke();
     for (let i = 0; i < 4; i++) {
       const px = -8 + i * 5.4;
@@ -5916,7 +5933,7 @@
     ctx.bezierCurveTo(19 + sway, -25, 20.5 + sway, -17, 19 + sway, -12.6);
     ctx.bezierCurveTo(15.6 + sway, -17.4, 13 + sway, -23, 11.6 + sway, -27.4);
     ctx.closePath();
-    ctx.fillStyle = '#7fae63';
+    ctx.fillStyle = '#a9d078';
     ctx.fill();
     ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.5; ctx.stroke();
 
@@ -5972,7 +5989,8 @@
     ctx.bezierCurveTo(6.5, -38.6, 14.4, -34, 13.4, -24.5);
     ctx.quadraticCurveTo(0, -21.6, -13.4, -24.5);
     ctx.closePath();
-    ctx.fillStyle = '#8a6242';
+    // warmer and lighter than a trunk, which is the same brown
+    ctx.fillStyle = '#a06a44';
     ctx.fill();
     ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.stroke();
     ctx.strokeStyle = 'rgba(58, 40, 26, 0.32)'; ctx.lineWidth = 0.9;
@@ -5982,8 +6000,10 @@
       ctx.lineTo(i * 3.1, -24.6);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(58, 40, 26, 0.45)'; ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(236, 206, 168, 0.55)'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-13.2, -25.6); ctx.quadraticCurveTo(0, -22.8, 13.2, -25.6); ctx.stroke();
+    ctx.strokeStyle = 'rgba(236, 206, 168, 0.4)'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-10.4, -30.8); ctx.bezierCurveTo(-9, -36.4, -4, -38.4, 1.6, -38.2); ctx.stroke();
 
     // the stem, and a leaf for every few things he has worked out
     const sway = Math.sin(s.t * 1.7) * 0.9;
@@ -6016,8 +6036,8 @@
     // root feet, planted flat
     ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
     for (const side of [-1, 1]) {
-      const fx = side * 7.6;
-      const fy = -3.4 + (side < 0 ? s.swing : -s.swing) * 1.1;
+      const fx = side * (s.sit ? 6.2 : 7.6);
+      const fy = -3.4 + (s.sit ? 0 : (side < 0 ? s.swing : -s.swing) * 1.1);
       ctx.fillStyle = '#e6d9bc';
       ctx.beginPath();
       ctx.moveTo(fx - 6.2, fy - 3.4);
@@ -6048,10 +6068,10 @@
       ctx.bezierCurveTo(side * 5.6, -3.2, side * 5.4 + lean, -10.4, tipX, tipY);
       ctx.bezierCurveTo(side * 0.2 + lean * 0.6, -10.4, -side * 2.6, -4.2, -0.4, 1);
       ctx.closePath();
-      ctx.fillStyle = side > 0 ? '#7fae63' : '#67954f';
+      ctx.fillStyle = side > 0 ? '#96c66c' : '#82b25c';
       ctx.fill();
       ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.strokeStyle = 'rgba(34,62,40,0.34)'; ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(232, 246, 200, 0.55)'; ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, 0.4);
       ctx.quadraticCurveTo(side * 2.4, -7, tipX * 0.9, tipY + 1.4);
@@ -6111,7 +6131,7 @@
 
     // moss on the crown
     const wob = Math.sin(s.t * 1.3) * 0.6;
-    ctx.fillStyle = '#7fae63';
+    ctx.fillStyle = '#8fc06a';
     ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(-13.4, -28.4);
@@ -6124,8 +6144,10 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = 'rgba(168, 201, 131, 0.7)';
+    ctx.fillStyle = 'rgba(186, 219, 146, 0.8)';
     ctx.beginPath(); ctx.ellipse(-4.4, -38, 5.4, 2.4, 0.12, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(232, 246, 200, 0.55)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-12, -31.6); ctx.bezierCurveTo(-12.6, -38.6, -5.4, -41.6, 2.4 + wob, -40.8); ctx.stroke();
     ctx.strokeStyle = '#a8c983'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
     const shoots = 3 + Math.min(4, s.leaves);
     for (let i = -shoots; i <= shoots; i++) {
@@ -6170,6 +6192,8 @@
     const slump = low ? 1 : 0;
     const tremble = scared ? Math.sin(G.time * 31) * 0.55 : 0;
     const swing = p.moving ? Math.sin(p.walk * 9) : 0;
+    // a long look at a view is something he does sitting down
+    const sitting = G.sitUntil > G.time && !G.action && !p.moving;
 
     // where his hands are: hanging, tucked up when frightened, or reaching for
     // the thing he is working on
@@ -6187,6 +6211,11 @@
       if (dir > 0) { handR.x = hx; handR.y = hy; } else { handL.x = hx; handL.y = hy; }
       tool = { x: hx, y: hy, dir, verb: G.action.verb };
     }
+    if (sitting) {
+      // hands come to rest on his knees
+      handL.x = -9.6; handL.y = -9.4;
+      handR.x = 9.6; handR.y = -9.4;
+    }
 
     const s = {
       t: G.time,
@@ -6201,6 +6230,7 @@
       facing: p.facing,
       hunch,
       slump,
+      sit: sitting,
       handL,
       handR,
       leaves: Math.min(5, 1 + Math.floor(countLearned() / 4))
@@ -6218,7 +6248,14 @@
     ctx.beginPath(); ctx.arc(0, -20, 50, 0, TAU); ctx.fill();
 
     ctx.translate(0, -breathe);
+    ctx.save();
+    if (sitting) {
+      // he settles onto the ground: lower, a little wider, feet tucked under
+      ctx.translate(0, 1.6);
+      ctx.scale(1.05, 0.92);
+    }
     (GUY_BODIES[G.skin] || guyHusk)(ctx, s);
+    ctx.restore();
 
     // what he is holding
     if (tool) {
@@ -6325,6 +6362,9 @@
       const px = G.player.x - G.cam.x + VW / 2;
       const py = G.player.y - G.cam.y + VH / 2;
       punchLight(lctx, px, py, 125, 0.5);
+      // a smaller, stronger pool right around him, so a body in the dark still
+      // has a face you can read
+      punchLight(lctx, px, py - 14, 54, 0.55);
       for (const f of G.fires) {
         if (f.fuel <= 0) continue;
         const fl = 0.9 + Math.sin(G.time * 9 + f.seed) * 0.08;

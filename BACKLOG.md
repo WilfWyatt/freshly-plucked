@@ -15,6 +15,14 @@
   node, not only the solid ones, so a bed is never turned next to a bush,
   bramble or rock.
 
+- **Four fellows, one island.** Husk, Acorn, Rootling and Mossback are all in the
+  game. A new run picks one at random and the save keeps him.
+- **He sits down at a view.** A long look is now a seated pose: lower body, folded
+  legs, hands on his knees.
+- **No shape gets lost.** The hood, ear-leaves and moss cap are paler than the
+  canopy, the acorn cap is warmer than a trunk and has a light rim, night gets a
+  small bright pool close around him, and tree cover no longer swallows him.
+
 ## Still open
 
 - Creatures and one-off sights are found by being in the right place, not
