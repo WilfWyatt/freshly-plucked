@@ -27,13 +27,13 @@
   const zeroTools = () => { const t = {}; for (const k in TOOL_DEF) t[k] = 0; return t; };
 
   // ---------------------------------------------------------------- world constants
-  const CX = 1400, CY = 1000, RX = 1200, RY = 820;
-  const WORLD_W = 2800, WORLD_H = 2000;
-  const POND = { x: 990, y: 1320, rx: 190, ry: 130 };
-  const MONO = { x: 2085, y: 585 };
-  const ISLET = { x: 2390, y: 415, rx: 215, ry: 172 };
+  const CX = 2800, CY = 1950, RX = 2450, RY = 1600;
+  const WORLD_W = 6000, WORLD_H = 4000;
+  const POND = { x: 2500, y: 2920, rx: 205, ry: 145 };
+  const MONO = { x: 2880, y: 690 };
+  const ISLET = { x: 5400, y: 780, rx: 230, ry: 185 };
   const DAY = 300;          // seconds in a full day
-  const ENDING_AT = 20;     // understandings needed for the stone to open
+  const ENDING_AT = 24;     // understandings needed for the stone to open
 
   // ---------------------------------------------------------------- items
   const ITEMS = {
@@ -56,6 +56,7 @@
     seed:     { name: 'seeds',       color: '#d9c07c' },
     grain:    { name: 'grain',       color: '#d6b76a', food: 8 },
     veg:      { name: 'greens',      color: '#7ca959', food: 15 },
+    fig:      { name: 'prickly pear', color: '#c05d55', food: 9 },
     dried:    { name: 'dried fish',  color: '#c08a5a', food: 30 },
     stew:     { name: 'stew',        color: '#c98d52', food: 58 },
     bread:    { name: 'bread',       color: '#d9b579', food: 46 },
@@ -80,7 +81,8 @@
     obsidian: { label: 'black glass', title: 'Black glass.',  blurb: 'It breaks into edges that would cut the air if it looked at it wrong.' },
     fish:     { label: 'a fish',      title: 'A fish.',       blurb: 'Cold and silver, and still surprised about it.' },
     mushroom: { label: 'a mushroom',  title: 'A mushroom.',   blurb: 'It looks like food. It is a lesson.' },
-    veg:      { label: 'greens',      title: 'Greens.',       blurb: 'Leaf and root, out of his own ground.' },
+        veg:      { label: 'greens',      title: 'Greens.',        blurb: 'Leaf and root, out of his own ground.' },
+    fig:      { label: 'a prickly pear', title: 'Prickly pear.', blurb: 'The spines get him twice, and then the inside is cool and wet. In this country that is a feast.' },
   };
 
   // tools are not inventory: each is a thing in his hands with a life of its own
@@ -159,6 +161,16 @@
     { id: 'obsidian',  ch: 'a life',   title: 'Black glass',     text: 'Volcanic glass breaks sharper than any stone. Almost too sharp to hold.' },
     { id: 'bread',     ch: 'a life',   title: 'Bread',           text: 'Grain, crushed and wet and baked. It is a different kind of eating.' },
     { id: 'stew',      ch: 'a life',   title: 'A proper meal',   text: 'Everything good in one pot, and time to let it argue.' },
+
+    { id: 'forest',    ch: 'island', title: 'Deep woods',        text: 'The north woods are another island laid over this one: close, dark, and full of wood.' },
+    { id: 'dunes',     ch: 'island', title: 'The dry country',   text: 'The pale ground holds no water at all. Whatever lives there has decided not to need much.' },
+    { id: 'marsh',     ch: 'island', title: 'Soft ground',       text: 'The west end is more water than ground. Reeds, clay, and green things rotting happily.' },
+    { id: 'crags',     ch: 'island', title: 'The high ground',   text: 'Bare stone, and wind with nothing to stop it. From up there the island is suddenly small.' },
+    { id: 'prickly',   ch: 'island', title: 'Prickly pear',      text: 'The cactus keeps its water behind spines. It costs blood, and it is worth it.' },
+    { id: 'spring',    ch: 'island', title: 'A hot spring',      text: 'Warm water out of the ground. The island is warm underneath, and not all one temperature.' },
+    { id: 'bones',     ch: 'island', title: 'Something enormous', text: 'A rib cage taller than he is, half out of the sand. He is not the first thing to live here.' },
+    { id: 'wreck',     ch: 'island', title: 'Someone else',      text: 'A boat, broken and half-swallowed by sand. Whoever sailed it did not stay.' },
+    { id: 'stones',    ch: 'island', title: 'A ring of stones',  text: 'Stones stood on their ends in a circle, by hands that were not his. The island has been thought about before.' },
   ];
 
   // an idea that arrives a little after the understanding does
@@ -200,6 +212,15 @@
     obsidian: 'glass that cuts better than stone.',
     bread: 'grain is not only for birds.',
     stew: 'a pot makes a meal out of a handful.',
+    forest: 'there is more wood here than he could use.',
+    dunes: 'nothing here is wet. he will have to carry it.',
+    marsh: 'the ground gives. there is water under it.',
+    crags: 'from up here the island is small.',
+    prickly: 'the spines are the price of the water.',
+    spring: 'the island is warm underneath.',
+    bones: 'he is not the first thing to live here.',
+    wreck: 'someone else was alone here too.',
+    stones: 'the island has been thought about before.',
   };
 
   // ---------------------------------------------------------------- beliefs
@@ -297,6 +318,11 @@
     shell:    { insight: null,       label: 'a shell',           cue: 18 },
     obsidian: { insight: 'obsidian', label: 'black glass',       cue: 54 },
     palm:     { insight: null,       label: 'a palm',            cue: 40 },
+    cactus:   { insight: 'prickly',  label: 'a cactus',          cue: 34 },
+    spring:   { insight: 'spring',   label: 'the steaming pool', cue: 54 },
+    bones:    { insight: 'bones',    label: 'the white bones',   cue: 96 },
+    wreck:    { insight: 'wreck',    label: 'the broken boat',   cue: 88 },
+    stones:   { insight: 'stones',   label: 'the standing stones', cue: 104 },
   };
 
   const RECIPES = [
@@ -394,6 +420,12 @@
     witnessed: {},
     explained: {},
     nextLearnAt: 0,
+    learnQueue: [],
+    visited: {},
+    probes: {},
+    ground: '',
+    biomeMap: null,
+    biomeStep: 18,
     modeCache: '',
     ambCache: '',
     outline: null,
@@ -506,7 +538,7 @@
   }
 
   function buildOutline(scale, steps) {
-    steps = steps || 200;
+    steps = steps || 340;
     const pts = [];
     for (let i = 0; i < steps; i++) {
       const a = (i / steps) * TAU;
@@ -558,11 +590,16 @@
       case 'shell':    return Object.assign(base, { uses: 2, maxUses: 2, regrow: 260, range: 58 });
       case 'obsidian': return Object.assign(base, { uses: 2, maxUses: 2, regrow: 420, range: 72 });
       case 'palm':     return Object.assign(base, { uses: 2, maxUses: 2, solid: 14, scale: wr(0.9, 1.2), regrow: 300, range: 84 });
+      case 'cactus':   return Object.assign(base, { uses: 3, maxUses: 3, solid: 7, scale: wr(0.85, 1.2), regrow: 260, range: 68 });
+      case 'spring':   return Object.assign(base, { uses: 999, maxUses: 999, solid: 0, range: 96 });
+      case 'bones':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 26, range: 104 });
+      case 'wreck':    return Object.assign(base, { uses: 1, maxUses: 1, solid: 30, range: 104 });
+      case 'stones':   return Object.assign(base, { uses: 999, maxUses: 999, solid: 30, range: 110 });
       default:         return base;
     }
   }
 
-  function sampleSpot(kind, spacing, gapPond, pred) {
+  function sampleSpot(kind, spacing, gapPond, pred, biome) {
     for (let i = 0; i < 900; i++) {
       const a = wr(0, TAU);
       let rr;
@@ -575,6 +612,7 @@
       const t = terrainAt(x, y);
       if (kind === 'water') { if (t !== 'water') continue; }
       else if (t !== kind) continue;
+      if (biome && biomeAt(x, y) !== biome) continue;
       if (pred && !pred(x, y)) continue;
       if (kind !== 'water') {
         if (gapPond && Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry) < gapPond) continue;
@@ -590,11 +628,17 @@
     return null;
   }
 
-  function addScatter(type, count, kind, spacing, gapPond, pred) {
+  function addScatter(type, count, kind, spacing, gapPond, pred, biome) {
     for (let i = 0; i < count; i++) {
-      const s = sampleSpot(kind, spacing, gapPond, pred);
+      const s = sampleSpot(kind, spacing, gapPond, pred, biome);
       if (s) G.nodes.push(makeNode(type, s.x, s.y));
     }
+  }
+
+  function placeLandmark(type, biome, kind, spacing) {
+    const s = sampleSpot(kind, spacing || 240, 0, null, biome);
+    if (s) G.nodes.push(makeNode(type, s.x, s.y));
+    return s;
   }
 
   // The bad patches are a stride across, wide enough to walk around and small
@@ -632,26 +676,78 @@
     G.outlineGrass = buildOutline(0.855);
     G.pondPath = buildPondPath();
     G.ripples = [1.02, 1.065, 1.12, 1.19, 1.28].map((s) => buildOutline(s));
+    buildBiomeMap();
 
     G.nodes.push(makeNode('monolith', MONO.x, MONO.y));
 
     // ground first, so everything that grows knows what it is growing in
-    addSoilPatch('barren', 9, 84, 148);
-    addSoilPatch('rich', 6, 96, 166);
+    addSoilPatch('barren', 16, 110, 195);
+    addSoilPatch('rich', 11, 120, 210);
 
-    addScatter('tree', 46, 'grass', 132, 1.5);
-    addScatter('rock', 20, 'grass', 122, 1.4);
-    addScatter('bush', 24, 'grass', 112, 1.5, (x, y) => soilAt(x, y) > 0.38);
-    addScatter('tuft', 34, 'grass', 46, 1.2);
-    addScatter('dry', 22, 'grass', 52, 1.35);
-    addScatter('stick', 20, 'grass', 62, 1.2);
-    addScatter('mushroom', 16, 'grass', 92, 1.5, (x, y) => soilAt(x, y) > 0.4);
-    addScatter('flint', 9, 'sand', 72, 0);
-    addScatter('fish', 8, 'water', 150, 0);
-    addScatter('wheat', 26, 'grass', 96, 1.3, (x, y) => soilAt(x, y) > 0.44);
-    addScatter('shell', 10, 'sand', 78, 0);
-    addPondRing('clay', 9);
-    addPondRing('reed', 12);
+    // the things worth crossing the island for, placed before the ordinary
+    // growth so each one has room to stand as a landmark
+    placeLandmark('spring', 'crags', 'grass', 230);
+    placeLandmark('bones', 'dunes', 'sand', 200);
+    placeLandmark('wreck', 'dunes', 'sand', 200);
+    placeLandmark('stones', 'forest', 'grass', 230);
+
+    // the meadows: the gentle middle of the island, where he starts
+    addScatter('tree', 15, 'grass', 150, 1.5, null, 'meadow');
+    addScatter('rock', 9, 'grass', 150, 1.4, null, 'meadow');
+    addScatter('bush', 24, 'grass', 120, 1.5, (x, y) => soilAt(x, y) > 0.38, 'meadow');
+    addScatter('tuft', 30, 'grass', 60, 1.2, null, 'meadow');
+    addScatter('dry', 14, 'grass', 70, 1.35, null, 'meadow');
+    addScatter('stick', 20, 'grass', 70, 1.2, null, 'meadow');
+    addScatter('mushroom', 8, 'grass', 100, 1.5, (x, y) => soilAt(x, y) > 0.4, 'meadow');
+    addScatter('wheat', 20, 'grass', 100, 1.3, (x, y) => soilAt(x, y) > 0.44, 'meadow');
+
+    // the deep woods: wood, mushrooms, and a floor of fallen sticks
+    addScatter('tree', 52, 'grass', 118, 1.5, null, 'forest');
+    addScatter('rock', 8, 'grass', 150, 1.4, null, 'forest');
+    addScatter('bush', 14, 'grass', 120, 1.5, (x, y) => soilAt(x, y) > 0.38, 'forest');
+    addScatter('tuft', 24, 'grass', 62, 1.2, null, 'forest');
+    addScatter('stick', 30, 'grass', 66, 1.2, null, 'forest');
+    addScatter('dry', 8, 'grass', 80, 1.35, null, 'forest');
+    addScatter('mushroom', 26, 'grass', 86, 1.5, (x, y) => soilAt(x, y) > 0.4, 'forest');
+
+    // the wet ground: reeds, clay, and more water than the rest of the island
+    addScatter('reed', 34, 'grass', 64, 0, null, 'marsh');
+    addScatter('clay', 16, 'grass', 78, 0, null, 'marsh');
+    addScatter('tree', 12, 'grass', 140, 1.5, null, 'marsh');
+    addScatter('bush', 12, 'grass', 120, 1.5, null, 'marsh');
+    addScatter('tuft', 26, 'grass', 62, 1.2, null, 'marsh');
+    addScatter('mushroom', 14, 'grass', 90, 1.5, null, 'marsh');
+    addScatter('wheat', 10, 'grass', 100, 1.3, (x, y) => soilAt(x, y) > 0.44, 'marsh');
+
+    // the dry country: pale grass, flint, and cactus
+    addScatter('dry', 34, 'grass', 66, 1.3, null, 'dunes');
+    addScatter('cactus', 16, 'grass', 108, 1.3, null, 'dunes');
+    addScatter('flint', 18, 'grass', 82, 0, null, 'dunes');
+    addScatter('rock', 8, 'grass', 150, 1.4, null, 'dunes');
+    addScatter('stick', 8, 'grass', 80, 1.2, null, 'dunes');
+    addScatter('tuft', 10, 'grass', 70, 1.2, null, 'dunes');
+
+    // the high ground: stone, flint, and the black glass
+    addScatter('rock', 34, 'grass', 108, 1.4, null, 'crags');
+    addScatter('flint', 14, 'grass', 84, 0, null, 'crags');
+    addScatter('obsidian', 10, 'grass', 120, 0, null, 'crags');
+    addScatter('tuft', 12, 'grass', 70, 1.2, null, 'crags');
+    addScatter('dry', 8, 'grass', 80, 1.3, null, 'crags');
+
+    // the shore
+    addScatter('flint', 10, 'sand', 84, 0);
+    addScatter('shell', 16, 'sand', 80, 0);
+    addScatter('palm', 10, 'sand', 120, 0);
+    addScatter('fish', 14, 'water', 170, 0);
+
+    // pools of its own, out in the wet ground
+    for (let i = 0; i < 5; i++) {
+      const s = sampleSpot('grass', 60, 0, null, 'marsh');
+      if (s) G.nodes.push(makeNode('pond', s.x, s.y));
+    }
+
+    addPondRing('clay', 12);
+    addPondRing('reed', 16);
 
     // the far islet: only reachable with something that floats
     G.isletPath = buildIsletPath(1);
@@ -673,13 +769,13 @@
     });
 
     // soft ground variation
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 48; i++) {
       const s = sampleSpot('grass', 0, 0);
-      if (s) G.patches.push({ x: s.x, y: s.y, rx: wr(70, 190), ry: wr(50, 120), rot: wr(0, TAU), light: wrng() > 0.45 });
+      if (s) G.patches.push({ x: s.x, y: s.y, rx: wr(80, 220), ry: wr(56, 140), rot: wr(0, TAU), light: wrng() > 0.45 });
     }
 
-    // small bits of scenery
-    for (let i = 0; i < 560; i++) {
+    // small bits of scenery, chosen by what kind of ground they are on
+    for (let i = 0; i < 1250; i++) {
       const a = wr(0, TAU);
       const rr = Math.sqrt(wrng()) * 0.985;
       const r = islandR(a) * rr;
@@ -687,16 +783,25 @@
       const y = CY + Math.sin(a) * RY * r;
       if (inPond(x, y)) continue;
       const t = terrainAt(x, y);
+      const b = biomeAt(x, y);
       let type;
       if (t === 'water') {
         if (wrng() > 0.55) continue;
         type = 'wave';
       } else if (t === 'sand') {
         type = wrpick(['pebble', 'shell', 'shell', 'star', 'pebble']);
+      } else if (b === 'dunes') {
+        type = wrpick(['dryblade', 'dryblade', 'pebble', 'star', 'pebble']);
+      } else if (b === 'crags') {
+        type = wrpick(['pebble', 'pebble', 'pebble', 'dryblade']);
+      } else if (b === 'marsh') {
+        type = wrpick(['blade', 'blade', 'flower', 'pebble', 'leaf', 'leaf']);
+      } else if (b === 'forest') {
+        type = wrpick(['blade', 'leaf', 'leaf', 'mushroomcap', 'pebble']);
       } else {
         type = wrpick(['blade', 'blade', 'blade', 'flower', 'pebble', 'leaf']);
       }
-      G.deco.push({ type, x, y, rot: wr(0, TAU), scale: wr(0.7, 1.35), tint: wrng() });
+      G.deco.push({ type, x, y, rot: wr(0, TAU), scale: wr(0.7, 1.35), tint: wrng(), biome: b });
     }
 
     G.crab = { x: 0, y: 0, vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1 };
@@ -744,6 +849,136 @@
     return Math.hypot(px, py) / pondWobble(Math.atan2(py, px)) < 1;
   }
 
+  // ---------------------------------------------------------------- biomes
+  // One island, five kinds of ground. The borders wander: a warp field drags the
+  // edges of each region about so nothing meets in a straight line. Nothing is
+  // labelled. He finds out where he is by what grows there, and what does not.
+  const BIOMES = {
+    meadow: {
+      label: 'the meadows',
+      seed: [0, 0.44],
+      arrive: ['The meadows.', 'Open grass, the sun on it, and the sea not far behind. It is a good place to be small in.'],
+    },
+    forest: {
+      label: 'the deep woods',
+      seed: [-0.4, -0.34],
+      arrive: ['The woods.', 'The light thins between the trunks. There is more wood here than he could use in a lifetime, and it smells like rain.'],
+      insight: 'forest',
+    },
+    dunes: {
+      label: 'the dry country',
+      seed: [0.6, -0.1],
+      arrive: ['The dry country.', 'The ground turns pale and loose. Nothing here is wet, and the wind has been at it a long time.'],
+      insight: 'dunes',
+    },
+    marsh: {
+      label: 'the wet ground',
+      seed: [-0.6, 0.26],
+      reach: 0.58,
+      arrive: ['The wet ground.', 'The ground gives under his feet and comes up dark. Reeds, standing water, and green things crowded together.'],
+      insight: 'marsh',
+    },
+    crags: {
+      label: 'the high ground',
+      seed: [0.06, -0.64],
+      reach: 0.9,
+      arrive: ['The high ground.', 'Bare stone, and the wind coming over it with nothing to stop it. From up here the island is suddenly small.'],
+      insight: 'crags',
+    },
+  };
+  const BIOME_ORDER = ['meadow', 'forest', 'dunes', 'marsh', 'crags'];
+
+  // what the ground under him is willing to grow
+  const BIOME_SOIL = { meadow: 0.56, forest: 0.64, dunes: 0.18, marsh: 0.62, crags: 0.34 };
+
+  function hash01(ix, iy) {
+    let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + 1013904223;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function vnoise(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = smooth(x - ix), fy = smooth(y - iy);
+    const a = hash01(ix, iy), b = hash01(ix + 1, iy);
+    const c = hash01(ix, iy + 1), d = hash01(ix + 1, iy + 1);
+    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  }
+
+  function biomeAt(x, y) {
+    const u = (x - CX) / RX, v = (y - CY) / RY;
+    const w = 0.24;
+    const uu = u + (vnoise(x * 0.00052 + 13.7, y * 0.00052 - 4.1) - 0.5) * w;
+    const vv = v + (vnoise(x * 0.00052 - 27.3, y * 0.00052 + 8.9) - 0.5) * w;
+    let best = 'meadow', bd = Infinity;
+    for (const id of BIOME_ORDER) {
+      const def = BIOMES[id];
+      const s = def.seed;
+      const dx = uu - s[0], dy = vv - s[1];
+      const d = (dx * dx + dy * dy * 1.18) * (def.reach || 1);
+      if (d < bd) { bd = d; best = id; }
+    }
+    return best;
+  }
+
+  // a coarse skin of colour, smoothed up over the grass so the regions meet in
+  // soft edges instead of a line
+  function buildBiomeMap() {
+    const c = document.createElement('canvas');
+    const step = G.biomeStep;
+    const w = Math.ceil(WORLD_W / step), h = Math.ceil(WORLD_H / step);
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    const img = g.createImageData(w, h);
+    const ink = {
+      meadow: [176, 196, 120, 26],
+      forest: [40, 68, 45, 168],
+      dunes: [219, 194, 136, 168],
+      marsh: [50, 92, 84, 150],
+      crags: [150, 150, 128, 140],
+    };
+    for (let j = 0; j < h; j++) {
+      const y = (j + 0.5) * step;
+      for (let i = 0; i < w; i++) {
+        const x = (i + 0.5) * step;
+        if (terrainAt(x, y) !== 'grass') continue;
+        const col = ink[biomeAt(x, y)] || ink.meadow;
+        const n = 0.76 + 0.36 * vnoise(x * 0.0016 + 5.3, y * 0.0016 - 2.7);
+        const p = (j * w + i) * 4;
+        img.data[p] = col[0];
+        img.data[p + 1] = col[1];
+        img.data[p + 2] = col[2];
+        img.data[p + 3] = clamp(col[3] * n, 0, 255);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    G.biomeMap = c;
+  }
+
+  // knowing where he is comes from working the ground, not from standing on it
+  function learnGround(x, y) {
+    const def = BIOMES[biomeAt(x, y)];
+    if (def && def.insight) learn(def.insight);
+  }
+
+  function trackGround() {
+    if (G.onIslet) return;
+    const b = biomeAt(G.player.x, G.player.y);
+    if (b === G.ground) return;
+    G.ground = b;
+    const first = !G.visited[b];
+    G.visited[b] = 1;
+    if (!first || b === 'meadow') return;
+    const def = BIOMES[b];
+    if (!def) return;
+    explainOnce('ground-' + b, def.arrive[0], def.arrive[1]);
+    if (b === 'crags') { feel('wonder', 8, 'the high ground'); sitFor(4.5, 'looking out from the high ground'); }
+    else if (b === 'forest') feel('worry', 5, 'the deep woods');
+    else if (b === 'dunes') feel('wonder', 6, 'the dry country');
+    else if (b === 'marsh') feel('worry', 4, 'the soft ground');
+    saveRunSoon();
+  }
+
   // ---------------------------------------------------------------- soil
   // One island, many grounds: deep and dark in some places, a hand of sand over
   // rock in others, salt at the rim, bog by the pool. Nothing is labelled. He
@@ -752,11 +987,12 @@
   const SOIL_GOOD = 0.5;
 
   function soilAt(x, y) {
-    let s = 0.52
-      + 0.13 * Math.sin(x * 0.0031 + 1.3) * Math.cos(y * 0.0027 - 0.8)
-      + 0.09 * Math.sin((x + y) * 0.0061 + 2.4)
-      + 0.06 * Math.cos((x - y) * 0.0093 - 1.1)
-      + 0.05 * Math.sin(x * 0.0171 + y * 0.0067) * Math.cos(y * 0.0151 - x * 0.0043);
+    const base = BIOME_SOIL[biomeAt(x, y)];
+    let s = (base == null ? 0.52 : base)
+      + 0.07 * Math.sin(x * 0.0031 + 1.3) * Math.cos(y * 0.0027 - 0.8)
+      + 0.05 * Math.sin((x + y) * 0.0061 + 2.4)
+      + 0.04 * Math.cos((x - y) * 0.0093 - 1.1)
+      + 0.03 * Math.sin(x * 0.0171 + y * 0.0067) * Math.cos(y * 0.0151 - x * 0.0043);
     const dx = (x - CX) / RX, dy = (y - CY) / RY;
     const rim = Math.hypot(dx, dy) / islandR(Math.atan2(dy, dx));
     if (rim > 0.82) s -= (rim - 0.82) * 1.4;
@@ -840,7 +1076,12 @@
       G.witnessed[id] = seen;
       if (seen < need) return false;
     }
-    if (G.time < G.nextLearnAt) return false;
+    if (G.time < G.nextLearnAt) {
+      // a thing he has earned still lands, a moment later, when something else
+      // has finished settling
+      if (G.learnQueue.indexOf(id) < 0) G.learnQueue.push(id);
+      return false;
+    }
     G.nextLearnAt = G.time + LEARN_GAP;
     G.learned.add(id);
     // an understanding settles whatever belief was pointing at it
@@ -980,6 +1221,11 @@
     if (G.fear >= 0.7) return 'frightened';
     if (G.fear >= 0.4) return 'uneasy';
     return 'steady';
+  }
+
+  function groundsWord() {
+    const n = BIOME_ORDER.filter((b) => G.visited[b]).length;
+    return n <= 1 ? 'one kind of ground' : n + ' kinds of ground';
   }
 
   // how fast he is willing to move right now
@@ -1912,6 +2158,7 @@
     startAction(dur, verb, () => {
       addItem(item, count);
       gathered(item, count);
+      learnGround(n.x, n.y);
       burst(n.x, n.y - 8, ITEMS[item].color, 8, 60);
       n.uses -= 1;
       if (n.uses <= 0) {
@@ -1939,12 +2186,14 @@
             useTool('axe');
             addItem('log', 2);
             gathered('log', 2);
+            learnGround(n.x, n.y);
             burst(n.x, n.y - 22, '#c49a6c', 11, 80);
             n.uses -= 1;
             if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
           });
         } else {
           learn('hands');
+          G.probes.tree = G.time + 70;
           burst(n.x, n.y - 14, '#c49a6c', 5, 40);
           explainOnce('punch', 'The trunk does not care.', 'Bare hands and wood have never been friends.');
         }
@@ -2028,6 +2277,65 @@
         });
         break;
 
+      case 'cactus':
+        harvestNode(n, 'fig', 2, 0.7, 'picking', () => {
+          learn('prickly');
+          explainOnce('cactus', 'Spines.', 'They go into his fingers and stay there. The fruit underneath is cool and wet, and there is more water in it than he expected.');
+        });
+        break;
+
+      case 'spring':
+        startAction(0.95, 'drinking', () => {
+          G.thirst = clamp(G.thirst + 46, 0, 100);
+          G.spirit = clamp(G.spirit + 4, 0, 100);
+          burst(n.x, n.y - 8, '#cfe8e2', 10, 60);
+          learn('spring');
+          learnGround(n.x, n.y);
+          if (explainOnce('spring', 'Warm water.', 'It comes up out of the ground steaming. He drinks, and the heat gets into his hands.')) {
+            sitFor(5, 'sitting by the warm water');
+            think('the island is warm underneath.');
+          }
+        });
+        break;
+
+      case 'bones':
+        learn('bones');
+        learnGround(n.x, n.y);
+        if (explainOnce('bones', 'A rib cage.', 'Several times his height, half out of the sand, and old. Something enormous lay down here and did not get up.')) {
+          sitFor(6, 'sitting with the bones');
+          feel('wonder', 9, 'something enormous');
+        } else {
+          explainOnce('bones-again', 'The bones.', 'He puts a hand on one. It is warm from the sun, the way stone is.');
+        }
+        break;
+
+      case 'wreck':
+        if (n.uses > 0) {
+          startAction(1.6, 'searching the wreck', () => {
+            addItem('rope', 2);
+            gathered('rope', 2);
+            addItem('plank', 1);
+            gathered('plank', 1);
+            n.uses = 0;
+            learn('wreck');
+            learnGround(n.x, n.y);
+            explainOnce('wreck', 'A boat.', 'Broken open and half-swallowed by sand. There is still rope in it, and a plank he can pull free. Whoever sailed it did not stay.');
+            feel('wonder', 8, 'someone else was here');
+          });
+        } else {
+          explainOnce('wreck-again', 'The wreck.', 'Only ribs and sand now. He takes a moment anyway.');
+        }
+        break;
+
+      case 'stones':
+        learn('stones');
+        learnGround(n.x, n.y);
+        if (explainOnce('stones', 'A ring of stones.', 'Set on their ends in a circle, by hands that were not his. The island has been thought about before.')) {
+          sitFor(7, 'standing in the ring');
+          feel('wonder', 10, 'the ring of stones');
+        }
+        break;
+
       case 'fish':
         if (G.tools.spear > 0) {
           startAction(1.0, 'spearing', () => {
@@ -2040,10 +2348,12 @@
               n.uses -= 1;
               if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
             } else {
+              G.probes.fish = G.time + 80;
               explainOnce('miss', 'A miss.', 'The shallows laugh, in their way.');
             }
           });
         } else {
+          G.probes.fish = G.time + 110;
           explainOnce('fishless', 'Something moves under the surface.', 'A hand is not a spear. He will need to make one.');
         }
         break;
@@ -2144,6 +2454,11 @@
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       G.spirit = clamp(G.spirit + 2, 0, 100);
       note('ate-veg', 'Greens.', 'Bitter and fresh. His body is grateful in a way it cannot spell.', '', 8);
+    } else if (key === 'fig') {
+      G.hunger = clamp(G.hunger + it.food, 0, 100);
+      G.thirst = clamp(G.thirst + 11, 0, 100);
+      learn('prickly');
+      note('ate-fig', 'Prickly pear.', 'Cool and wet inside a coat of spines. In this country that is a feast.', '', 8);
     } else if (key === 'stew') {
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       G.spirit = clamp(G.spirit + 7, 0, 100);
@@ -2329,6 +2644,7 @@
     berry: 'bush', stick: 'stick', log: 'tree', stone: 'rock',
     flint: 'flint', fiber: 'tuft', tinder: 'dry', fish: 'fish', mushroom: 'mushroom',
     clay: 'clay', reed: 'reed', seed: 'wheat', grain: 'wheat', shell: 'shell', obsidian: 'obsidian',
+    fig: 'cactus',
   };
 
   const WANTED = [
@@ -2449,7 +2765,7 @@
   }
 
   const wood = () => (G.inv.log || 0) + (G.inv.stick || 0);
-  const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
+  const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fig', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
 
   // what he wants next, if it is still worth wanting
   function ambitionValid(r) {
@@ -2638,9 +2954,12 @@
 
   function nearestNovel() {
     const p = G.player;
-    let best = null, bd = 950 * 950;
+    let best = null, bd = 1250 * 1250;
     for (const n of G.nodes) {
       if (n.dead || !isNovel(n)) continue;
+      // a thing that just refused him can wait. Staring at fish he cannot catch
+      // is not curiosity, it is a man stuck.
+      if (G.probes[n.type] && G.time < G.probes[n.type]) continue;
       if (!sameLand(n.x, n.y)) continue;
       const d = dist2(n.x, n.y, p.x, p.y);
       if (d < bd) { bd = d; best = n; }
@@ -2673,7 +2992,7 @@
     const p = G.player;
     for (let i = 0; i < 26; i++) {
       const a = mr(0, TAU);
-      const r = mr(420, 780);
+      const r = mr(520, 1150);
       const x = p.x + Math.cos(a) * r;
       const y = p.y + Math.sin(a) * r;
       if (x < 90 || y < 90 || x > WORLD_W - 90 || y > WORLD_H - 90) continue;
@@ -2701,7 +3020,7 @@
     if (G.thirst < 50) {
       const well = buildAt('well');
       if (well && !G.onIslet) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
-      const pond = nearestNodeOfType('pond', 5000);
+      const pond = nearestNodeOfType('pond', 6000) || nearestNodeOfType('spring', 6000);
       if (pond) { say('his mouth is dry'); return goToNode(pond); }
     }
 
@@ -3292,6 +3611,8 @@
 
     advanceTime(dt);
     updatePlayer(dt);
+    trackGround();
+    if (G.learnQueue.length && G.time >= G.nextLearnAt) learn(G.learnQueue.shift());
     updateAction(dt);
     updateNeeds(dt);
     updateFeelings(dt);
@@ -3414,6 +3735,16 @@
     return v - Math.floor(v);
   }
 
+  // blades per ground: dry and short on the sand country, tall and dark in the
+  // woods, almost nothing on bare stone
+  const GRASS_STYLE = {
+    meadow: ['rgba(102, 132, 78, 0.3)', 'rgba(196, 214, 148, 0.16)', 1, 0.55, 0.26],
+    forest: ['rgba(58, 88, 58, 0.4)', 'rgba(108, 138, 84, 0.15)', 1.28, 0.62, 0.3],
+    marsh: ['rgba(84, 112, 72, 0.34)', 'rgba(160, 184, 120, 0.14)', 1.34, 0.5, 0.22],
+    dunes: ['rgba(186, 166, 108, 0.3)', 'rgba(232, 216, 166, 0.16)', 0.72, 0.72, 0.42],
+    crags: ['rgba(116, 122, 104, 0.16)', 'rgba(186, 192, 172, 0.1)', 0.55, 0.9, 0.72],
+  };
+
   function drawGrassTexture() {
     const step = 24;
     const x0 = Math.floor((G.cam.x - VW / 2 - step) / step) * step;
@@ -3422,38 +3753,36 @@
     const y1 = G.cam.y + VH / 2 + step;
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.lineWidth = 1.15;
-
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(102, 132, 78, 0.3)';
-    for (let x = x0; x < x1; x += step) {
-      for (let y = y0; y < y1; y += step) {
-        const h = grassHash(x, y);
-        if (h > 0.55) continue;
-        if (terrainAt(x, y) !== 'grass') continue;
-        const px = x + h * step;
-        const py = y + grassHash(y, x) * step;
-        const tall = 2.5 + h * 4.5;
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + (h - 0.5) * 3.4, py - tall);
+    for (let pass = 0; pass < 2; pass++) {
+      const off = pass ? step * 0.5 : 0;
+      const segs = {};
+      for (let x = x0 + off; x < x1; x += step) {
+        for (let y = y0 + off; y < y1; y += step) {
+          if (terrainAt(x, y) !== 'grass') continue;
+          const b = biomeAt(x, y);
+          const st = GRASS_STYLE[b] || GRASS_STYLE.meadow;
+          const h = grassHash(x + (pass ? 7 : 0), y - 3);
+          if (h > (pass ? st[4] : st[3])) continue;
+          const px = x + h * step;
+          const py = y + grassHash(y + 2, x) * step;
+          const tall = (pass ? 2.4 + h * 3 : 2.5 + h * 4.5) * st[2];
+          const lean = (h - 0.5) * (pass ? 2.6 : 3.4);
+          (segs[b] || (segs[b] = [])).push(px, py, px + lean, py - tall);
+        }
+      }
+      for (const id in segs) {
+        const arr = segs[id];
+        const st = GRASS_STYLE[id] || GRASS_STYLE.meadow;
+        ctx.strokeStyle = pass ? st[1] : st[0];
+        ctx.lineWidth = pass ? 1 : 1.15;
+        ctx.beginPath();
+        for (let i = 0; i < arr.length; i += 4) {
+          ctx.moveTo(arr[i], arr[i + 1]);
+          ctx.lineTo(arr[i + 2], arr[i + 3]);
+        }
+        ctx.stroke();
       }
     }
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(196, 214, 148, 0.16)';
-    for (let x = x0 + step * 0.5; x < x1; x += step) {
-      for (let y = y0 + step * 0.5; y < y1; y += step) {
-        const h = grassHash(x + 7, y - 3);
-        if (h > 0.26) continue;
-        if (terrainAt(x, y) !== 'grass') continue;
-        const px = x + h * step;
-        const py = y + grassHash(y + 2, x) * step;
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + (0.5 - h) * 2.6, py - 2.4 - h * 3);
-      }
-    }
-    ctx.stroke();
     ctx.restore();
   }
 
@@ -3845,6 +4174,7 @@
     ctx.stroke();
     ctx.restore();
 
+    drawBiomes();
     drawGrassTexture();
 
     // a warm rim along the sunward shore
@@ -3880,6 +4210,28 @@
     ctx.lineWidth = 6;
     pathFromPoints(ctx, G.outline);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // the skins of the five grounds, laid over the island's base grass
+  function drawBiomes() {
+    const map = G.biomeMap;
+    if (!map) return;
+    const s = G.biomeStep;
+    const pad = 48;
+    const x0 = Math.max(0, G.cam.x - VW / 2 - pad);
+    const y0 = Math.max(0, G.cam.y - VH / 2 - pad);
+    const x1 = Math.min(WORLD_W, G.cam.x + VW / 2 + pad);
+    const y1 = Math.min(WORLD_H, G.cam.y + VH / 2 + pad);
+    const sx = Math.floor(x0 / s), sy = Math.floor(y0 / s);
+    const sw = Math.min(map.width - sx, Math.ceil((x1 - x0) / s) + 2);
+    const sh = Math.min(map.height - sy, Math.ceil((y1 - y0) / s) + 2);
+    if (sw <= 0 || sh <= 0) return;
+    ctx.save();
+    pathFromPoints(ctx, G.outlineGrass);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(map, sx, sy, sw, sh, sx * s, sy * s, sw * s, sh * s);
     ctx.restore();
   }
 
@@ -3931,12 +4283,30 @@
       ctx.rotate(d.rot);
       const s = d.scale;
       switch (d.type) {
-        case 'blade':
-          ctx.strokeStyle = d.tint > 0.66 ? '#a4bf7c' : d.tint > 0.33 ? '#8ba867' : '#7a9a5b';
+        case 'blade': {
+          if (d.biome === 'forest') ctx.strokeStyle = d.tint > 0.5 ? '#6f8f5c' : '#5d7f50';
+          else if (d.biome === 'marsh') ctx.strokeStyle = d.tint > 0.5 ? '#8fa870' : '#7d975f';
+          else ctx.strokeStyle = d.tint > 0.66 ? '#a4bf7c' : d.tint > 0.33 ? '#8ba867' : '#7a9a5b';
+          const tall = (d.biome === 'marsh' ? 15 : 12) * s;
           ctx.lineWidth = 1.6 * s;
           ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-2 * s, -6 * s, 2 * s, -12 * s); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(1 * s, 0); ctx.quadraticCurveTo(4 * s, -5 * s, -1 * s, -10 * s); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-2 * s, -6 * s, 2 * s, -tall); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(1 * s, 0); ctx.quadraticCurveTo(4 * s, -5 * s, -1 * s, -tall * 0.85); ctx.stroke();
+          break;
+        }
+        case 'dryblade':
+          ctx.strokeStyle = d.tint > 0.5 ? '#c3ae74' : '#b09c66';
+          ctx.lineWidth = 1.4 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-3 * s, -4 * s, -1 * s, -9 * s); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(1 * s, 0); ctx.quadraticCurveTo(3 * s, -3 * s, 4 * s, -7 * s); ctx.stroke();
+          break;
+        case 'mushroomcap':
+          ctx.strokeStyle = 'rgba(226, 220, 198, 0.6)';
+          ctx.lineWidth = 1.2 * s;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -3 * s); ctx.stroke();
+          ctx.fillStyle = d.tint > 0.5 ? '#b8794f' : '#9d6a49';
+          ctx.beginPath(); ctx.ellipse(0, -3 * s, 3.4 * s, 2 * s, 0, Math.PI, TAU); ctx.fill();
           break;
         case 'flower': {
           ctx.strokeStyle = '#7d9a5f'; ctx.lineWidth = 1.4;
@@ -4460,6 +4830,11 @@
       case 'shell': return drawShells(n);
       case 'obsidian': return drawObsidian(n);
       case 'palm': return drawPalm(n);
+      case 'cactus': return drawCactus(n);
+      case 'spring': return drawSpring(n);
+      case 'bones': return drawBones(n);
+      case 'wreck': return drawWreck(n);
+      case 'stones': return drawStones(n);
     }
   }
 
@@ -4800,6 +5175,141 @@
     }
     ctx.fillStyle = '#8a6644';
     ctx.beginPath(); ctx.arc(top.x + 3, top.y + 4, 3, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCactus(n) {
+    const s = n.scale || 1;
+    const h = 44 * s;
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(92, 74, 40, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 2, 15 * s, 5 * s, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = n.dead ? '#77836a' : '#6d8a5b';
+    ctx.lineWidth = 9 * s;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -h); ctx.stroke();
+    ctx.lineWidth = 6 * s;
+    ctx.beginPath(); ctx.moveTo(0, -h * 0.55); ctx.quadraticCurveTo(-13 * s, -h * 0.62, -13 * s, -h * 0.78); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -h * 0.4); ctx.quadraticCurveTo(13 * s, -h * 0.46, 13 * s, -h * 0.66); ctx.stroke();
+    ctx.strokeStyle = 'rgba(228, 226, 198, 0.65)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 10; i++) {
+      const y = -4 - i * (h / 10);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo((i % 2 ? 4 : -4) * s, y - 2); ctx.stroke();
+    }
+    if (!n.dead) {
+      ctx.fillStyle = '#c05d55';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc((i - 1) * 7 * s, -h - 1 + (i % 2) * 4, 3.2 * s, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawSpring(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(1.28, 1.28);
+    ctx.fillStyle = 'rgba(90, 106, 88, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 40, 16, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#8f948a';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * 29, Math.sin(a) * 12, 8, 4.4, a, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = '#4d8a86';
+    ctx.beginPath(); ctx.ellipse(0, -1, 24, 10, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#63aaa2';
+    ctx.beginPath(); ctx.ellipse(-2, -3, 16, 6.6, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(240, 248, 242, 0.22)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const ph = (G.time * 0.22 + i / 3) % 1;
+      const x = -9 + i * 9;
+      ctx.beginPath();
+      ctx.moveTo(x, -6 - ph * 22);
+      ctx.quadraticCurveTo(x + Math.sin(G.time + i) * 5, -16 - ph * 24, x + Math.sin(G.time * 0.7 + i) * 7, -28 - ph * 26);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBones(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.scale(1.5, 1.5);
+    ctx.fillStyle = 'rgba(120, 108, 78, 0.14)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 44, 12, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#d8cfb4';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-40, -2); ctx.quadraticCurveTo(0, -10, 40, -1); ctx.stroke();
+    ctx.strokeStyle = '#e4dcc4';
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 5; i++) {
+      const x = -28 + i * 14;
+      const h = 34 + (i === 2 ? 12 : i === 3 ? 5 : 0);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.quadraticCurveTo(x - 6, -h * 0.6, x + 3, -h);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#e6dfc9';
+    ctx.beginPath(); ctx.ellipse(43, -6, 14, 8, -0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(90, 84, 68, 0.55)';
+    ctx.beginPath(); ctx.arc(37, -7, 2.4, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(47, -6, 2.2, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawWreck(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(70, 60, 44, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 4, 52, 14, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#7a6244';
+    ctx.beginPath();
+    ctx.moveTo(-46, -4); ctx.quadraticCurveTo(-30, -26, 0, -24);
+    ctx.quadraticCurveTo(28, -26, 44, -2); ctx.quadraticCurveTo(18, 10, -18, 8);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 44, 32, 0.5)';
+    ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.strokeStyle = '#9a7f5a';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 14, -22); ctx.lineTo(i * 15, 6); ctx.stroke();
+    }
+    ctx.strokeStyle = '#8a7150';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-4, -18); ctx.quadraticCurveTo(12, -44, 34, -50); ctx.stroke();
+    ctx.fillStyle = 'rgba(228, 208, 160, 0.55)';
+    ctx.beginPath(); ctx.ellipse(-14, 2, 22, 7, 0.1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStones(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(40, 58, 44, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 4, 52, 17, 0, 0, TAU); ctx.fill();
+    const spots = [[-54, -4, 30, 10], [-30, -16, 40, 12], [-4, -22, 46, 13], [24, -16, 38, 11], [46, -3, 28, 9], [12, 6, 30, 10]];
+    for (let i = 0; i < spots.length; i++) {
+      const x = spots[i][0], y = spots[i][1], h = spots[i][2], w = spots[i][3];
+      ctx.fillStyle = i % 2 ? '#8e9490' : '#979d96';
+      ctx.beginPath();
+      ctx.moveTo(x - w, y); ctx.lineTo(x - w * 0.7, y - h); ctx.lineTo(x + w * 0.55, y - h * 0.92); ctx.lineTo(x + w, y);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 70, 64, 0.45)';
+      ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = 'rgba(206, 212, 202, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(x - w * 0.7, y - h); ctx.lineTo(x + w * 0.1, y - h * 0.96); ctx.lineTo(x - w * 0.2, y - h * 0.6);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -5337,10 +5847,12 @@
     if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
     els.journalSub.innerHTML = countLearned() + ' of ' + INSIGHTS.length +
       ' understandings · comfort ' + G.comfort + ' · ' + weatherWord() + ' · ' + moodWord() +
+      ' · ' + groundsWord() +
       '<span class="homes">' + homes.join('') + '</span>';
 
     const chapters = [
       ['the first days', INSIGHTS.filter((i) => !i.ch)],
+      ['the wide island', INSIGHTS.filter((i) => i.ch === 'island')],
       ['settling in', INSIGHTS.filter((i) => i.ch === 'settling')],
       ['a life', INSIGHTS.filter((i) => i.ch === 'a life')],
     ];
@@ -5475,7 +5987,7 @@
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 5,
+        v: 6,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
@@ -5483,6 +5995,7 @@
         learned: [...G.learned],
         witnessed: G.witnessed,
         explained: G.explained,
+        visited: G.visited,
         beliefs: G.beliefs,
         wear: Object.keys(G.wear || {}).map((k) => {
           const w = G.wear[k];
@@ -5518,7 +6031,7 @@
   function loadRun() {
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5) || !data.learned) return false;
+    if (!data || data.v !== 6 || !data.learned) return false;
     if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
 
     G.started = true;
@@ -5533,6 +6046,8 @@
     G.learned = new Set(data.learned);
     G.witnessed = data.witnessed || {};
     G.explained = data.explained || {};
+    G.visited = data.visited || {};
+    G.learnQueue = [];
     G.beliefs = {};
     for (const k in (data.beliefs || {})) {
       const def = BELIEFS[k];
@@ -5630,6 +6145,10 @@
     G.wear = {};
     G.witnessed = {};
     G.explained = {};
+    G.visited = {};
+    G.probes = {};
+    G.ground = '';
+    G.learnQueue = [];
     G.labels = [];
     G.nextLearnAt = 0;
     G.mood = null;
@@ -5704,7 +6223,7 @@
   }
 
   function init() {
-    if (typeof window !== 'undefined') window.__plucked = G;
+    if (typeof window !== 'undefined') { window.__plucked = G; window.__pluckedBiome = biomeAt; }
     resize();
     buildWorld();
     resetRun();
