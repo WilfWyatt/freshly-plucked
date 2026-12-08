@@ -899,7 +899,7 @@
   // how fast he is willing to move right now
   function moveFactor() {
     if (G.fear >= 0.72) return 1.8;
-    if (G.fear >= 0.4 || (G.mood && G.mood.kind === 'worry')) return 1.26;
+    if (G.fear >= 0.44 || (G.mood && G.mood.kind === 'worry')) return 1.26;
     if (G.mood) return MOODS[G.mood.kind].move;
     return 1;
   }
@@ -935,16 +935,28 @@
     const home = homeAnchor();
     let f = 0;
     if (dark > 0.45) {
-      f += 0.42 * dark;
-      if (!nearWarmth()) f += 0.22 * dark;
-      if (dist2(p.x, p.y, home.x, home.y) > 760 * 760) f += 0.16;
-      if (wearAt(p.x, p.y) < 0.05) f += 0.14;
+      // the dark itself is only uneasy; it is being far from the fire and off
+      // his own ground that turns it into dread
+      f += 0.32 * dark;
+      if (!nearWarmth()) f += 0.2 * dark;
+      if (dist2(p.x, p.y, home.x, home.y) > 760 * 760) f += 0.14;
+      if (wearAt(p.x, p.y) < 0.05) f += 0.1;
     }
     if (G.weather.kind === 'storm') f += indoorNow() ? 0.14 : 0.32;
     if (G.onIslet) f += 0.2;
     const mono = G.nodes.find((n) => n.type === 'monolith');
     if (mono && dark > 0.4 && dist2(p.x, p.y, mono.x, mono.y) < 300 * 300) f += 0.26;
-    G.fear = lerp(G.fear, Math.min(1, f), dt * 0.7);
+    G.fear = lerp(G.fear, Math.min(0.9, f), dt * 0.55);
+
+    // fear takes hold all at once and lets go slowly. Without that he dithers at
+    // the edge of the firelight and walks out and back until morning.
+    if (!G.spooked && G.fear > 0.56) {
+      G.spooked = true;
+      G.huddleUntil = 0;
+    } else if (G.spooked && (G.fear < 0.34 || (G.huddleUntil && G.time > G.huddleUntil))) {
+      G.spooked = false;
+      G.huddleUntil = 0;
+    }
 
     if (G.fear > 0.55 && G.time > (G.fearSaid || 0)) {
       G.fearSaid = G.time + 26;
@@ -1989,7 +2001,11 @@
         burst(f.x, f.y - 12, '#f0b46a', 10, 60);
         note('cooked', 'Cooked.', 'The fire makes the fish into something gentler.', '', 8);
       });
-    } else if ((G.inv.log || 0) > 0 || (G.inv.stick || 0) > 0) {
+    } else     // arriving at the light is the end of the fright, not the middle of it,
+    // and it is also somewhere to get warm through before going out again
+    if (G.spooked) G.huddleUntil = G.time + mr(18, 26);
+    if (nightAmount(G.dayFrac) > 0.55) G.warmUntil = G.time + mr(9, 15);
+    if ((G.inv.log || 0) > 0 || (G.inv.stick || 0) > 0) {
       startAction(0.5, 'feeding the fire', () => {
         if ((G.inv.log || 0) > 0) takeItem('log', 1); else takeItem('stick', 1);
         f.fuel = Math.min(f.maxFuel, f.fuel + 95);
@@ -2655,12 +2671,29 @@
     }
 
     // when he is frightened he does not wander. He goes back to the light.
-    if (G.fear > 0.55) {
+    if (G.spooked) {
       const light = nearestLitFire();
       if (light && dist2(p.x, p.y, light.x, light.y) > 170 * 170) {
         say('not out here. back to the light.');
         return goToFire(light);
       }
+      // and having got there he stays a while. A frightened man does not run out
+      // into the dark again the moment he has stopped running.
+      if (night && light) {
+        if (light.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(light, 'feed'); }
+        say(pickOne(['sitting close to the fire', 'watching the dark from the fire side']));
+        G.autoPause = mr(3, 5.5);
+        return;
+      }
+    }
+
+    // he has come back cold and stays until he is warm through. Going straight
+    // back out is how a night turns into a treadmill.
+    if (night && G.time < (G.warmUntil || 0)) {
+      if (fire && fire.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
+      say(pickOne(['warming his hands', 'hunched close to the fire', 'getting the cold out of him']));
+      G.autoPause = mr(3.5, 6);
+      return;
     }
 
     // then the cold
@@ -2687,6 +2720,13 @@
       const shelter = nearestShelter();
       if (bed && !G.onIslet && (G.spirit < 80 || G.dayFrac > 0.87)) { say('bed, and sleep'); return goToStructure(bed, 'structure'); }
       if (shelter && !G.onIslet && (G.spirit < 72 || G.dayFrac > 0.87)) { say('sleepy'); return goToShelter(shelter); }
+      // no roof yet: a fire and a dry patch are still somewhere to lie down
+      if (fire && !G.onIslet && dist2(fire.x, fire.y, p.x, p.y) < 200 * 200 && G.spirit < 64) {
+        say('lying down by the fire');
+        sleep();
+        G.autoPause = 1.2;
+        return;
+      }
       if (G.spirit < 30 && !G.cold) { say('he can barely keep his eyes open'); sleep(); G.autoPause = 1.2; return; }
     }
 
@@ -2922,10 +2962,15 @@
     const ex = G.player.exert || 1;
     G.hunger = clamp(G.hunger - 0.20 * dt * ex, 0, 100);
     G.thirst = clamp(G.thirst - 0.30 * dt * ex, 0, 100);
-    if (ex > 1.15) G.spirit = clamp(G.spirit - (ex - 1.15) * 1.6 * dt, 0, 100);
+    if (ex > 1.2) G.spirit = clamp(G.spirit - (ex - 1.2) * 0.9 * dt, 0, 100);
 
     const night = nightAmount(G.dayFrac) > 0.55;
-    G.cold = night && !nearWarmth();
+    // warmth leaves a body slowly and comes back slowly. Without that he turns
+    // round the instant he steps out of the firelight, all night long.
+    const warm = nearWarmth();
+    if (!night) G.chill = 0;
+    else G.chill = clamp((G.chill || 0) + (warm ? -dt / 5 : dt / 5.5), 0, 1);
+    G.cold = night && G.chill > 0.55;
 
     let drain = 0;
     if (G.cold) drain += 0.55;
@@ -4892,8 +4937,19 @@
     const breathe = Math.sin(G.time * 2) * 0.8;
     const shiver = G.cold ? Math.sin(G.time * 26) * 0.7 : 0;
 
+    // A feeling he could not name still reads in how he stands. Shoulders come
+    // up and the eyes go wide when the dark is behind him; when something has
+    // gone wrong again, all of him sinks.
+    const moodKind = G.mood ? G.mood.kind : null;
+    const scared = moodKind === 'fear' || G.fear >= 0.66;
+    const tense = !scared && G.fear >= 0.46;
+    const low = moodKind === 'sad';
+    const hunch = scared ? 1 : tense ? 0.45 : 0;
+    const slump = low ? 1 : 0;
+    const tremble = scared ? Math.sin(G.time * 31) * 0.55 : 0;
+
     ctx.save();
-    ctx.translate(p.x + shiver, p.y);
+    ctx.translate(p.x + shiver + tremble, p.y);
     ctx.fillStyle = 'rgba(30, 55, 45, 0.22)';
     ctx.beginPath(); ctx.ellipse(0, 1, 16, 6, 0, 0, TAU); ctx.fill();
 
@@ -4912,6 +4968,11 @@
     ctx.beginPath(); ctx.moveTo(-4.5, -7); ctx.lineTo(-5.5 + swing * 3, 0); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(4.5, -7); ctx.lineTo(5.5 - swing * 3, 0); ctx.stroke();
 
+    // the whole upper body leans into the mood, pivoting on his feet
+    ctx.save();
+    ctx.translate(0, hunch * 2.4 + slump * 2.8);
+    ctx.scale(1 + hunch * 0.06 + slump * 0.04, 1 - hunch * 0.04 - slump * 0.06);
+
     // body
     ctx.beginPath();
     ctx.ellipse(0, -19, 12.5, 14.5, 0, 0, TAU);
@@ -4926,9 +4987,8 @@
     ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
     ctx.fill();
 
-    // eyes
-    const ex = p.facing * 2.1;
-    ctx.fillStyle = '#2c3a33';
+    // eyes, wide and darting when he is frightened
+    let ex = p.facing * 2.1 + (scared ? Math.sin(G.time * 1.3) * 2.4 : 0);
     const blink = (G.time % 5.2) < 0.11;
     if (blink) {
       ctx.strokeStyle = '#2c3a33';
@@ -4936,17 +4996,45 @@
       ctx.beginPath(); ctx.moveTo(ex - 6.2, -20.5); ctx.lineTo(ex - 3, -20.5); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(ex + 3, -20.5); ctx.lineTo(ex + 6.2, -20.5); ctx.stroke();
     } else {
-      ctx.beginPath(); ctx.ellipse(ex - 4.6, -20, 1.9, 2.3, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(ex + 4.6, -20, 1.9, 2.3, 0, 0, TAU); ctx.fill();
+      if (scared) {
+        ctx.fillStyle = '#fbf7ec';
+        ctx.beginPath(); ctx.ellipse(ex - 4.6, -20, 3.2, 3.4, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex + 4.6, -20, 3.2, 3.4, 0, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#2c3a33';
+      const ew = scared ? 1.35 : 1.9, eh = scared ? 1.8 : 2.3;
+      ctx.beginPath(); ctx.ellipse(ex - 4.6, -20, ew, eh, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(ex + 4.6, -20, ew, eh, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.beginPath(); ctx.arc(ex - 5.2, -20.9, 0.7, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(ex + 4, -20.9, 0.7, 0, TAU); ctx.fill();
+      if (!scared) {
+        ctx.beginPath(); ctx.arc(ex - 5.2, -20.9, 0.7, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 4, -20.9, 0.7, 0, TAU); ctx.fill();
+      }
+    }
+
+    // brows: pinched down and in when frightened, fallen outward when low
+    if (scared || low) {
+      ctx.strokeStyle = 'rgba(44, 58, 51, 0.7)';
+      ctx.lineWidth = 1.15;
+      // low: inner ends up, so it falls away outward. scared: both ends lifted.
+      const inner = low ? -24.6 : -25.1;
+      const outer = low ? -23.2 : -24.7;
+      ctx.beginPath(); ctx.moveTo(ex - 7.4, outer); ctx.lineTo(ex - 3.1, inner); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ex + 7.4, outer); ctx.lineTo(ex + 3.1, inner); ctx.stroke();
     }
 
     // mouth
     ctx.strokeStyle = 'rgba(58, 71, 64, 0.55)';
     ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.arc(ex, -15.3, 2.1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    if (scared) {
+      // a small tight o
+      ctx.beginPath(); ctx.ellipse(ex, -15.1, 1.65, 1.15, 0, 0, TAU); ctx.stroke();
+    } else if (low) {
+      // turned down, and lower on his face than it was
+      ctx.beginPath(); ctx.arc(ex, -13.5, 2.2, 1.12 * Math.PI, 1.88 * Math.PI); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(ex, -15.3, 2.1, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    }
 
     // arms
     ctx.strokeStyle = '#3a4740';
@@ -4969,28 +5057,35 @@
         ctx.beginPath(); ctx.arc(hx + dir * 18, hy - 8, 2.6, 0, TAU); ctx.fill();
       }
     } else {
-      ctx.beginPath(); ctx.moveTo(-9, -21); ctx.lineTo(-13, -15 + swing * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(9, -21); ctx.lineTo(13, -15 - swing * 2); ctx.stroke();
+      // hands up and close when frightened, hanging heavily when low
+      const drop = low ? 4.2 : 0;
+      const inward = low ? 2.4 : 0;
+      const lift = scared ? 4.6 : 0;
+      ctx.beginPath(); ctx.moveTo(-9, -21); ctx.lineTo(-13 + inward, -15 + drop - lift + swing * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(9, -21); ctx.lineTo(13 - inward, -15 + drop - lift - swing * 2); ctx.stroke();
     }
 
-    // sprout of understanding
+    // sprout of understanding, which also droops when he does
     const leaves = Math.min(5, 1 + Math.floor(countLearned() / 4));
+    const droop = slump * 5.5;
     ctx.strokeStyle = '#5f8a52';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(0, -33);
-    ctx.quadraticCurveTo(1.5, -38, 2.5, -43);
+    ctx.quadraticCurveTo(1.5, -38 + droop * 0.3, 2.5 + droop * 0.35, -43 + droop);
     ctx.stroke();
     for (let i = 0; i < leaves; i++) {
       const side = i % 2 === 0 ? 1 : -1;
-      const y = -34 - i * 2.4;
+      const y = -34 - i * 2.4 + droop * 0.75;
       ctx.fillStyle = i % 2 === 0 ? '#7fae63' : '#6b9a54';
       ctx.beginPath();
-      ctx.ellipse(2.5 + side * 3.4, y, 3.4, 1.9, side * 0.5, 0, TAU);
+      ctx.ellipse(2.5 + side * 3.4 + droop * 0.3, y, 3.4, 1.9, side * (0.5 + slump * 0.7), 0, TAU);
       ctx.fill();
     }
     ctx.fillStyle = '#a8c983';
-    ctx.beginPath(); ctx.ellipse(2.7, -44, 2.2, 1.4, 0.4, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(2.7 + droop * 0.35, -44 + droop, 2.2, 1.4, 0.4 + slump * 0.9, 0, TAU); ctx.fill();
+
+    ctx.restore();
 
     // action progress
     if (G.action) {
@@ -5417,6 +5512,10 @@
     G.monoAwed = false;
     G.isletAwed = false;
     G.fearSaid = 0;
+    G.spooked = false;
+    G.huddleUntil = 0;
+    G.warmUntil = 0;
+    G.chill = 0;
     G.comfort = 0;
     G.weather = { kind: 'clear', t: 0, next: 90, wind: 0.4 };
     G.learned = new Set();
