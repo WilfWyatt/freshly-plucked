@@ -40,6 +40,14 @@
   so he stops turning the same failed row over and looks further out for a
   clearing that will grow something. A five-day run now reaches a full row, a
   hut, a hearth, a well and a beacon.
+- **One fire, and he keeps it.** A dead campfire is no longer replaced with a
+  new one beside it. He walks back to the ashes and puts a stick in. Two beds
+  now feed him where four used to: a garden is a garden, not a job he gave
+  himself.
+- **The grain stops piling up.** He brings in a crop only when the larder is
+  short. Grain left standing keeps better than grain carried about, so a ripe
+  bed can wait in the field. A ten-day run now tops out near fourteen grain, not
+  twenty, and still never goes hungry.
 - **The lizard reads on green ground.** It has a warm body and a pale edge now,
   instead of the colour of the grass it sits on.
 

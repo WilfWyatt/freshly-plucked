@@ -1956,6 +1956,16 @@
     const s = { type, x, y, seed: Math.random() * 10, born: G.time };
 
     if (type === 'fire') {
+      // he does not build a second fire beside the ashes of the first one.
+      // He puts a stick into the one he already has.
+      const old = G.fires.find((f) => !f.hearth && !f.beacon);
+      if (old) {
+        old.fuel = Math.min(old.maxFuel, old.fuel + 170);
+        burst(old.x, old.y - 10, '#f2a65a', 12, 70);
+        explainOnce('relight', 'The fire comes back.', 'The ashes were still there, and a stick was enough. He did not need a second fire. He needed to keep the one he had.', 'the old fire');
+        saveRunSoon();
+        return;
+      }
       G.fires.push({ x, y: y + 2, fuel: 170, maxFuel: 250, seed: s.seed });
       burst(x, y, '#f2a65a', 16, 100);
       explainOnce('build-fire', 'Fire.', 'He made fire. It is small, and it is his.', 'a fire');
@@ -2160,6 +2170,10 @@
         note('plot-gone', 'That bed is finished.', 'He turns the dead ground back over and counts the seed lost.', '', 14);
         saveRunSoon();
       });
+      return;
+    }
+    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() + 3) {
+      note('garden-keeps', 'The grain can wait.', 'There is more in his hands than he will eat before the next crop. It stands in the field, gold and patient, and that is a kind of keeping too.', '', 16);
       return;
     }
     if (pl.ripe) {
@@ -2654,7 +2668,18 @@
 
   function interactFire(f) {
     if (f.fuel <= 0) {
-      note('ashes', 'Only ash.', 'He would have to light another fire.', '', 4);
+      // the ashes are still his fire. A stick puts it back.
+      if (wood() > 0) {
+        startAction(0.7, 'lighting the fire again', () => {
+          takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
+          f.fuel = Math.min(f.maxFuel, f.fuel + 140);
+          burst(f.x, f.y - 10, '#f2a65a', 12, 60);
+          fireKept();
+          explainOnce('relight', 'The fire comes back.', 'The ashes were still there, and a stick was enough. He did not need a second fire. He needed to keep the one he had.', 'the old fire');
+        });
+        return;
+      }
+      note('ashes', 'Only ash.', 'He would have to light another fire, and he has nothing to light it with.', '', 4);
       return;
     }
     if ((G.inv.fish || 0) > 0) {
@@ -3033,6 +3058,18 @@
     return best;
   }
 
+  function nearestDeadFire() {
+    const p = G.player;
+    let best = null, bd = Infinity;
+    for (const f of G.fires) {
+      if (f.fuel > 0 || f.beacon) continue;
+      if (!sameLand(f.x, f.y)) continue;
+      const d = dist2(f.x, f.y, p.x, p.y);
+      if (d < bd) { bd = d; best = f; }
+    }
+    return best;
+  }
+
   function nearestLitFire() {
     const p = G.player;
     let best = null, bd = Infinity;
@@ -3057,6 +3094,13 @@
   }
 
   const wood = () => (G.inv.log || 0) + (G.inv.stick || 0);
+
+  // how much grain is worth carrying. Bread takes three. Past that it is only
+  // weight in his hands, and grain left standing keeps better than grain
+  // carried about.
+  function grainLarder() {
+    return buildAt('oven') ? 6 : 3;
+  }
   const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fig', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
 
   // what he wants next, if it is still worth wanting
@@ -3067,7 +3111,8 @@
     if (r.tool && (G.tools[r.tool] || 0) > 0) return false;
     if (r.id === 'sharp' && (G.inv.sharp || 0) > 0) return false;
     if (r.bag) return !G.bag;
-    if (r.build === 'plot') return G.plots.length < 4;
+    // two beds feed one man. Past that the garden is a job he gave himself.
+    if (r.build === 'plot') return G.plots.length < 2;
     if (r.build === 'fence') return hasBuild('plot') && !hasBuild('fence');
     if (r.build) return !hasBuild(r.build);
     if (r.id === 'rope' && (G.inv.rope || 0) > 2) return false;
@@ -3216,7 +3261,8 @@
       if (!r.gate || G.learned.has(r.gate)) continue;
       if (!hasCost(r.cost)) continue;
       if (G.time < (G.tries[r.id] || 0)) continue;
-      if (r.id === 'fire' && G.fires.some((f) => f.fuel > 0)) continue;
+      // a fire is not a thing to own twice. The one he has, lit or out, is his.
+      if (r.id === 'fire' && G.fires.length) continue;
       return r;
     }
     return null;
@@ -3305,6 +3351,16 @@
     const fire = nearestLitFire();
     const sea = seaCraft();
 
+    // a fire that went out is not gone. Ashes, a stick, and it is back. He goes
+    // back to the one he has instead of starting another somewhere else.
+    if (!fire) {
+      const ash = nearestDeadFire();
+      if (ash && wood() > 0 && ((G.inv.fish || 0) > 0 || G.cold)) {
+        say('the fire went out');
+        return goToFire(ash, 'feed');
+      }
+    }
+
     // the body has the first word
     if (G.thirst < 50) {
       const well = buildAt('well');
@@ -3352,7 +3408,12 @@
     // the garden asks for very little, but it does ask
     if (!G.onIslet) {
       const ripe = G.plots.find((pl) => pl.ripe);
-      if (ripe) { say('the garden has come in'); return goToPlot(ripe); }
+      // grain in the field keeps. He only brings in a crop he will eat before
+      // the next one is ready, which is the whole difference between a garden
+      // and a habit.
+      if (ripe && ((G.inv.grain || 0) < grainLarder() || G.hunger < 55)) {
+        say('the garden has come in'); return goToPlot(ripe);
+      }
       const dead = G.plots.find((pl) => pl.failed);
       if (dead) { say('something is wrong with the garden'); return goToPlot(dead); }
       if (G.learned.has('soil')) {
@@ -3404,8 +3465,11 @@
       }
       const shelter = nearestShelter();
       if (shelter) { say('somewhere out of the wind'); return goToShelter(shelter); }
+      // the fire he had is not gone, only out. He walks to the ashes.
+      const dead = nearestDeadFire();
+      if (dead && wood() > 0) { say('back to the fire, and wood into it'); return goToFire(dead, 'feed'); }
       const fireRec = RECIPES.find((r) => r.id === 'fire');
-      if (pursue(fireRec)) return;
+      if (fireRec && pursue(fireRec)) return;
       say('cold');
     }
 
