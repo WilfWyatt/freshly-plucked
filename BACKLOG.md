@@ -26,6 +26,16 @@
 
 ### Fixed while testing
 
+- **The sound stops when the page is put away.** A hidden tab used to keep the
+  wind and the sea running. The audio is now shut down while the page is hidden
+  and started again when it comes back.
+- **The mix was too quiet.** Measured at about -31 dBFS of ambience, which a
+  phone speaker hardly makes a sound of. It is now near -22 dBFS with the fire
+  going, still below clipping.
+- **A bad belly does not stack.** One raw fish can turn his stomach; a second
+  fish taken while it is already turning does not start the illness again. After
+  the first lesson he eats raw fish only when hunger is real.
+
 - **The garden no longer stalls for days.** A bed on dead ground is remembered,
   so he stops turning the same failed row over and looks further out for a
   clearing that will grow something. A five-day run now reaches a full row, a

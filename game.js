@@ -2723,9 +2723,12 @@
     } else if (key === 'fish') {
       G.hunger = clamp(G.hunger + it.food, 0, 100);
       note('ate-fish', 'Raw fish.', 'It is food, technically.', '', 7);
-      if (Math.random() < 0.42) {
+      // one bad belly is a lesson. A second raw fish taken while his belly is
+      // already turning does not start the whole thing again.
+      if (Math.random() < 0.42 && !(G.sick > G.time)) {
         G.sick = G.time + 34;
         G.spirit = clamp(G.spirit - 9, 0, 100);
+        G.fishWary = true;
         loveCooked();
       }
     } else if (key === 'cooked') {
@@ -3310,7 +3313,9 @@
       if (pond) { say('his mouth is dry'); return goToNode(pond); }
     }
 
-    const food = anyFood();
+    let food = anyFood();
+    // the bad belly stays with him. Raw fish is for real hunger now, not habit.
+    if (food === 'fish' && G.fishWary && G.hunger > 22) food = null;
 
     if (G.hunger < 70 && (G.inv.fish || 0) > 0 && fire) {
       const hearth = buildAt('hearth');
@@ -7231,8 +7236,15 @@
 
   window.addEventListener('pagehide', saveRun);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveRun();
+    if (document.visibilityState === 'hidden') {
+      saveRun();
+      sfx.suspend();
+    } else {
+      sfx.resume();
+    }
   });
+  window.addEventListener('pagehide', () => sfx.suspend());
+  window.addEventListener('pageshow', () => { if (G.started) sfx.resume(); });
 
   // ---------------------------------------------------------------- pocket ui
   const POCKET_ORDER = [
@@ -7285,6 +7297,7 @@
         visited: G.visited,
         chart: G.charted,
         beliefs: G.beliefs,
+        wary: G.fishWary ? 1 : 0,
         wear: Object.keys(G.wear || {}).map((k) => {
           const w = G.wear[k];
           if (w < 0.08) return null;
@@ -7344,6 +7357,7 @@
     G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
+    G.fishWary = !!data.wary;
     for (const k in (data.beliefs || {})) {
       const def = BELIEFS[k];
       if (!def) continue;
@@ -7453,6 +7467,7 @@
     G.wet = 0;
     G.sick = 0;
     G.sickSaid = 0;
+    G.fishWary = false;
     G.gustUntil = 0;
     G.omenCool = { breeze: 0, leaf: 0, star: 0 };
     G.probes = {};
@@ -7537,6 +7552,10 @@
   // No files. Wind, sea and fire are filtered noise, the birds and the crickets
   // are two short tones, and the only tune is the one that plays when he
   // understands something. It starts on a click, because browsers insist.
+  // the mix measured about -31 dBFS of ambience, which a phone speaker barely
+  // makes a sound of. 0.9 puts the wind and the sea near -27.
+  const MASTER_GAIN = 0.9;
+
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
     on: true, last: 0, birdAt: 0, cricketAt: 0,
@@ -7550,7 +7569,7 @@
       const ac = new AC();
       this.ac = ac;
       this.master = ac.createGain();
-      this.master.gain.value = this.on ? 0.55 : 0;
+      this.master.gain.value = this.on ? MASTER_GAIN : 0;
       this.master.connect(ac.destination);
 
       const len = Math.floor(ac.sampleRate * 2);
@@ -7598,7 +7617,15 @@
     },
     setOn(v) {
       this.on = !!v;
-      if (this.master) this.master.gain.value = this.on ? 0.55 : 0;
+      if (this.master) this.master.gain.value = this.on ? MASTER_GAIN : 0;
+    },
+    // a phone in a pocket must go quiet. The browser keeps an audio graph alive
+    // when the tab is hidden, so it is shut down here and started again on return.
+    suspend() {
+      if (this.ac && this.ac.state === 'running') this.ac.suspend();
+    },
+    resume() {
+      if (this.ac && this.on && this.ac.state === 'suspended') this.ac.resume();
     },
     tone(f0, f1, dur, vol, type) {
       const ac = this.ac;
