@@ -48,6 +48,10 @@
   short. Grain left standing keeps better than grain carried about, so a ripe
   bed can wait in the field. A ten-day run now tops out near fourteen grain, not
   twenty, and still never goes hungry.
+- **He keeps seed for the beds, not in a purse.** Every harvest and every stand
+  of wild wheat used to drop seed into his hands, and once two beds were in
+  there was nothing left to spend it on. Seed now stops at two per bed. A
+  twelve-day run ends on four seed instead of thirty-six.
 - **The lizard reads on green ground.** It has a warm body and a pale edge now,
   instead of the colour of the grass it sits on.
 

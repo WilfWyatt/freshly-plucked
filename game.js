@@ -2180,7 +2180,7 @@
       if (!makeRoom('grain')) return;
       startAction(1.2, 'harvesting', () => {
         addItem('grain', 3);
-        give('seed', 2);
+        if ((G.inv.seed || 0) < seedLarder()) give('seed', Math.min(2, seedLarder() - (G.inv.seed || 0)));
         pl.ripe = false;
         pl.growth = 0;
         pl.water = Math.max(0.35, pl.water);
@@ -2545,7 +2545,7 @@
       case 'wheat':
         harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
           learn('grain');
-          give('seed', 1);
+          if ((G.inv.seed || 0) < seedLarder()) give('seed', 1);
         });
         break;
 
@@ -3100,6 +3100,11 @@
   // carried about.
   function grainLarder() {
     return buildAt('oven') ? 6 : 3;
+  }
+  // seed is for the next bed, not for a purse. One bed takes two; he keeps that
+  // much and the rest stays in the ear where it came from.
+  function seedLarder() {
+    return Math.max(2, G.plots.length * 2);
   }
   const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fig', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
 
