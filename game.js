@@ -319,10 +319,10 @@
     obsidian: { insight: 'obsidian', label: 'black glass',       cue: 54 },
     palm:     { insight: null,       label: 'a palm',            cue: 40 },
     cactus:   { insight: 'prickly',  label: 'a cactus',          cue: 34 },
-    spring:   { insight: 'spring',   label: 'the steaming pool', cue: 54 },
-    bones:    { insight: 'bones',    label: 'the white bones',   cue: 96 },
-    wreck:    { insight: 'wreck',    label: 'the broken boat',   cue: 88 },
-    stones:   { insight: 'stones',   label: 'the standing stones', cue: 104 },
+    spring:   { insight: 'spring',   label: 'the steaming pool', cue: 54, find: true },
+    bones:    { insight: 'bones',    label: 'the white bones',   cue: 96, find: true },
+    wreck:    { insight: 'wreck',    label: 'the broken boat',   cue: 88, find: true },
+    stones:   { insight: 'stones',   label: 'the standing stones', cue: 104, find: true },
   };
 
   const RECIPES = [
@@ -421,6 +421,8 @@
     labels: [],
     witnessed: {},
     explained: {},
+    met: {},
+    findNext: 0,
     nextLearnAt: 0,
     learnQueue: [],
     visited: {},
@@ -704,8 +706,10 @@
     // the things worth crossing the island for, placed before the ordinary
     // growth so each one has room to stand as a landmark
     placeLandmark('spring', 'crags', 'grass', 230);
-    placeLandmark('bones', 'dunes', 'sand', 200);
-    placeLandmark('wreck', 'dunes', 'sand', 200);
+    // both lie on a shore, not in one far corner, so his own business can carry
+    // him past them. Nothing he plants or builds is placed near either.
+    placeLandmark('bones', null, 'sand', 200);
+    placeLandmark('wreck', null, 'sand', 700);
     placeLandmark('stones', 'forest', 'grass', 230);
 
     // the meadows: the gentle middle of the island, where he starts
@@ -2580,10 +2584,9 @@
           burst(n.x, n.y - 8, '#cfe8e2', 10, 60);
           learn('spring');
           learnGround(n.x, n.y);
-          if (explainOnce('spring', 'Warm water.', 'It comes up out of the ground steaming. He drinks, and the heat gets into his hands.')) {
-            sitFor(5, 'sitting by the warm water');
-            think('the island is warm underneath.');
-          }
+          // the first meeting happened when he came upon it. Water he already
+          // knows is only water.
+          floatWord('the warm water');
         });
         break;
 
@@ -3019,6 +3022,9 @@
   function isNovel(n) {
     const info = NOVELTY[n.type];
     if (!info || !info.insight) return false;
+    // a find is not a curiosity he can chase: no plan ever names one. He comes
+    // on it, or he does not.
+    if (info.find) return false;
     return !G.learned.has(info.insight);
   }
 
@@ -3370,7 +3376,10 @@
     if (G.thirst < 50) {
       const well = buildAt('well');
       if (well && !G.onIslet) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
-      const pond = nearestNodeOfType('pond', 6000) || nearestNodeOfType('spring', 6000);
+      // warm water he has already come across is his to use. One he has not met
+      // is only a shape on the ground, and he does not set out to look for it.
+      const pond = nearestNodeOfType('pond', 6000) ||
+        (G.met.spring ? nearestNodeOfType('spring', 6000) : null);
       if (pond) { say('his mouth is dry'); return goToNode(pond); }
     }
 
@@ -3979,6 +3988,68 @@
     }
   }
 
+  // ---------------------------------------------------------------- finds
+  // Places he can come upon that are not alive: a broken boat, a rib cage, a
+  // ring of stones, warm water. No plan ever names one. He notices the thing
+  // because his own business has carried him past it, and that is the whole
+  // meeting. The monolith stays the one thing he means to reach.
+  const FINDS = {
+    wreck: {
+      sight: 1050, sit: 4.5, label: 'the broken boat',
+      title: 'A boat.',
+      text: 'Half-swallowed by sand, a long way out across the pale ground, with its mast still standing. Rope still hangs off it. Whoever sailed it did not stay.',
+      thought: 'someone else was here.',
+    },
+    bones: {
+      sight: 1050, sit: 6, label: 'the white bones',
+      title: 'A rib cage.',
+      text: 'White against the pale ground, too long for a goat, and half out of the sand. Something enormous lay down here and did not get up.',
+      thought: 'not the first thing to live here.',
+    },
+    stones: {
+      sight: 1050, sit: 7, label: 'the standing stones',
+      title: 'A ring of stones.',
+      text: 'Stones stood on their ends in a circle, over across the grass. Hands that were not his put them there. The island has been thought about before.',
+      thought: 'the island has been thought about before.',
+    },
+    spring: {
+      sight: 1050, sit: 5, label: 'the steaming pool',
+      title: 'Steam, and no fire.',
+      text: 'It comes up out of the ground a long way off, warm and white. The island is warm underneath.',
+      thought: 'the island is warm underneath.',
+    },
+  };
+
+  function noticeFinds() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer) return;
+    // one at a time, and not again straight away. A second wonder on the heels of
+    // the first is only scenery.
+    if (G.time < G.findNext) return;
+    const p = G.player;
+    for (const n of G.nodes) {
+      const def = FINDS[n.type];
+      if (!def || G.met[n.type]) continue;
+      if (!sameLand(n.x, n.y)) continue;
+      if (dist2(n.x, n.y, p.x, p.y) > def.sight * def.sight) continue;
+      G.met[n.type] = 1;
+      meetFind(n, def);
+      return;
+    }
+  }
+
+  function meetFind(n, def) {
+    explainOnce('find-' + n.type, def.title, def.text, def.label);
+    learn(NOVELTY[n.type].insight);
+    learnGround(n.x, n.y);
+    feel('wonder', 9, def.label);
+    // he does not leave what he is doing for it. He stands where he is and looks,
+    // which is what a find asks of a man.
+    sitFor(def.sit, 'looking out at ' + def.label);
+    think(def.thought);
+    G.findNext = G.time + 140;
+    saveRunSoon();
+  }
+
   // ---------------------------------------------------------------- wild things
   function updateWilds(dt) {
     const p = G.player;
@@ -4454,6 +4525,7 @@
     updateWeather(dt);
     updateCrab(dt);
     updateWilds(dt);
+    noticeFinds();
     updateOmens(dt);
     updateParticles(dt);
     updateLabels(dt);
@@ -7363,6 +7435,7 @@
         learned: [...G.learned],
         witnessed: G.witnessed,
         explained: G.explained,
+        met: G.met,
         visited: G.visited,
         chart: G.charted,
         beliefs: G.beliefs,
@@ -7423,6 +7496,7 @@
     G.explained = data.explained || {};
     G.visited = data.visited || {};
     G.charted = data.chart || {};
+    G.met = data.met || {};
     G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
@@ -7528,6 +7602,8 @@
     G.wear = {};
     G.witnessed = {};
     G.explained = {};
+    G.met = {};
+    G.findNext = 0;
     G.visited = {};
     G.charted = {};
     G.chartAt = 0;

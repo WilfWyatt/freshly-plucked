@@ -54,11 +54,14 @@
   twelve-day run ends on four seed instead of thirty-six.
 - **The lizard reads on green ground.** It has a warm body and a pale edge now,
   instead of the colour of the grass it sits on.
+- **The island keeps things that are not alive.** A broken boat on a shore, a
+  rib cage half out of the sand, a ring of standing stones, and warm water out
+  of the ground. No plan names any of them and he never sets out for one. His
+  own work carries him past it, he stops, he looks, and he goes on. The
+  monolith is still the one thing he means to reach.
 
 ## Still open
 
-- Discoveries that are not creatures: a wreck, bones, a spring, a stand of
-  something he has no name for. The monolith stays the one goal.
 - Weather that changes what he can do, not only how a place feels: a fog thick
   enough to lose the path, a wind that puts a fire out, rain that fills the well.
 - The map could carry his own marks: a crossed-out bed, a remembered spring, a
