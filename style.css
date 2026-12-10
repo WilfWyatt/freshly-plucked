@@ -385,6 +385,27 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 .toast.insight { border-left-color: var(--gold); background: linear-gradient(180deg, #fbf4df, #f7efd9); }
 .toast.insight b { color: #9a7132; }
 .toast.out { opacity: 0; transform: translateY(-6px); }
+/* A card that speaks about a find takes the part of the screen the find is not
+   in, so the thing he stopped for is never behind the words about it. */
+.toast.at-left, .toast.at-right {
+  position: fixed;
+  z-index: 15;
+  top: 116px;
+  bottom: auto;
+  width: min(420px, calc(100vw - 36px));
+}
+.toast.at-left { left: 18px; right: auto; }
+.toast.at-right { right: 18px; left: auto; }
+.toast.at-top, .toast.at-bottom {
+  position: fixed;
+  z-index: 15;
+  top: auto;
+  left: 12px;
+  right: 12px;
+  width: auto;
+}
+.toast.at-top { top: 100px; bottom: auto; }
+.toast.at-bottom { bottom: 140px; top: auto; }
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-10px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }

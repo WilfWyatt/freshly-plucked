@@ -57,10 +57,15 @@
 - **The island keeps things that are not alive.** A broken boat on a shore, a
   rib cage half out of the sand, a ring of standing stones, and warm water out
   of the ground. No plan names any of them and he never sets out for one. Each
-  one sits near ground his own errands cross: the beach he lands on, the pool,
-  the high ground of the stone. He meets one only when it is in view, so he
-  never stops to look at something that is not there. He looks, and he goes
-  on. The monolith is still the one thing he means to reach.
+  one sits near ground his own errands cross: the beach he lands on, the ground
+  around the pool. He meets one only when it is inside the view, so he never
+  stops to look at something that is not there or half off the screen.
+  Two days pass before another can stop him, so they fall through the run
+  instead of all arriving in the first afternoon. The card that speaks about a
+  find takes the part of the screen the find is not in, and the camera leans
+  toward it while he looks, so the thing itself is never behind its own words.
+  He looks, and he goes on. The monolith is still the one thing he means to
+  reach.
 
 ## Still open
 

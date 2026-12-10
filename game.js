@@ -423,6 +423,8 @@
     explained: {},
     met: {},
     findNext: 0,
+    look: null,
+    findPlace: null,
     nextLearnAt: 0,
     learnQueue: [],
     visited: {},
@@ -473,6 +475,7 @@
   const lightCanvas = document.createElement('canvas');
   const lctx = lightCanvas.getContext('2d');
   const els = {
+    stage: $('stage'),
     vitals: $('vitals'),
     barHunger: $('barHunger'), barThirst: $('barThirst'), barSpirit: $('barSpirit'),
     pockets: $('pockets'), carryLine: $('carryLine'), craftList: $('craftList'),
@@ -717,15 +720,19 @@
     // growth so each one has room to stand as a landmark
     // A find has to come into view, or he stops to look at something that is
     // not there. Each one sits where his own errands already carry him: the
-    // shore he lands on, the ground by the pool, the high ground of the stone.
-    // Nothing he plants or builds is placed near any of them. The monolith is
-    // still the one thing he means to reach.
+    // shore he lands on, and the ground around the pool he drinks from. Nothing
+    // he plants or builds is placed near any of them. The monolith is still the
+    // one thing he means to reach.
     const beach = findSpawn();
     const around = (x, y, r) => ({ x: x, y: y, r: r });
-    placeLandmark('spring', 'crags', 'grass', 230, around(MONO.x, MONO.y, 1000));
-    placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
+    // the shore he lands on comes first in the list, so the boat is what he
+    // comes upon first, on the day he arrives
     placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
-    placeLandmark('stones', 'meadow', 'grass', 230, around(POND.x, POND.y, 850));
+    placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
+    // the pool finds sit close to the water, where he goes to drink every few
+    // minutes: that is the errand that brings him past them for the whole run
+    placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 340));
+    placeLandmark('stones', 'meadow', 'grass', 230, around(POND.x, POND.y, 400));
 
     // the meadows: the gentle middle of the island, where he starts
     addScatter('tree', 15, 'grass', 150, 1.5, null, 'meadow');
@@ -1308,12 +1315,28 @@
     return true;
   }
 
-  function toast(title, text, kind) {
+  function toast(title, text, kind, place) {
+    // while he sits over a find, everything said keeps clear of it
+    place = place || G.findPlace || '';
     const el = document.createElement('div');
-    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.className = 'toast' + (kind ? ' ' + kind : '') + (place ? ' ' + place : '');
     el.innerHTML = '<b>' + esc(title) + '</b>' + (text ? '<span>' + esc(text) + '</span>' : '');
-    els.toasts.appendChild(el);
-    while (els.toasts.children.length > 3) els.toasts.removeChild(els.toasts.firstChild);
+    // a placed card sits on the stage itself: the toast stack is moved by a
+    // transform, and a fixed child of it would move with the stack
+    (place ? els.stage : els.toasts).appendChild(el);
+    if (place) {
+      // a second card in the same corner sits under the first, not on it
+      let drop = 0;
+      for (const o of els.stage.querySelectorAll('.toast.at-left, .toast.at-right, .toast.at-top, .toast.at-bottom')) {
+        if (o !== el) drop += o.offsetHeight + 8;
+      }
+      if (drop) {
+        if (place === 'at-bottom') el.style.bottom = (140 + drop) + 'px';
+        else el.style.top = ((place === 'at-top' ? 100 : 116) + drop) + 'px';
+      }
+    } else {
+      while (els.toasts.children.length > 3) els.toasts.removeChild(els.toasts.firstChild);
+    }
     setTimeout(() => {
       el.classList.add('out');
       setTimeout(() => el.remove(), 550);
@@ -4008,6 +4031,9 @@
   // ring of stones, warm water. No plan ever names one. He notices the thing
   // because his own business has carried him past it, and that is the whole
   // meeting. The monolith stays the one thing he means to reach.
+  // A find has no day of its own: what keeps them apart is the wait after each
+  // meeting (G.findNext). Four of them inside the first afternoon is scenery;
+  // one every two days is an island that keeps some of itself back.
   const FINDS = {
     wreck: {
       sit: 4.5, label: 'the broken boat',
@@ -4040,21 +4066,39 @@
     // one at a time, and not again straight away. A second wonder on the heels of
     // the first is only scenery.
     if (G.time < G.findNext) return;
+    // he has only just landed. The first wonder waits until he has walked a
+    // little, and the rest of them follow at their own pace
+    if (G.time - G.startTime < 60) return;
     for (const n of G.nodes) {
       const def = FINDS[n.type];
       if (!def || G.met[n.type]) continue;
       if (!sameLand(n.x, n.y)) continue;
-      // he only comes upon what is in front of him. A wonder he cannot see is
-      // not a meeting, it is a man stopping in an empty field.
-      if (!inView(n.x, n.y, 0)) continue;
+      // he only comes upon what is in front of him, and inside the frame. A
+      // wonder he cannot see is not a meeting, it is a man stopping in an empty
+      // field; one at the very edge is only half there.
+      if (!inView(n.x, n.y, -60)) continue;
       G.met[n.type] = 1;
       meetFind(n, def);
       return;
     }
   }
 
+  // Where the card can stand without covering the thing it is about. On a wide
+  // screen the thing keeps its half and the words take the other; on a phone the
+  // card goes above or below it instead.
+  function findPlace(n) {
+    const sx = n.x - G.cam.x + VW / 2;
+    const sy = n.y - G.cam.y + VH / 2;
+    if (VW < 760) return sy > VH / 2 ? 'at-top' : 'at-bottom';
+    return sx > VW / 2 ? 'at-left' : 'at-right';
+  }
+
   function meetFind(n, def) {
+    G.findPlace = findPlace(n);
     explainOnce('find-' + n.type, def.title, def.text, def.label);
+    // the camera leans toward the thing while he looks, so the view is not
+    // wasted on the ground in front of his feet
+    G.look = { x: n.x, y: n.y, until: G.time + def.sit + 1.2 };
     learn(NOVELTY[n.type].insight);
     learnGround(n.x, n.y);
     feel('wonder', 9, def.label);
@@ -4062,7 +4106,9 @@
     // which is what a find asks of a man.
     sitFor(def.sit, 'looking out at ' + def.label);
     think(def.thought);
-    G.findNext = G.time + 140;
+    // two days before another thing can stop him. One at a time, and rarely:
+    // four wonders in one afternoon is only scenery.
+    G.findNext = G.time + 600;
     saveRunSoon();
   }
 
@@ -4464,8 +4510,20 @@
   function updateCamera(dt) {
     const p = G.player;
     const k = 1 - Math.exp(-dt * 5.5);
-    G.cam.x = lerp(G.cam.x, p.x + p.facing * 16, k);
-    G.cam.y = lerp(G.cam.y, p.y - 18, k);
+    let tx = p.x + p.facing * 16, ty = p.y - 18;
+    // while he sits over a find, the frame leans part of the way toward it. He
+    // stays in the picture and the thing he is looking at is not at its edge.
+    if (G.look) {
+      if (G.time < G.look.until) {
+        tx = lerp(tx, G.look.x, 0.42);
+        ty = lerp(ty, G.look.y - 12, 0.42);
+      } else {
+        G.look = null;
+        G.findPlace = null;
+      }
+    }
+    G.cam.x = lerp(G.cam.x, tx, k);
+    G.cam.y = lerp(G.cam.y, ty, k);
   }
 
   function updateUI(dt) {
@@ -7620,6 +7678,8 @@
     G.explained = {};
     G.met = {};
     G.findNext = 0;
+    G.look = null;
+    G.findPlace = null;
     G.visited = {};
     G.charted = {};
     G.chartAt = 0;
