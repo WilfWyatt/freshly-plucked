@@ -56,9 +56,11 @@
   instead of the colour of the grass it sits on.
 - **The island keeps things that are not alive.** A broken boat on a shore, a
   rib cage half out of the sand, a ring of standing stones, and warm water out
-  of the ground. No plan names any of them and he never sets out for one. His
-  own work carries him past it, he stops, he looks, and he goes on. The
-  monolith is still the one thing he means to reach.
+  of the ground. No plan names any of them and he never sets out for one. Each
+  one sits near ground his own errands cross: the beach he lands on, the pool,
+  the high ground of the stone. He meets one only when it is in view, so he
+  never stops to look at something that is not there. He looks, and he goes
+  on. The monolith is still the one thing he means to reach.
 
 ## Still open
 

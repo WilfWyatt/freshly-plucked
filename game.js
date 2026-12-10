@@ -618,16 +618,26 @@
     }
   }
 
-  function sampleSpot(kind, spacing, gapPond, pred, biome) {
+  function sampleSpot(kind, spacing, gapPond, pred, biome, near) {
     for (let i = 0; i < 900; i++) {
-      const a = wr(0, TAU);
-      let rr;
-      if (kind === 'sand') rr = wr(0.875, 0.985);
-      else if (kind === 'water') rr = wr(1.015, 1.055);
-      else rr = Math.sqrt(wrng()) * 0.8;
-      const r = islandR(a) * rr;
-      const x = CX + Math.cos(a) * RX * r;
-      const y = CY + Math.sin(a) * RY * r;
+      let x, y;
+      if (near) {
+        // a place he should come upon sits where his own errands already take
+        // him, so it can come into view instead of waiting off the screen
+        const a = wr(0, TAU);
+        const rr = Math.sqrt(wrng()) * near.r;
+        x = clamp(near.x + Math.cos(a) * rr, 60, WORLD_W - 60);
+        y = clamp(near.y + Math.sin(a) * rr, 60, WORLD_H - 60);
+      } else {
+        const a = wr(0, TAU);
+        let rr;
+        if (kind === 'sand') rr = wr(0.875, 0.985);
+        else if (kind === 'water') rr = wr(1.015, 1.055);
+        else rr = Math.sqrt(wrng()) * 0.8;
+        const r = islandR(a) * rr;
+        x = CX + Math.cos(a) * RX * r;
+        y = CY + Math.sin(a) * RY * r;
+      }
       const t = terrainAt(x, y);
       if (kind === 'water') { if (t !== 'water') continue; }
       else if (t !== kind) continue;
@@ -654,8 +664,8 @@
     }
   }
 
-  function placeLandmark(type, biome, kind, spacing) {
-    const s = sampleSpot(kind, spacing || 240, 0, null, biome);
+  function placeLandmark(type, biome, kind, spacing, near) {
+    const s = sampleSpot(kind, spacing || 240, 0, null, biome, near);
     if (s) G.nodes.push(makeNode(type, s.x, s.y));
     return s;
   }
@@ -705,12 +715,17 @@
 
     // the things worth crossing the island for, placed before the ordinary
     // growth so each one has room to stand as a landmark
-    placeLandmark('spring', 'crags', 'grass', 230);
-    // both lie on a shore, not in one far corner, so his own business can carry
-    // him past them. Nothing he plants or builds is placed near either.
-    placeLandmark('bones', null, 'sand', 200);
-    placeLandmark('wreck', null, 'sand', 700);
-    placeLandmark('stones', 'forest', 'grass', 230);
+    // A find has to come into view, or he stops to look at something that is
+    // not there. Each one sits where his own errands already carry him: the
+    // shore he lands on, the ground by the pool, the high ground of the stone.
+    // Nothing he plants or builds is placed near any of them. The monolith is
+    // still the one thing he means to reach.
+    const beach = findSpawn();
+    const around = (x, y, r) => ({ x: x, y: y, r: r });
+    placeLandmark('spring', 'crags', 'grass', 230, around(MONO.x, MONO.y, 1000));
+    placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
+    placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
+    placeLandmark('stones', 'meadow', 'grass', 230, around(POND.x, POND.y, 850));
 
     // the meadows: the gentle middle of the island, where he starts
     addScatter('tree', 15, 'grass', 150, 1.5, null, 'meadow');
@@ -3995,25 +4010,25 @@
   // meeting. The monolith stays the one thing he means to reach.
   const FINDS = {
     wreck: {
-      sight: 1050, sit: 4.5, label: 'the broken boat',
+      sit: 4.5, label: 'the broken boat',
       title: 'A boat.',
       text: 'Half-swallowed by sand, a long way out across the pale ground, with its mast still standing. Rope still hangs off it. Whoever sailed it did not stay.',
       thought: 'someone else was here.',
     },
     bones: {
-      sight: 1050, sit: 6, label: 'the white bones',
+      sit: 6, label: 'the white bones',
       title: 'A rib cage.',
       text: 'White against the pale ground, too long for a goat, and half out of the sand. Something enormous lay down here and did not get up.',
       thought: 'not the first thing to live here.',
     },
     stones: {
-      sight: 1050, sit: 7, label: 'the standing stones',
+      sit: 7, label: 'the standing stones',
       title: 'A ring of stones.',
       text: 'Stones stood on their ends in a circle, over across the grass. Hands that were not his put them there. The island has been thought about before.',
       thought: 'the island has been thought about before.',
     },
     spring: {
-      sight: 1050, sit: 5, label: 'the steaming pool',
+      sit: 5, label: 'the steaming pool',
       title: 'Steam, and no fire.',
       text: 'It comes up out of the ground a long way off, warm and white. The island is warm underneath.',
       thought: 'the island is warm underneath.',
@@ -4025,12 +4040,13 @@
     // one at a time, and not again straight away. A second wonder on the heels of
     // the first is only scenery.
     if (G.time < G.findNext) return;
-    const p = G.player;
     for (const n of G.nodes) {
       const def = FINDS[n.type];
       if (!def || G.met[n.type]) continue;
       if (!sameLand(n.x, n.y)) continue;
-      if (dist2(n.x, n.y, p.x, p.y) > def.sight * def.sight) continue;
+      // he only comes upon what is in front of him. A wonder he cannot see is
+      // not a meeting, it is a man stopping in an empty field.
+      if (!inView(n.x, n.y, 0)) continue;
       G.met[n.type] = 1;
       meetFind(n, def);
       return;
