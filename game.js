@@ -4939,9 +4939,20 @@
   // it is there, and it is quicker because he walks it.
   //
   // A pad per grid cell read as a row of stamps, so the worn cells are joined
-  // into chains and stroked as one line each: a chain has a direction, which is
-  // what makes the ground look like a path and not a spill. Dirt at the edge,
-  // packed pale in the middle, a little grit where the wear is deep.
+  // into chains: a chain has a direction, which is what makes the ground look
+  // like a path and not a spill. Dirt at the edge, packed pale in the middle, a
+  // little grit where the wear is deep.
+  const WEAR_MASK = 0.4;
+  let wearDirtCv = null, wearPaleCv = null;
+  function wearLayer(cv) {
+    const w = Math.max(2, Math.round(VW * WEAR_MASK)), h = Math.max(2, Math.round(VH * WEAR_MASK));
+    if (!cv) cv = document.createElement('canvas');
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, w, h);
+    return { cv: cv, c: c };
+  }
   function drawWear() {
     const cells = [];
     for (const k in G.wear) {
@@ -4964,6 +4975,7 @@
     for (const c of cells) {
       let n = 0;
       for (const d of DIRS) if (at.has((c.ix + d[0]) + ',' + (c.iy + d[1]))) n++;
+      c.n = n;
       (n <= 1 ? ends : free).push(c);
     }
 
@@ -4998,33 +5010,83 @@
     for (const c of ends) if (!used.has(c.ix + ',' + c.iy)) chains.push(walk(c));
     for (const c of free) if (!used.has(c.ix + ',' + c.iy)) chains.push(walk(c));
 
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    // Tracks that run close together used to be a stack of separate lines, and
+    // near a hut or a fire that looked like tiger stripes. So the dirt and the
+    // packed pale go into two small offscreen masks instead, painted solid. Two
+    // solid shapes that touch merge into one shape, so a stack of tracks becomes
+    // one trodden band: no line, no stripe, but the same thickness. Each mask is
+    // only 0.4 of the screen, so the stretch up to full size softens its edge.
+    const dirt = wearLayer(wearDirtCv); wearDirtCv = dirt.cv;
+    const pale = wearLayer(wearPaleCv); wearPaleCv = pale.cv;
+    const sx = (x) => (x - G.cam.x + VW / 2) * WEAR_MASK;
+    const sy = (y) => (y - G.cam.y + VH / 2) * WEAR_MASK;
+    dirt.c.fillStyle = '#7a6442';
+    dirt.c.strokeStyle = '#7a6442';
+    dirt.c.lineCap = 'round';
+    dirt.c.lineJoin = 'round';
+    pale.c.fillStyle = '#c9b184';
+    pale.c.strokeStyle = '#c9b184';
+    pale.c.lineCap = 'round';
+    pale.c.lineJoin = 'round';
     for (const ch of chains) {
-      let wsum = 0;
-      for (const c of ch) wsum += c.w;
+      let wsum = 0, nsum = 0;
+      for (const c of ch) { wsum += c.w; nsum += c.n; }
       const w = wsum / ch.length;
+      // how many worn cells sit against each cell of this chain. A trail on its
+      // own has two: the way in and the way out. A gang of tracks has more, and
+      // two tracks that run 44 px apart must be drawn wider than 44 px, or the
+      // bare gap between them reads as a stripe.
+      const alone = nsum / ch.length;
+      const crowded = alone > 2.7;
+      const spread = crowded ? Math.min(20, 8 + (alone - 2.7) * 14) : 0;
       const jx = (cellNoise(ch[0].ix, ch[0].iy, 3) - 0.5) * 9;
       const jy = (cellNoise(ch[0].ix, ch[0].iy, 7) - 0.5) * 9;
-      ctx.beginPath();
+      dirt.c.beginPath();
       for (let i = 0; i < ch.length; i++) {
-        const x = ch[i].x + jx, y = ch[i].y + jy;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+        const x = sx(ch[i].x + jx), y = sy(ch[i].y + jy);
+        if (i === 0) dirt.c.moveTo(x, y);
+        else dirt.c.lineTo(x, y);
       }
-      if (ch.length === 1) ctx.lineTo(ch[0].x + jx + 0.01, ch[0].y + jy);
-      // trodden dirt: soft, wide, and never quite straight
-      ctx.strokeStyle = 'rgba(122, 100, 66, ' + (0.06 + w * 0.12).toFixed(3) + ')';
-      ctx.lineWidth = 23 + w * 13;
-      ctx.stroke();
-      if (w > 0.3) {
-        // walked flat in the middle: the pale line a path actually has
-        ctx.strokeStyle = 'rgba(214, 196, 150, ' + (0.045 + w * 0.115).toFixed(3) + ')';
-        ctx.lineWidth = 8 + w * 9;
-        ctx.stroke();
+      if (ch.length === 1) dirt.c.lineTo(sx(ch[0].x + jx) + 0.01, sy(ch[0].y + jy));
+      dirt.c.lineWidth = (23 + w * 13 + spread) * WEAR_MASK;
+      dirt.c.stroke();
+      // A trail that keeps to itself keeps its pale middle line: that is what
+      // reads as a path. A bunch of tracks has no one middle, so it gets patches
+      // below instead of a row of pale lines.
+      if (w > 0.3 && !crowded) {
+        pale.c.beginPath();
+        for (let i = 0; i < ch.length; i++) {
+          const x = sx(ch[i].x + jx), y = sy(ch[i].y + jy);
+          if (i === 0) pale.c.moveTo(x, y);
+          else pale.c.lineTo(x, y);
+        }
+        if (ch.length === 1) pale.c.lineTo(sx(ch[0].x + jx) + 0.01, sy(ch[0].y + jy));
+        pale.c.lineWidth = (8 + w * 9) * WEAR_MASK;
+        pale.c.stroke();
       }
     }
+    // bare, packed ground where tracks bunch. Patches are painted solid, so
+    // touching ones join into one flat area. Stacking their alpha is what made
+    // the stripes, and the size of each patch carries the depth of the wear.
+    for (const c of cells) {
+      if (c.n < 3 || c.w < 0.36) continue;
+      const jx = (cellNoise(c.ix, c.iy, 31) - 0.5) * 10;
+      const jy = (cellNoise(c.ix, c.iy, 37) - 0.5) * 10;
+      const r = WEAR_CELL * (0.46 + c.w * 0.22) * WEAR_MASK;
+      pale.c.beginPath();
+      pale.c.ellipse(sx(c.x + jx), sy(c.y + jy), r, r, 0, 0, TAU);
+      pale.c.fill();
+    }
+
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(dirt.cv, 0, 0, dirt.cv.width, dirt.cv.height, 0, 0, VW, VH);
+    ctx.globalAlpha = 0.38;
+    ctx.drawImage(pale.cv, 0, 0, pale.cv.width, pale.cv.height, 0, 0, VW, VH);
+    ctx.restore();
+
+    ctx.save();
     // grit: two specks at most per worn cell, from the cell's own number
     for (const c of cells) {
       if (c.w < 0.3) continue;

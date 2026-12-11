@@ -34,7 +34,11 @@
   little grit sits where the wear is deep, and every square gets a small fixed
   offset from its own number so the grid rhythm does not show. The make-up does
   not creep as the camera moves, no data changed, and a saved run shows its
-  paths again when it loads.
+  paths again when it loads. Where many tracks ran together near a hut or a
+  fire, the separate pale lines stacked into tiger stripes. The dirt and the
+  pale now go into two solid masks that merge where they touch, so a bunch of
+  tracks reads as one broad trodden band and a trail on its own keeps its pale
+  middle.
 - **The sound stops when the page is put away.** A hidden tab used to keep the
   wind and the sea running. The audio is now shut down while the page is hidden
   and started again when it comes back.
