@@ -725,14 +725,32 @@
     // one thing he means to reach.
     const beach = findSpawn();
     const around = (x, y, r) => ({ x: x, y: y, r: r });
+    // the four points on the pool shore he walks to for a drink
+    const drinkSpots = [0.5, 2.0, 3.7, 5.2].map((a) => ({
+      x: POND.x + Math.cos(a) * POND.rx * 1.3,
+      y: POND.y + Math.sin(a) * POND.ry * 1.3,
+    }));
     // the shore he lands on comes first in the list, so the boat is what he
     // comes upon first, on the day he arrives
     placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
     placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
-    // the pool finds sit close to the water, where he goes to drink every few
-    // minutes: that is the errand that brings him past them for the whole run
-    placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 340));
-    placeLandmark('stones', 'meadow', 'grass', 230, around(POND.x, POND.y, 400));
+    // the pool finds sit on the shore he drinks from, a short walk from one of
+    // the drinking spots. A narrow phone view holds one of them from where he
+    // already stands, so the errand that brings him past them keeps working all
+    // run, on any screen.
+    const shore = drinkSpots.filter((d) => terrainAt(d.x, d.y) === 'grass');
+    if (shore.length > 1) {
+      // the two shores he drinks from most: one find each, close enough to be
+      // in the frame from the water
+      const sp = shore[0], st = shore[3 % shore.length];
+      placeLandmark('spring', null, 'grass', 160, around(sp.x, sp.y, 120));
+      if (!placeLandmark('stones', 'meadow', 'grass', 160, around(st.x, st.y, 160))) {
+        placeLandmark('stones', null, 'grass', 160, around(st.x, st.y, 160));
+      }
+    } else {
+      placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 300));
+      placeLandmark('stones', null, 'grass', 230, around(POND.x, POND.y, 360));
+    }
 
     // the meadows: the gentle middle of the island, where he starts
     addScatter('tree', 15, 'grass', 150, 1.5, null, 'meadow');
@@ -805,10 +823,8 @@
     if (isl) G.nodes.push(makeNode('pond', isl.x, isl.y));
 
     // drinking spots around the pool
-    [0.5, 2.0, 3.7, 5.2].forEach((a) => {
-      const x = POND.x + Math.cos(a) * POND.rx * 1.3;
-      const y = POND.y + Math.sin(a) * POND.ry * 1.3;
-      if (terrainAt(x, y) !== 'water') G.nodes.push(makeNode('pond', x, y));
+    drinkSpots.forEach((d) => {
+      if (terrainAt(d.x, d.y) !== 'water') G.nodes.push(makeNode('pond', d.x, d.y));
     });
 
     // soft ground variation
@@ -1731,6 +1747,35 @@
     oven:     [168, -30],
   };
 
+  // The anchor of a building is the middle of its foot, not its middle, so a
+  // hut whose anchor is dry can still stand half out over the pool. Each thing
+  // needs land under its whole base, not under one point.
+  const FOOT = {
+    shelter: 40, hut: 58, granary: 32, oven: 32, well: 30, rack: 26,
+    table: 36, chest: 24, bed: 28, hearth: 22, lamp: 10, plot: 26,
+  };
+
+  function footOnLand(x, y, r) {
+    if (terrainAt(x, y) === 'water') return false;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      if (terrainAt(x + Math.cos(a) * r, y + Math.sin(a) * r) === 'water') return false;
+    }
+    return true;
+  }
+
+  function findFootNear(x, y, foot) {
+    for (let r = 20; r < 420; r += 20) {
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU + r * 0.05;
+        const nx = clamp(x + Math.cos(a) * r, 80, WORLD_W - 80);
+        const ny = clamp(y + Math.sin(a) * r, 80, WORLD_H - 80);
+        if (footOnLand(nx, ny, foot)) return { x: nx, y: ny };
+      }
+    }
+    return { x, y };
+  }
+
   function homeAnchor() {
     if (G.home) return G.home;
     const roof = buildAt('hut') || buildAt('shelter');
@@ -1739,8 +1784,9 @@
     return { x: G.player.x, y: G.player.y };
   }
 
-  function yardFree(x, y, spacing, ignore, leafRoom) {
+  function yardFree(x, y, spacing, ignore, leafRoom, foot) {
     if (terrainAt(x, y) === 'water' || inPond(x, y)) return false;
+    if (foot && !footOnLand(x, y, foot)) return false;
     if (dist2(x, y, MONO.x, MONO.y) < 100 * 100) return false;
     if (G.structures.some((s) => s.type !== 'fire' && s.type !== ignore && dist2(s.x, s.y, x, y) < spacing * spacing)) return false;
     if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 46 * 46)) return false;
@@ -1753,13 +1799,14 @@
     const off = YARD[type];
     if (!off) return null;
     const spacing = type === 'fire' || type === 'hut' || type === 'shelter' ? 66 : 36;
-    for (let ring = 0; ring < 6; ring++) {
+    const foot = FOOT[type] || 0;
+    for (let ring = 0; ring < 9; ring++) {
       const n = ring === 0 ? 1 : 8;
       for (let i = 0; i < n; i++) {
         const a = (i / 8) * TAU + ring * 0.41;
         const x = clamp(home.x + off[0] + Math.cos(a) * ring * 20, 80, WORLD_W - 80);
         const y = clamp(home.y + off[1] + Math.sin(a) * ring * 18, 80, WORLD_H - 80);
-        if (yardFree(x, y, spacing, ignore)) return { x, y };
+        if (yardFree(x, y, spacing, ignore, null, foot)) return { x, y };
       }
     }
     return null;
@@ -1978,7 +2025,7 @@
       const y = clamp(home.y + Math.sin(a) * rr, 80, WORLD_H - 80);
       const t = terrainAt(x, y);
       if (t !== 'grass' && t !== 'sand') continue;
-      if (!yardFree(x, y, 60)) continue;
+      if (!yardFree(x, y, 60, null, null, FOOT[type] || 0)) continue;
       return { x, y };
     }
     return { x: p.x, y: p.y };
@@ -1988,6 +2035,11 @@
     const meta = BUILDS[type] || {};
     if (type !== 'plot' && (terrainAt(x, y) === 'water' || inPond(x, y))) {
       const land = findLandNear(x, y);
+      x = land.x; y = land.y;
+    }
+    // the base of a wide thing has to be dry, or it is drawn half over the water
+    if (FOOT[type] && !footOnLand(x, y, FOOT[type])) {
+      const land = findFootNear(x, y, FOOT[type]);
       x = land.x; y = land.y;
     }
     if (type === 'plot' && (terrainAt(x, y) !== 'grass' || inPond(x, y))) {
@@ -4094,6 +4146,9 @@
   }
 
   function meetFind(n, def) {
+    // a card from an earlier meeting can still be up when he stops, and it
+    // covers the thing it was about. A meeting starts on a clear screen.
+    for (const o of els.stage.querySelectorAll('.toast.at-left, .toast.at-right, .toast.at-top, .toast.at-bottom')) o.remove();
     G.findPlace = findPlace(n);
     explainOnce('find-' + n.type, def.title, def.text, def.label);
     // the camera leans toward the thing while he looks, so the view is not
@@ -7621,6 +7676,24 @@
     if (data.v === 1) {
       for (const s of G.shelters) G.structures.push({ type: s.hut ? 'hut' : 'shelter', x: s.x, y: s.y, seed: s.seed || 0 });
       for (const f of G.fires) G.structures.push({ type: f.hearth ? 'hearth' : 'fire', x: f.x, y: f.y - 2, seed: f.seed || 0 });
+    }
+    // a run saved before the base was checked can have a house or a granary with
+    // its anchor on dry ground and half its body over the water. Move them onto
+    // the land, and the yard with them.
+    for (const s of G.structures) {
+      const foot = FOOT[s.type];
+      if (!foot || footOnLand(s.x, s.y, foot)) continue;
+      const land = findFootNear(s.x, s.y, foot);
+      s.x = land.x; s.y = land.y;
+    }
+    for (const s of G.shelters) {
+      const foot = s.hut ? FOOT.hut : FOOT.shelter;
+      if (footOnLand(s.x, s.y, foot)) continue;
+      const land = findFootNear(s.x, s.y, foot);
+      s.x = land.x; s.y = land.y;
+    }
+    if (G.home && !footOnLand(G.home.x, G.home.y, 30)) {
+      G.home = findFootNear(G.home.x, G.home.y, 30);
     }
     G.onIslet = !!data.onIslet;
     G.seenIslet = !!data.seenIslet;
