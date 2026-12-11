@@ -1764,7 +1764,42 @@
     return true;
   }
 
-  function findFootNear(x, y, foot) {
+  // dry ground is not enough. A spot that is half in the pool is no good, and
+  // neither is a spot on top of the granary, a tree or a garden bed: the yard
+  // has spacing, and a move has to keep it.
+  function footSpotOK(x, y, foot, spacing, ignore) {
+    if (!footOnLand(x, y, foot)) return false;
+    if (dist2(x, y, MONO.x, MONO.y) < 100 * 100) return false;
+    if (G.structures.some((s) => s !== ignore && s.type !== 'fire' && dist2(s.x, s.y, x, y) < spacing * spacing)) return false;
+    if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 46 * 46)) return false;
+    if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 56 * 56)) return false;
+    return true;
+  }
+
+  // Move a thing off the water without pulling the yard apart. It looks in
+  // rings around where it stood: the first ring with a clear spot wins, and in
+  // that ring it takes the spot nearest the fire. It never carries a house far
+  // from the fire to find dry ground.
+  function findFootNear(x, y, foot, type, ignore) {
+    const home = homeAnchor();
+    const spacing = type === 'hut' || type === 'shelter' ? 66 : 36;
+    const away = Math.hypot(x - home.x, y - home.y);
+    const leash = Math.min(340, Math.max(170, away + 40));
+    for (let r = 20; r < 420; r += 20) {
+      let best = null, bd = Infinity;
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * TAU + r * 0.05;
+        const nx = clamp(x + Math.cos(a) * r, 80, WORLD_W - 80);
+        const ny = clamp(y + Math.sin(a) * r, 80, WORLD_H - 80);
+        if (dist2(nx, ny, home.x, home.y) > leash * leash) continue;
+        if (!footSpotOK(nx, ny, foot, spacing, ignore)) continue;
+        const d = dist2(nx, ny, home.x, home.y);
+        if (d < bd) { bd = d; best = { x: nx, y: ny }; }
+      }
+      if (best) return best;
+    }
+    // nowhere clear near the yard: dry ground at any distance still beats a
+    // roof standing in the water
     for (let r = 20; r < 420; r += 20) {
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU + r * 0.05;
@@ -2039,7 +2074,7 @@
     }
     // the base of a wide thing has to be dry, or it is drawn half over the water
     if (FOOT[type] && !footOnLand(x, y, FOOT[type])) {
-      const land = findFootNear(x, y, FOOT[type]);
+      const land = findFootNear(x, y, FOOT[type], type);
       x = land.x; y = land.y;
     }
     if (type === 'plot' && (terrainAt(x, y) !== 'grass' || inPond(x, y))) {
@@ -7680,20 +7715,33 @@
     // a run saved before the base was checked can have a house or a granary with
     // its anchor on dry ground and half its body over the water. Move them onto
     // the land, and the yard with them.
+    const moved = [];
     for (const s of G.structures) {
       const foot = FOOT[s.type];
       if (!foot || footOnLand(s.x, s.y, foot)) continue;
-      const land = findFootNear(s.x, s.y, foot);
+      const was = { x: s.x, y: s.y };
+      const land = findFootNear(s.x, s.y, foot, s.type, s);
       s.x = land.x; s.y = land.y;
+      // the same roof stands in the shelter list: the two move as one piece
+      for (const h of G.shelters) {
+        if (dist2(h.x, h.y, was.x, was.y) < 4) { h.x = land.x; h.y = land.y; }
+      }
+      moved.push({ was, now: { x: land.x, y: land.y } });
     }
     for (const s of G.shelters) {
       const foot = s.hut ? FOOT.hut : FOOT.shelter;
       if (footOnLand(s.x, s.y, foot)) continue;
-      const land = findFootNear(s.x, s.y, foot);
+      const was = { x: s.x, y: s.y };
+      const land = findFootNear(s.x, s.y, foot, s.hut ? 'hut' : 'shelter', s);
       s.x = land.x; s.y = land.y;
+      moved.push({ was, now: { x: land.x, y: land.y } });
+    }
+    // home goes with the roof it was, not to some other corner of the yard
+    for (const m of moved) {
+      if (G.home && dist2(G.home.x, G.home.y, m.was.x, m.was.y) < 4) G.home = { x: m.now.x, y: m.now.y };
     }
     if (G.home && !footOnLand(G.home.x, G.home.y, 30)) {
-      G.home = findFootNear(G.home.x, G.home.y, 30);
+      G.home = findFootNear(G.home.x, G.home.y, 30, 'hut');
     }
     G.onIslet = !!data.onIslet;
     G.seenIslet = !!data.seenIslet;

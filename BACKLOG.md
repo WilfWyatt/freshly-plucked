@@ -72,7 +72,10 @@
   granary could stand with its base out over the pool while its anchor was dry.
   Everything wide now needs dry land under its whole base before it is put
   down. A run saved with a wet-footed building moves it onto the shore when it
-  loads.
+  loads, and the move keeps the yard: the new spot has the same spacing from the
+  other buildings, the trees and the beds, the roof and its shelter move as one
+  piece, and it stays a short walk from the fire. A home that was that roof goes
+  with it.
 
 ## Still open
 
