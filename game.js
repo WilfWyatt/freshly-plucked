@@ -4927,27 +4927,116 @@
     ctx.restore();
   }
 
+  // a stable number per cell, so the ground does not crawl as the camera moves.
+  // Two builds of the same cell always get the same offset and the same grit.
+  function cellNoise(ix, iy, salt) {
+    let h = (ix * 374761393 + iy * 668265263 + salt * 1442695041) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
   // the ground he keeps crossing, worn pale by the crossing. He walks it because
   // it is there, and it is quicker because he walks it.
+  //
+  // A pad per grid cell read as a row of stamps, so the worn cells are joined
+  // into chains and stroked as one line each: a chain has a direction, which is
+  // what makes the ground look like a path and not a spill. Dirt at the edge,
+  // packed pale in the middle, a little grit where the wear is deep.
   function drawWear() {
-    ctx.save();
+    const cells = [];
     for (const k in G.wear) {
       const w = G.wear[k];
-      if (w < 0.16) continue;
+      if (w < 0.14) continue;
       const parts = k.split(',');
-      const x = (Number(parts[0]) + 0.5) * WEAR_CELL;
-      const y = (Number(parts[1]) + 0.5) * WEAR_CELL;
-      if (!inView(x, y, 50)) continue;
-      const a = Math.min(0.22, 0.04 + w * 0.17);
-      ctx.fillStyle = 'rgba(138, 108, 68, ' + a.toFixed(3) + ')';
+      const ix = Number(parts[0]), iy = Number(parts[1]);
+      const x = (ix + 0.5) * WEAR_CELL, y = (iy + 0.5) * WEAR_CELL;
+      if (!inView(x, y, 90)) continue;
+      cells.push({ ix: ix, iy: iy, x: x, y: y, w: w });
+    }
+    if (!cells.length) return;
+
+    const at = new Map();
+    for (const c of cells) at.set(c.ix + ',' + c.iy, c);
+    const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const used = new Set();
+    const ends = [];
+    const free = [];
+    for (const c of cells) {
+      let n = 0;
+      for (const d of DIRS) if (at.has((c.ix + d[0]) + ',' + (c.iy + d[1]))) n++;
+      (n <= 1 ? ends : free).push(c);
+    }
+
+    // follow a line from one end of it, always taking the least turn, so the
+    // chain runs the way his feet did instead of zigzagging across the band
+    const walk = (start) => {
+      const chain = [start];
+      used.add(start.ix + ',' + start.iy);
+      let prev = null, cur = start;
+      for (;;) {
+        let next = null, best = -2;
+        for (const d of DIRS) {
+          const n = at.get((cur.ix + d[0]) + ',' + (cur.iy + d[1]));
+          if (!n || used.has(n.ix + ',' + n.iy)) continue;
+          let score = 0;
+          if (prev) {
+            const ax = cur.x - prev.x, ay = cur.y - prev.y;
+            const bx = n.x - cur.x, by = n.y - cur.y;
+            const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
+            score = (ax * bx + ay * by) / (la * lb);
+          }
+          if (score > best) { best = score; next = n; }
+        }
+        if (!next) break;
+        used.add(next.ix + ',' + next.iy);
+        chain.push(next);
+        prev = cur; cur = next;
+      }
+      return chain;
+    };
+    const chains = [];
+    for (const c of ends) if (!used.has(c.ix + ',' + c.iy)) chains.push(walk(c));
+    for (const c of free) if (!used.has(c.ix + ',' + c.iy)) chains.push(walk(c));
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const ch of chains) {
+      let wsum = 0;
+      for (const c of ch) wsum += c.w;
+      const w = wsum / ch.length;
+      const jx = (cellNoise(ch[0].ix, ch[0].iy, 3) - 0.5) * 9;
+      const jy = (cellNoise(ch[0].ix, ch[0].iy, 7) - 0.5) * 9;
       ctx.beginPath();
-      ctx.ellipse(x, y, 27 + w * 7, 19 + w * 5, 0, 0, TAU);
-      ctx.fill();
-      if (w > 0.55) {
-        // the middle of a path gets packed and pale
-        ctx.fillStyle = 'rgba(120, 93, 58, ' + (0.06 * w).toFixed(3) + ')';
+      for (let i = 0; i < ch.length; i++) {
+        const x = ch[i].x + jx, y = ch[i].y + jy;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      if (ch.length === 1) ctx.lineTo(ch[0].x + jx + 0.01, ch[0].y + jy);
+      // trodden dirt: soft, wide, and never quite straight
+      ctx.strokeStyle = 'rgba(122, 100, 66, ' + (0.06 + w * 0.12).toFixed(3) + ')';
+      ctx.lineWidth = 23 + w * 13;
+      ctx.stroke();
+      if (w > 0.3) {
+        // walked flat in the middle: the pale line a path actually has
+        ctx.strokeStyle = 'rgba(214, 196, 150, ' + (0.045 + w * 0.115).toFixed(3) + ')';
+        ctx.lineWidth = 8 + w * 9;
+        ctx.stroke();
+      }
+    }
+    // grit: two specks at most per worn cell, from the cell's own number
+    for (const c of cells) {
+      if (c.w < 0.3) continue;
+      const n = c.w > 0.62 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const r1 = cellNoise(c.ix, c.iy, 11 + i);
+        const r2 = cellNoise(c.ix, c.iy, 19 + i);
+        const r3 = cellNoise(c.ix, c.iy, 23 + i);
+        const x = c.x + (r1 - 0.5) * 34, y = c.y + (r2 - 0.5) * 26;
+        ctx.fillStyle = r3 > 0.55 ? 'rgba(96, 78, 52, 0.2)' : 'rgba(228, 212, 170, 0.26)';
         ctx.beginPath();
-        ctx.ellipse(x, y, 11 + w * 4, 6 + w * 3, 0, 0, TAU);
+        ctx.ellipse(x, y, 1.5 + r1 * 1.5, 1 + r2 * 0.9, r1 * 3, 0, TAU);
         ctx.fill();
       }
     }

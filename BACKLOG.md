@@ -26,6 +26,15 @@
 
 ### Fixed while testing
 
+- **A worn path looks like a path.** The ground wore in 44 px squares and each
+  square drew one flat pad, so the grass was stamped with a row of soft dots
+  that never joined. The worn squares now chain into lines, and each line is
+  stroked twice: a soft dirt shoulder and a pale packed middle. The line follows
+  the way his feet went instead of the grid, so it turns like a path turns, a
+  little grit sits where the wear is deep, and every square gets a small fixed
+  offset from its own number so the grid rhythm does not show. The make-up does
+  not creep as the camera moves, no data changed, and a saved run shows its
+  paths again when it loads.
 - **The sound stops when the page is put away.** A hidden tab used to keep the
   wind and the sea running. The audio is now shut down while the page is hidden
   and started again when it comes back.
