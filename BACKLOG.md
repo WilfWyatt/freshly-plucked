@@ -38,7 +38,11 @@
   fire, the separate pale lines stacked into tiger stripes. The dirt and the
   pale now go into two solid masks that merge where they touch, so a bunch of
   tracks reads as one broad trodden band and a trail on its own keeps its pale
-  middle.
+  middle. On the bare beach the pale mask read as a cloud of light sand, and the
+  44 px cells showed as a staircase with straight sides. Sand now gets no pale
+  mask at all: the band there is drawn as a curve through the cells, a lumpy pad
+  on each cell for a wandering rim, and a darker packed core, with more grit in
+  the tone of wet and dry grains. Grass paths are drawn as before.
 - **The sound stops when the page is put away.** A hidden tab used to keep the
   wind and the sea running. The audio is now shut down while the page is hidden
   and started again when it comes back.

@@ -4962,7 +4962,9 @@
       const ix = Number(parts[0]), iy = Number(parts[1]);
       const x = (ix + 0.5) * WEAR_CELL, y = (iy + 0.5) * WEAR_CELL;
       if (!inView(x, y, 90)) continue;
-      cells.push({ ix: ix, iy: iy, x: x, y: y, w: w });
+      // beach sand is bare and pale already, so the packing there is darker and
+      // speckled instead of pale. On bare sand a pale band reads as a cloud.
+      cells.push({ ix: ix, iy: iy, x: x, y: y, w: w, sand: terrainAt(x, y) === 'sand' });
     }
     if (!cells.length) return;
 
@@ -5028,10 +5030,12 @@
     pale.c.strokeStyle = '#c9b184';
     pale.c.lineCap = 'round';
     pale.c.lineJoin = 'round';
+    const GRASS_DIRT = '#7a6442', SAND_DIRT = '#7c6945', SAND_CORE = '#6a583a';
     for (const ch of chains) {
-      let wsum = 0, nsum = 0;
-      for (const c of ch) { wsum += c.w; nsum += c.n; }
+      let wsum = 0, nsum = 0, ssum = 0;
+      for (const c of ch) { wsum += c.w; nsum += c.n; if (c.sand) ssum++; }
       const w = wsum / ch.length;
+      const onSand = ssum * 2 > ch.length;
       // how many worn cells sit against each cell of this chain. A trail on its
       // own has two: the way in and the way out. A gang of tracks has more, and
       // two tracks that run 44 px apart must be drawn wider than 44 px, or the
@@ -5041,19 +5045,56 @@
       const spread = crowded ? Math.min(20, 8 + (alone - 2.7) * 14) : 0;
       const jx = (cellNoise(ch[0].ix, ch[0].iy, 3) - 0.5) * 9;
       const jy = (cellNoise(ch[0].ix, ch[0].iy, 7) - 0.5) * 9;
-      dirt.c.beginPath();
-      for (let i = 0; i < ch.length; i++) {
-        const x = sx(ch[i].x + jx), y = sy(ch[i].y + jy);
-        if (i === 0) dirt.c.moveTo(x, y);
-        else dirt.c.lineTo(x, y);
+      if (onSand) {
+        // Bare sand shows every edge, so the cell grid shows too: a stroke from
+        // cell to cell comes out as a staircase with straight sides, and one
+        // smooth stroke over it reads as a soft tan cloud. So the line is drawn
+        // as a curve through the cells, with a lumpy pad on each cell and a
+        // darker packed core down the middle. The rim then wanders like trodden
+        // sand, and the mottling and grains below give it something to be.
+        const pts = ch.map((p) => [sx(p.x + jx), sy(p.y + jy)]);
+        const curve = (c2) => {
+          c2.beginPath();
+          if (pts.length < 2) return;
+          c2.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length - 1; i++) {
+            c2.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+          }
+          const last = pts[pts.length - 1];
+          c2.lineTo(last[0], last[1]);
+        };
+        dirt.c.strokeStyle = SAND_DIRT;
+        dirt.c.fillStyle = SAND_DIRT;
+        dirt.c.lineWidth = (20 + w * 11) * WEAR_MASK;
+        curve(dirt.c); dirt.c.stroke();
+        if (pts.length === 1) { dirt.c.beginPath(); dirt.c.arc(pts[0][0], pts[0][1], dirt.c.lineWidth / 2, 0, TAU); dirt.c.fill(); }
+        for (const p of ch) {
+          const r1 = cellNoise(p.ix, p.iy, 41), r2 = cellNoise(p.ix, p.iy, 43);
+          const rr = WEAR_CELL * (0.28 + p.w * 0.12) * (0.8 + r1 * 0.45) * WEAR_MASK;
+          dirt.c.beginPath();
+          dirt.c.ellipse(sx(p.x + jx + (r1 - 0.5) * 11), sy(p.y + jy + (r2 - 0.5) * 9), rr * 1.25, rr, r1 * 3, 0, TAU);
+          dirt.c.fill();
+        }
+        dirt.c.strokeStyle = SAND_CORE;
+        dirt.c.lineWidth = (9 + w * 7) * WEAR_MASK;
+        curve(dirt.c); dirt.c.stroke();
+      } else {
+        dirt.c.strokeStyle = GRASS_DIRT;
+        dirt.c.beginPath();
+        for (let i = 0; i < ch.length; i++) {
+          const x = sx(ch[i].x + jx), y = sy(ch[i].y + jy);
+          if (i === 0) dirt.c.moveTo(x, y);
+          else dirt.c.lineTo(x, y);
+        }
+        if (ch.length === 1) dirt.c.lineTo(sx(ch[0].x + jx) + 0.01, sy(ch[0].y + jy));
+        dirt.c.lineWidth = (23 + w * 13 + spread) * WEAR_MASK;
+        dirt.c.stroke();
       }
-      if (ch.length === 1) dirt.c.lineTo(sx(ch[0].x + jx) + 0.01, sy(ch[0].y + jy));
-      dirt.c.lineWidth = (23 + w * 13 + spread) * WEAR_MASK;
-      dirt.c.stroke();
       // A trail that keeps to itself keeps its pale middle line: that is what
       // reads as a path. A bunch of tracks has no one middle, so it gets patches
-      // below instead of a row of pale lines.
-      if (w > 0.3 && !crowded) {
+      // below instead of a row of pale lines. Sand gets neither: the band there
+      // is packed and dark, and the grit below gives it its texture.
+      if (w > 0.3 && !crowded && !onSand) {
         pale.c.beginPath();
         for (let i = 0; i < ch.length; i++) {
           const x = sx(ch[i].x + jx), y = sy(ch[i].y + jy);
@@ -5069,7 +5110,7 @@
     // touching ones join into one flat area. Stacking their alpha is what made
     // the stripes, and the size of each patch carries the depth of the wear.
     for (const c of cells) {
-      if (c.n < 3 || c.w < 0.36) continue;
+      if (c.sand || c.n < 3 || c.w < 0.36) continue;
       const jx = (cellNoise(c.ix, c.iy, 31) - 0.5) * 10;
       const jy = (cellNoise(c.ix, c.iy, 37) - 0.5) * 10;
       const r = WEAR_CELL * (0.46 + c.w * 0.22) * WEAR_MASK;
@@ -5090,15 +5131,18 @@
     // grit: two specks at most per worn cell, from the cell's own number
     for (const c of cells) {
       if (c.w < 0.3) continue;
-      const n = c.w > 0.62 ? 2 : 1;
+      // sand is bare, so it needs more specks than grass to look trodden: wet
+      // grains turned up dark, dry grains kicked loose and pale
+      const n = c.sand ? (c.w > 0.55 ? 3 : 2) : (c.w > 0.62 ? 2 : 1);
       for (let i = 0; i < n; i++) {
         const r1 = cellNoise(c.ix, c.iy, 11 + i);
         const r2 = cellNoise(c.ix, c.iy, 19 + i);
         const r3 = cellNoise(c.ix, c.iy, 23 + i);
-        const x = c.x + (r1 - 0.5) * 34, y = c.y + (r2 - 0.5) * 26;
-        ctx.fillStyle = r3 > 0.55 ? 'rgba(96, 78, 52, 0.2)' : 'rgba(228, 212, 170, 0.26)';
+        const x = c.x + (r1 - 0.5) * (c.sand ? 38 : 34), y = c.y + (r2 - 0.5) * (c.sand ? 30 : 26);
+        if (c.sand) ctx.fillStyle = r3 > 0.45 ? 'rgba(96, 78, 48, 0.32)' : 'rgba(240, 226, 188, 0.34)';
+        else ctx.fillStyle = r3 > 0.55 ? 'rgba(96, 78, 52, 0.2)' : 'rgba(228, 212, 170, 0.26)';
         ctx.beginPath();
-        ctx.ellipse(x, y, 1.5 + r1 * 1.5, 1 + r2 * 0.9, r1 * 3, 0, TAU);
+        ctx.ellipse(x, y, (c.sand ? 1.6 : 1.5) + r1 * 1.5, (c.sand ? 1.1 : 1) + r2 * 0.95, r1 * 3, 0, TAU);
         ctx.fill();
       }
     }
