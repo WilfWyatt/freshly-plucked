@@ -321,6 +321,24 @@
         },
       },
     },
+    sea: {
+      insight: 'sea',
+      start: 'wall',
+      claims: {
+        wall: {
+          text: 'the sea is a wall. It is the end of the island, and there is nothing past it.',
+          sure: 0.6,
+        },
+        open: {
+          text: 'the water goes past the island. There is another edge out there somewhere.',
+          sure: 0.5,
+        },
+        sea: {
+          text: 'the water is not a wall. It is a road with no marks on it.',
+          sure: 0.9,
+        },
+      },
+    },
   };
 
   // ---------------------------------------------------------------- feelings
@@ -2567,15 +2585,21 @@
       const was = w.kind;
       w.prev = was;
       w.kind = roll < 0.44 ? 'clear' : roll < 0.7 ? 'cloud' : roll < 0.91 ? 'rain' : 'storm';
+      // he remembers the grey. A rain that came sooner than a day after a grey
+      // sky still came from that sky, and not out of the ground.
+      if (w.kind === 'cloud') w.greyAt = G.time;
       // the sky is a thing he can learn to read, and get wrong on the way
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
-          !G.learned.has('sky') && !indoorNow()) {
+          !G.learned.has('sky')) {
         const b = beliefOf('sky');
-        if (b.claim === 'sudden') {
+        // being caught in the first rain is what shakes him. The second lesson
+        // only needs him watching, and a man can watch from under his own roof.
+        if (b.claim === 'sudden' && !indoorNow()) {
           holdBelief('sky', 'ground');
           explainOnce('sky-ground', 'Where did it come from?', 'It was clear, and then it was not. He decides the island does this on its own, the way the spring comes up warm: it keeps its weather under the ground and lets it go when it is ready. There is no point watching a sky that does nothing until it is too late.', 'it keeps its own');
           think('it is the island. not the sky.');
-        } else if (b.claim === 'ground' && was === 'cloud') {
+        } else if (b.claim === 'ground' &&
+                   (was === 'cloud' || (w.greyAt && G.time - w.greyAt <= DAY))) {
           // the rain did not come from nowhere. It came after a grey sky, and he
           // was watching the wrong thing all along
           learn('sky');
@@ -2809,7 +2833,8 @@
         break;
 
       case 'fish':
-        if (G.tools.spear > 0) {
+        // a man who thinks a quick hand is enough does not reach for the point
+        if (G.tools.spear > 0 && !(beliefClaim('fish') === 'hands' && !G.learned.has('fish'))) {
           startAction(1.0, 'spearing', () => {
             useTool('spear');
             if (Math.random() < 0.78) {
@@ -2817,11 +2842,15 @@
               addItem('fish', 1);
               gathered('fish', 1);
               // the first fish is not taken by being quick. It is taken by
-              // reaching further than an arm does
-              if (!G.learned.has('fish') && beliefClaim('fish') === 'hands') {
-                holdBelief('fish', 'spear');
-                explainOnce('fish-spear', 'Not speed.', 'The fish was never too quick. His arm was too short. A point on a stick reaches where a hand stops.', 'the reach');
-                think('it was the reach.');
+              // reaching further than an arm does. One fish is enough to change
+              // his mind; the second is enough to make it an understanding.
+              if (!G.learned.has('fish')) {
+                if (beliefClaim('fish') === 'hands') holdBelief('fish', 'spear');
+                else if (beliefClaim('fish') === 'spear') {
+                  holdBelief('fish', 'fish');
+                  explainOnce('fish-spear', 'Not speed.', 'The fish was never too quick. His arm was too short. A point on a stick reaches where a hand stops.', 'the reach');
+                  think('it was the reach.');
+                }
               }
               learn('fish');
               burst(n.x, n.y, '#bfe6ea', 12, 70);
@@ -3698,8 +3727,11 @@
     if (G.learned.has('sky') && G.weather.kind === 'storm' && !G.onIslet && !indoorNow()) {
       const shelter = nearestShelter();
       if (shelter) {
+        // a roof is a roof. A hut is in the same list as the lean-to, and it
+        // keeps more of the weather off, so it is worth a longer walk.
         const d = dist2(p.x, p.y, shelter.x, shelter.y);
-        if (d > 200 * 200 && d < 1100 * 1100) {
+        const reach = shelter.hut ? 1500 : 1100;
+        if (d > 200 * 200 && d < reach * reach) {
           say('the sky said it was coming');
           return goToShelter(shelter);
         }
@@ -3750,6 +3782,20 @@
     // something he can lay his hands on but has never put together
     const unknown = unknownRecipe();
     if (unknown) { tryRecipe(unknown); return; }
+
+    // what he believes about the shallows decides what he does there. While he
+    // still thinks a quick hand is enough he tries the hand; once he knows it is
+    // the reach, he comes back with the point.
+    const fishClaim = beliefClaim('fish');
+    if (!G.learned.has('fish') && fishClaim && !night && !G.onIslet &&
+        (fishClaim !== 'spear' || (G.tools.spear || 0) > 0) &&
+        !(G.probes.fish && G.time < G.probes.fish)) {
+      const spot = nearestNodeOfType('fish', 1600);
+      if (spot) {
+        say(fishClaim === 'hands' ? 'trying his hand in the shallows' : 'trying the point in the shallows');
+        return goToNode(spot);
+      }
+    }
 
     // curiosity, mostly
     const strange = nearestNovel();
@@ -4035,11 +4081,28 @@
       G.spirit = clamp(G.spirit - dt * (G.weather.kind === 'storm' ? 0.3 : 0.09), 0, 100);
     }
 
-    // things he works out just by living here
-    if (!G.onIslet && terrainAt(G.player.x, G.player.y) === 'sand' && G.day >= 2 && !G.learned.has('sea')) {
-      learn('sea');
-      sitFor(6, 'looking out at the sea');
-      think('it goes on. it actually goes on.');
+    // things he works out just by living here. The sea is the last of the
+    // things he can be wrong about: first it is the edge of the world, then it
+    // is only water, and only then is it a road.
+    const onSand = !G.onIslet && terrainAt(G.player.x, G.player.y) === 'sand';
+    if (!G.onIslet && !G.learned.has('sea')) {
+      const sb = beliefOf('sea');
+      if (sb.claim === 'wall' && onSand && G.day >= 2) {
+        holdBelief('sea', 'open');
+        explainOnce('sea-open', 'It goes on.', 'He stands at the waterline and looks. The sea does not stop at the island. It goes on past it, to somewhere, and there is no edge he can see.', 'the water goes on');
+        sitFor(6, 'looking out at the sea');
+        think('it goes on. it actually goes on.');
+      } else if (sb.claim === 'open' && G.day >= 3 && G.time - sb.formed > DAY &&
+                 (onSand || G.time - sb.formed > DAY * 2)) {
+        // he has looked at it before and thought about it since. What floats
+        // does not have to stop where the land does, and the sea is still there
+        // past every job he has, whether he is standing at it or not.
+        learn('sea');
+        feel('wonder', 9, 'the water goes somewhere');
+        explainOnce('sea-road', 'A road with no marks on it.', 'A log floats. A few bound together would hold him. The far side is not another world, only water that has not been crossed yet. He does not need a wall taken down. He needs something that floats.', 'the crossing');
+        if (onSand) sitFor(7, 'looking out at the far water');
+        think('the sea is a road.');
+      }
     }
     if (hasBuild('hut') && night && G.spirit < 74 && !G.learned.has('comfort')) learn('comfort');
     if (hasBuild('boat') && !G.learned.has('sail') && G.weather.wind > 0.55) learn('sail');
@@ -7892,7 +7955,7 @@
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
         fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
-        shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed })),
+        shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed, hut: !!s.hut })),
         crabFriend: !!(G.crab && G.crab.friend),
         structures: G.structures.map((s) => ({
           type: s.type, x: s.x, y: s.y, seed: s.seed,

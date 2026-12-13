@@ -2,6 +2,30 @@
 
 ## Done in this pass
 
+- **A squall sends him in under any roof.** The sky rule reads the shelter list,
+  and a hut stands in that list with a lean-to. But a hut was saved without its
+  flag, so a reloaded hut came back as a lean-to, and the walk was sized for a
+  lean-to (1100 px). A hut now keeps its flag in the save, and he will walk
+  further for it: 1500 px. A lean-to at 1300 px still does not call him in; a
+  hut at the same distance does.
+- **The beliefs arrive in a long run.** Timed over unforced runs of 15 to 43
+  days, before tuning: the fish claim moved within a day (a hand is not
+  enough), but the understanding came on day 11, day 17 and day 19, and once it
+  did not come at all before day 43. The sky claim moved on day 2 and day 9, and
+  the understanding came on day 8, 9 and 12. So both were tuned. At the
+  shallows his belief now drives him: while he thinks a quick hand is enough he
+  tries the hand, and once he knows it is the reach he comes back with the
+  point. The sky's second step accepts a rain that came within a day of a grey
+  sky, and he no longer has to be out in it to join the two. After that, the
+  fish understanding came on day 3, 7 and 8; the sky understanding came on day
+  4, 12 and 14, a day or so after the first rain caught him.
+- **A belief about the sea.** He starts sure the sea is a wall. The first time
+  he stands on a beach from day 2 he sees it go on past the island, and the wall
+  becomes only water; a look on a later day, after he has thought about it,
+  makes it a road with no marks on it. That is the understanding that opens the
+  dock, so the sea is now the last of the things he can be wrong about, and the
+  stone waits behind a belief he has to change. In unforced runs the wall fell
+  on day 4 and the crossing came on day 6 or 7, with the dock straight after.
 - **He can be wrong about fish, and about the sky.** Beliefs used to stop at
   ground, fire and roof. At the shallows he now believes a quick hand is enough;
   the first fish, taken with a spear, shows him it was the reach, and the second
@@ -111,49 +135,44 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **A belief about the sea.** Fish and the sky can be believed wrong now; the
-   sea cannot. He could hold "the water is a wall" until the islet is close
-   enough to want it, or "a boat is for other people" until a log floats. This is
-   the heart of the game, and the last of the five is the one the stone waits
-   behind. (medium)
-2. **The journal keeps the ideas he gave up.** When he changes his mind, the old
+1. **The journal keeps the ideas he gave up.** When he changes his mind, the old
    claim stays in the journal, struck through, with the day he dropped it. The
    watcher then sees him learn, not only a popup that goes away. The ending could
    quote one of them back. (small)
-3. **Weather that changes what he can do.** Fog thick enough to lose the path, a
+2. **Weather that changes what he can do.** Fog thick enough to lose the path, a
    wind that puts a fire out, rain that fills the well. Today weather changes
    how a place feels, not what he can do there. (medium)
-4. **A season that turns.** Low tide opens a sandbar to the far shore for part
+3. **A season that turns.** Low tide opens a sandbar to the far shore for part
    of the day. Bushes carry fruit and then go bare. A dry spell pulls the pool
    edge back. Long runs stop repeating, and a find can happen because the day is
    right. (large)
-5. **The far shore has something on it.** He can cross to the islet, and the
+4. **The far shore has something on it.** He can cross to the islet, and the
    islet is only awe and fear. One thing left by the other sailor gives that trip
    a reason. He still finds it by turning up. (small)
-6. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
+5. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
    came, grit blown into the lee of a hut. The ground would show the last few
    days, the way the paths do. (medium)
-7. **Old paths fade.** Worn ground only grows today, so after many days every
+6. **Old paths fade.** Worn ground only grows today, so after many days every
    route is packed and a path says nothing about where he goes now. Let the wear
    sink back slowly where he stops walking. (small)
-8. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
+7. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
    line where he means to go next. (small)
-9. **More places stop him.** He sits at the stone, the far shore and a find. Add
+8. **More places stop him.** He sits at the stone, the far shore and a find. Add
    a sunset over water, the first rain heard from under a roof, and the standing
    stones at first light. The rule is there; it needs more moments. (small)
-10. **He reads his own map.** One evening he looks at the shape he has walked
+9. **He reads his own map.** One evening he looks at the shape he has walked
     and it changes his plan: he has been going round the same hill, or the water
     is closer than he thought. The map becomes part of his head, not only the
     watcher's screen. (medium)
-11. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+10. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
     small sound for each step would put him in the place more than the wind
     does. (small)
-12. **The crab pays him back.** Kindness is one insight and then a crab that
+11. **The crab pays him back.** Kindness is one insight and then a crab that
     follows. Let it bring him a shell, or sit with him, or meet him on the far
     shore. (small)
-13. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+12. **A sail that never lands.** Once in a long run, a boat on the horizon. It
     does not come closer and he cannot call it. It makes the sea a road with
     someone else on it, and it gives his signal fire something to mean. (small)
-14. **Each run has a different shape.** The character changes every run; the
+13. **Each run has a different shape.** The character changes every run; the
     island does not. Vary the shore he lands on, the place of the stone, and
     which of the finds exist. (medium)
