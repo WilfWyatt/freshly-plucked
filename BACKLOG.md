@@ -97,9 +97,54 @@
   piece, and it stays a short walk from the fire. A home that was that roof goes
   with it.
 
-## Still open
+## Follow-ups, ranked
 
-- Weather that changes what he can do, not only how a place feels: a fog thick
-  enough to lose the path, a wind that puts a fire out, rain that fills the well.
-- The map could carry his own marks: a crossed-out bed, a remembered spring, a
-  line where he means to go next.
+Ranked by how much more alive the island feels, and how much more of it is his.
+None of these are started. Small means a short job; large means a new system.
+
+1. **Beliefs for more of the island.** Only ground, fire and roof can be believed
+   wrong today. Fish, weather and the sea are the next three. He could hold "a
+   raw fish is food" until it turns his stomach, or "rain comes without
+   warning" until he starts watching the sky. This is the heart of the game and
+   it stops after three things. (medium)
+2. **The journal keeps the ideas he gave up.** When he changes his mind, the old
+   claim stays in the journal, struck through, with the day he dropped it. The
+   watcher then sees him learn, not only a popup that goes away. The ending could
+   quote one of them back. (small)
+3. **Weather that changes what he can do.** Fog thick enough to lose the path, a
+   wind that puts a fire out, rain that fills the well. Today weather changes
+   how a place feels, not what he can do there. (medium)
+4. **A season that turns.** Low tide opens a sandbar to the far shore for part
+   of the day. Bushes carry fruit and then go bare. A dry spell pulls the pool
+   edge back. Long runs stop repeating, and a find can happen because the day is
+   right. (large)
+5. **The far shore has something on it.** He can cross to the islet, and the
+   islet is only awe and fear. One thing left by the other sailor gives that trip
+   a reason. He still finds it by turning up. (small)
+6. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
+   came, grit blown into the lee of a hut. The ground would show the last few
+   days, the way the paths do. (medium)
+7. **Old paths fade.** Worn ground only grows today, so after many days every
+   route is packed and a path says nothing about where he goes now. Let the wear
+   sink back slowly where he stops walking. (small)
+8. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
+   line where he means to go next. (small)
+9. **More places stop him.** He sits at the stone, the far shore and a find. Add
+   a sunset over water, the first rain heard from under a roof, and the standing
+   stones at first light. The rule is there; it needs more moments. (small)
+10. **He reads his own map.** One evening he looks at the shape he has walked
+    and it changes his plan: he has been going round the same hill, or the water
+    is closer than he thought. The map becomes part of his head, not only the
+    watcher's screen. (medium)
+11. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+    small sound for each step would put him in the place more than the wind
+    does. (small)
+12. **The crab pays him back.** Kindness is one insight and then a crab that
+    follows. Let it bring him a shell, or sit with him, or meet him on the far
+    shore. (small)
+13. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+    does not come closer and he cannot call it. It makes the sea a road with
+    someone else on it, and it gives his signal fire something to mean. (small)
+14. **Each run has a different shape.** The character changes every run; the
+    island does not. Vary the shore he lands on, the place of the stone, and
+    which of the finds exist. (medium)
