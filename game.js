@@ -171,6 +171,7 @@
     { id: 'bones',     ch: 'island', title: 'Something enormous', text: 'A rib cage taller than he is, half out of the sand. He is not the first thing to live here.' },
     { id: 'wreck',     ch: 'island', title: 'Someone else',      text: 'A boat, broken and half-swallowed by sand. Whoever sailed it did not stay.' },
     { id: 'stones',    ch: 'island', title: 'A ring of stones',  text: 'Stones stood on their ends in a circle, by hands that were not his. The island has been thought about before.' },
+    { id: 'sky',       ch: 'island', title: 'The sky',          text: 'The sky says what is coming before it happens. Cloud first, then wind, then rain.' },
   ];
 
   // an idea that arrives a little after the understanding does
@@ -221,6 +222,7 @@
     bones: 'he is not the first thing to live here.',
     wreck: 'someone else was alone here too.',
     stones: 'the island has been thought about before.',
+    sky: 'the sky says it first.',
   };
 
   // ---------------------------------------------------------------- beliefs
@@ -279,6 +281,42 @@
         },
         roof: {
           text: 'a roof is a thing he builds, not a thing he finds.',
+          sure: 0.9,
+        },
+      },
+    },
+    fish: {
+      insight: 'fish',
+      start: 'hands',
+      claims: {
+        hands: {
+          text: 'the shallows are thick with fish. A quick hand could take one.',
+          sure: 0.58,
+        },
+        spear: {
+          text: 'he is not slow. He is too short. It is the reach that is missing.',
+          sure: 0.5,
+        },
+        fish: {
+          text: 'the fish hold in the shallows, and a point reaches them where a hand cannot.',
+          sure: 0.9,
+        },
+      },
+    },
+    sky: {
+      insight: 'sky',
+      start: 'sudden',
+      claims: {
+        sudden: {
+          text: 'weather comes out of nowhere. There is no warning and no pattern to it.',
+          sure: 0.6,
+        },
+        ground: {
+          text: 'the island makes its own weather. It keeps it under the ground and lets it go when it is ready.',
+          sure: 0.46,
+        },
+        sky: {
+          text: 'the sky tells him first. Cloud, then wind, then rain.',
           sure: 0.9,
         },
       },
@@ -2527,7 +2565,24 @@
       w.next = mr(80, 170);
       const roll = Math.random();
       const was = w.kind;
+      w.prev = was;
       w.kind = roll < 0.44 ? 'clear' : roll < 0.7 ? 'cloud' : roll < 0.91 ? 'rain' : 'storm';
+      // the sky is a thing he can learn to read, and get wrong on the way
+      if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
+          !G.learned.has('sky') && !indoorNow()) {
+        const b = beliefOf('sky');
+        if (b.claim === 'sudden') {
+          holdBelief('sky', 'ground');
+          explainOnce('sky-ground', 'Where did it come from?', 'It was clear, and then it was not. He decides the island does this on its own, the way the spring comes up warm: it keeps its weather under the ground and lets it go when it is ready. There is no point watching a sky that does nothing until it is too late.', 'it keeps its own');
+          think('it is the island. not the sky.');
+        } else if (b.claim === 'ground' && was === 'cloud') {
+          // the rain did not come from nowhere. It came after a grey sky, and he
+          // was watching the wrong thing all along
+          learn('sky');
+          feel('wonder', 8, 'the sky');
+          think('the cloud came first. it always does.');
+        }
+      }
       if (w.kind !== was && w.kind === 'storm') {
         explainOnce('squall', 'A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.', 'a squall');
       }
@@ -2761,6 +2816,13 @@
               if (!makeRoom('fish')) return;
               addItem('fish', 1);
               gathered('fish', 1);
+              // the first fish is not taken by being quick. It is taken by
+              // reaching further than an arm does
+              if (!G.learned.has('fish') && beliefClaim('fish') === 'hands') {
+                holdBelief('fish', 'spear');
+                explainOnce('fish-spear', 'Not speed.', 'The fish was never too quick. His arm was too short. A point on a stick reaches where a hand stops.', 'the reach');
+                think('it was the reach.');
+              }
               learn('fish');
               burst(n.x, n.y, '#bfe6ea', 12, 70);
               n.uses -= 1;
@@ -2772,6 +2834,7 @@
           });
         } else {
           G.probes.fish = G.time + 110;
+          if (!G.learned.has('fish') && beliefClaim('fish') === 'hands') holdBelief('fish', 'spear');
           explainOnce('fishless', 'Something moves under the surface.', 'A hand is not a spear. He will need to make one.');
         }
         break;
@@ -3629,6 +3692,18 @@
         return;
       }
       if (G.spirit < 30 && !G.cold) { say('he can barely keep his eyes open'); sleep(); G.autoPause = 1.2; return; }
+    }
+
+    // once he knows what the sky means, a squall is a thing he can get out of
+    if (G.learned.has('sky') && G.weather.kind === 'storm' && !G.onIslet && !indoorNow()) {
+      const shelter = nearestShelter();
+      if (shelter) {
+        const d = dist2(p.x, p.y, shelter.x, shelter.y);
+        if (d > 200 * 200 && d < 1100 * 1100) {
+          say('the sky said it was coming');
+          return goToShelter(shelter);
+        }
+      }
     }
 
     // the far shore is a question he has not answered yet

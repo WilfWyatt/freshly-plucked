@@ -2,6 +2,15 @@
 
 ## Done in this pass
 
+- **He can be wrong about fish, and about the sky.** Beliefs used to stop at
+  ground, fire and roof. At the shallows he now believes a quick hand is enough;
+  the first fish, taken with a spear, shows him it was the reach, and the second
+  fish makes it an understanding. The weather has the same shape and is slower:
+  the first rain he is caught in makes him decide the island keeps its weather
+  under the ground and lets it go when it is ready, and only a rain that came
+  after a grey sky shows him the sky says it first. Both claims show in the
+  journal while they are still only claims, with how sure he is. Once he can
+  read the sky, a squall sends him in under a roof if one is close.
 - **The island has other lives on it.** Gulls on the shore, hares in the
   meadows, lizards on the high ground and frogs at the pool. None of them can be
   called, fed or followed. He meets them by turning up, and each kind says its
@@ -102,11 +111,11 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **Beliefs for more of the island.** Only ground, fire and roof can be believed
-   wrong today. Fish, weather and the sea are the next three. He could hold "a
-   raw fish is food" until it turns his stomach, or "rain comes without
-   warning" until he starts watching the sky. This is the heart of the game and
-   it stops after three things. (medium)
+1. **A belief about the sea.** Fish and the sky can be believed wrong now; the
+   sea cannot. He could hold "the water is a wall" until the islet is close
+   enough to want it, or "a boat is for other people" until a log floats. This is
+   the heart of the game, and the last of the five is the one the stone waits
+   behind. (medium)
 2. **The journal keeps the ideas he gave up.** When he changes his mind, the old
    claim stays in the journal, struck through, with the day he dropped it. The
    watcher then sees him learn, not only a popup that goes away. The ending could
