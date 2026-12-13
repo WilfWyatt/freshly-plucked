@@ -5063,21 +5063,29 @@
           const last = pts[pts.length - 1];
           c2.lineTo(last[0], last[1]);
         };
+        // Two tracks 44 px apart are one cell apart, so the chain doubles back
+        // and the two passes come out as two stripes with bare sand between
+        // them. When the tracks bunch, the band is widened by one cell so the
+        // passes overlap, and the pads grow to meet, so the gap fills in.
+        const wide = crowded ? WEAR_CELL : 0;
         dirt.c.strokeStyle = SAND_DIRT;
         dirt.c.fillStyle = SAND_DIRT;
-        dirt.c.lineWidth = (20 + w * 11) * WEAR_MASK;
+        dirt.c.lineWidth = (20 + w * 11 + wide) * WEAR_MASK;
         curve(dirt.c); dirt.c.stroke();
         if (pts.length === 1) { dirt.c.beginPath(); dirt.c.arc(pts[0][0], pts[0][1], dirt.c.lineWidth / 2, 0, TAU); dirt.c.fill(); }
         for (const p of ch) {
           const r1 = cellNoise(p.ix, p.iy, 41), r2 = cellNoise(p.ix, p.iy, 43);
-          const rr = WEAR_CELL * (0.28 + p.w * 0.12) * (0.8 + r1 * 0.45) * WEAR_MASK;
+          const rr = WEAR_CELL * (crowded ? 0.5 + p.w * 0.1 : 0.28 + p.w * 0.12) * (0.8 + r1 * 0.45) * WEAR_MASK;
           dirt.c.beginPath();
           dirt.c.ellipse(sx(p.x + jx + (r1 - 0.5) * 11), sy(p.y + jy + (r2 - 0.5) * 9), rr * 1.25, rr, r1 * 3, 0, TAU);
           dirt.c.fill();
         }
-        dirt.c.strokeStyle = SAND_CORE;
-        dirt.c.lineWidth = (9 + w * 7) * WEAR_MASK;
-        curve(dirt.c); dirt.c.stroke();
+        // a bunch of tracks has no one packed middle, so no dark core there
+        if (!crowded) {
+          dirt.c.strokeStyle = SAND_CORE;
+          dirt.c.lineWidth = (9 + w * 7) * WEAR_MASK;
+          curve(dirt.c); dirt.c.stroke();
+        }
       } else {
         dirt.c.strokeStyle = GRASS_DIRT;
         dirt.c.beginPath();

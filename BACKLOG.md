@@ -42,7 +42,10 @@
   44 px cells showed as a staircase with straight sides. Sand now gets no pale
   mask at all: the band there is drawn as a curve through the cells, a lumpy pad
   on each cell for a wandering rim, and a darker packed core, with more grit in
-  the tone of wet and dry grains. Grass paths are drawn as before.
+  the tone of wet and dry grains. Two beach tracks one cell apart (44 px) came
+  out as two stripes with bare sand between them, so a bunch of tracks on sand
+  is now drawn one cell wider with bigger pads and no dark core, and the two
+  passes merge into one trodden band. Grass paths are drawn as before.
 - **The sound stops when the page is put away.** A hidden tab used to keep the
   wind and the sea running. The audio is now shut down while the page is hidden
   and started again when it comes back.
