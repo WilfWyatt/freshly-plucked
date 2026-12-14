@@ -171,6 +171,7 @@
     { id: 'bones',     ch: 'island', title: 'Something enormous', text: 'A rib cage taller than he is, half out of the sand. He is not the first thing to live here.' },
     { id: 'wreck',     ch: 'island', title: 'Someone else',      text: 'A boat, broken and half-swallowed by sand. Whoever sailed it did not stay.' },
     { id: 'stones',    ch: 'island', title: 'A ring of stones',  text: 'Stones stood on their ends in a circle, by hands that were not his. The island has been thought about before.' },
+    { id: 'marks',     ch: 'island', title: 'Marks in the wood', text: 'A post on the far shore, cut with marks in groups of five. Someone counted his days here, and stopped. He is not the first to count days on this water.' },
     { id: 'sky',       ch: 'island', title: 'The sky',          text: 'The sky says what is coming before it happens. Cloud first, then wind, then rain.' },
   ];
 
@@ -222,6 +223,7 @@
     bones: 'he is not the first thing to live here.',
     wreck: 'someone else was alone here too.',
     stones: 'the island has been thought about before.',
+    marks: 'he counted his days here too.',
     sky: 'the sky says it first.',
   };
 
@@ -379,6 +381,7 @@
     bones:    { insight: 'bones',    label: 'the white bones',   cue: 96, find: true },
     wreck:    { insight: 'wreck',    label: 'the broken boat',   cue: 88, find: true },
     stones:   { insight: 'stones',   label: 'the standing stones', cue: 104, find: true },
+    marks:    { insight: 'marks',    label: 'the cut post',       cue: 44, find: true },
   };
 
   const RECIPES = [
@@ -444,6 +447,7 @@
     wear: {},
     monoAwed: false,
     isletAwed: false,
+    isletMark: false,
     fearSaid: 0,
     nodes: [],
     fires: [],
@@ -673,6 +677,7 @@
       case 'bones':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 26, range: 104 });
       case 'wreck':    return Object.assign(base, { uses: 1, maxUses: 1, solid: 30, range: 104 });
       case 'stones':   return Object.assign(base, { uses: 999, maxUses: 999, solid: 30, range: 110 });
+      case 'marks':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 20, range: 96 });
       default:         return base;
     }
   }
@@ -943,6 +948,10 @@
 
     seedWilds();
 
+    // one thing was left on the far shore, and it was left by a man who is not
+    // here now. It goes in after the scatter, so nothing grows on top of it.
+    placeIsletMarks();
+
     // how much land there is to draw, so his map can say how far along it is
     G.landCells = 0;
     for (let y = 0; y < WORLD_H; y += 100) {
@@ -1027,6 +1036,43 @@
       const s = isletSpot(kind);
       if (s) G.nodes.push(makeNode(type, s.x, s.y));
     }
+  }
+
+  // The far shore has one landing, on the side that faces home, so a man who
+  // crosses twice comes ashore in the same place. He meets the thing the other
+  // sailor left because he turns up, and it is in sight from the water.
+  function isletLandSpot() {
+    const a = Math.atan2((CY - ISLET.y) / ISLET.ry, (CX - ISLET.x) / ISLET.rx);
+    return {
+      x: ISLET.x + Math.cos(a) * ISLET.rx * 0.92,
+      y: ISLET.y + Math.sin(a) * ISLET.ry * 0.92,
+    };
+  }
+
+  // Placed last, so an old run's node list keeps its order, and nudged to a
+  // spot with room to stand. Nobody sets out for it. He walks the far shore on
+  // his own business and it is there.
+  function placeIsletMarks() {
+    const land = isletLandSpot();
+    const inward = Math.atan2(land.y - ISLET.y, land.x - ISLET.x) + Math.PI;
+    // A short walk in from the water, and near enough to be inside the frame of
+    // a phone when he steps off the raft. Any spot that close is in view; the
+    // only thing to avoid is growing on top of it.
+    let fallback = null;
+    for (let i = 0; i < 120; i++) {
+      const b = inward + wr(-1.1, 1.1);
+      const d = wr(92, 128);
+      const x = land.x + Math.cos(b) * d;
+      const y = land.y + Math.sin(b) * d;
+      if (terrainAt(x, y) !== 'grass') continue;
+      if (!fallback) fallback = { x, y };
+      if (G.nodes.some((n) => dist2(x, y, n.x, n.y) < 46 * 46)) continue;
+      G.nodes.push(makeNode('marks', x, y));
+      return true;
+    }
+    const s = fallback || { x: land.x + Math.cos(inward) * 105, y: land.y + Math.sin(inward) * 105 };
+    G.nodes.push(makeNode('marks', s.x, s.y));
+    return true;
   }
 
   function inPond(x, y) {
@@ -2588,7 +2634,8 @@
       const toIslet = !G.onIslet;
       G.onIslet = toIslet;
       if (toIslet) {
-        const s = isletSpot('sand') || { x: ISLET.x, y: ISLET.y + ISLET.ry * 0.8 };
+        let s = isletLandSpot();
+        if (terrainAt(s.x, s.y) === 'water') s = isletSpot('sand') || { x: ISLET.x, y: ISLET.y + ISLET.ry * 0.8 };
         G.player.x = s.x;
         G.player.y = s.y;
         G.seenIslet = true;
@@ -2940,6 +2987,14 @@
         }
         break;
 
+      case 'marks':
+        if (G.met.marks === 1 && !G.isletMark) {
+          cutOwnMark(n);
+          break;
+        }
+        explainOnce('marks-again', 'The post.', 'The cuts are still there, the other man\'s groups and the one line of his own. He reads them the way a man reads a letter from someone he never met.');
+        break;
+
       case 'fish':
         // a man who thinks a quick hand is enough does not reach for the point
         if (G.tools.spear > 0 && !(beliefClaim('fish') === 'hands' && !G.learned.has('fish'))) {
@@ -2992,6 +3047,23 @@
         }
         break;
     }
+  }
+
+  // The post is the other sailor's calendar. He cuts his own days under the
+  // other man's, and the crossing stops being only awe and fear: there is a
+  // count on that shore that he is part of now.
+  function cutOwnMark(n) {
+    if (G.isletMark || G.met.marks !== 1 || !G.onIslet) return false;
+    startAction(1.4, 'cutting a mark of his own', () => {
+      G.isletMark = true;
+      G.met.marks = 2;
+      explainOnce('marks-own', 'His own mark.', 'He cuts one line under the other sailor\'s groups. Whatever the man was counting, the count has him in it now.', 'his own mark');
+      think('someone counted here. so will he.');
+      feel('wonder', 8, 'his own mark');
+      burst(n.x, n.y - 34, '#e8d9b6', 9, 46);
+      saveRunSoon();
+    });
+    return true;
   }
 
   function interactFire(f) {
@@ -3568,6 +3640,12 @@
     G.plan = { kind: 'node', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
   }
 
+  // a known place he means to go back to, which is not the same as a find he has
+  // not met. The first meeting is still only ever by turning up.
+  function goToMarks(n) {
+    G.plan = { kind: 'marks', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
+  }
+
   function goToFire(f, kind) {
     G.plan = { kind: kind || 'fire', target: f, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
   }
@@ -3875,6 +3953,19 @@
       }
     }
 
+    // the post on the far shore is the one thing he and another man have both
+    // counted. He goes back to add his own mark, which is a reason to cross
+    // that is not awe and not black glass.
+    if (G.onIslet && G.met.marks === 1 && !G.isletMark) {
+      const post = nearestNodeOfType('marks', 4000);
+      if (post) { say('the post on the far shore'); return goToMarks(post); }
+    }
+    if (!G.onIslet && sea && G.met.marks === 1 && G.day >= 2 && G.time > (G.lastCross || 0)) {
+      G.lastCross = G.time + 300;
+      say('back to the other shore');
+      return goToStructure(sea, 'voyage');
+    }
+
     // the far shore is a question he has not answered yet
     if (sea && !G.seenIslet && !G.onIslet && G.day >= 2) {
       say('there is a shape on the horizon');
@@ -3969,6 +4060,7 @@
     G.plan = null;
     G.autoPause = mr(0.5, 1.1);
     if (kind === 'node') interactNode(target);
+    else if (kind === 'marks') cutOwnMark(target);
     else if (kind === 'fire') interactFire(target);
     else if (kind === 'feed') feedFire(target);
     else if (kind === 'shelter') sleep();
@@ -4425,6 +4517,12 @@
       text: 'It comes up out of the ground a long way off, warm and white. The island is warm underneath.',
       thought: 'the island is warm underneath.',
     },
+    marks: {
+      sit: 5.5, label: 'the cut post',
+      title: 'Someone was counting.',
+      text: 'A driftwood post, stood up with two stones at its foot, cut down one side with marks in groups of five. The last group has two. Whoever made it counted his days here, and the counting stopped.',
+      thought: 'he counted his days here too.',
+    },
   };
 
   function noticeFinds() {
@@ -4439,6 +4537,9 @@
       const def = FINDS[n.type];
       if (!def || G.met[n.type]) continue;
       if (!sameLand(n.x, n.y)) continue;
+      // the other sailor's post waits until he has stood on the new shore a
+      // moment. The first thing said there is that it is a new shore.
+      if (n.type === 'marks' && (!G.isletAwed || G.time < G.sitUntil)) continue;
       // he only comes upon what is in front of him, and inside the frame. A
       // wonder he cannot see is not a meeting, it is a man stopping in an empty
       // field; one at the very edge is only half there.
@@ -6406,6 +6507,7 @@
       case 'bones': return drawBones(n);
       case 'wreck': return drawWreck(n);
       case 'stones': return drawStones(n);
+      case 'marks': return drawMarks(n);
     }
   }
 
@@ -6881,6 +6983,71 @@
       ctx.moveTo(x - w * 0.7, y - h); ctx.lineTo(x + w * 0.1, y - h * 0.96); ctx.lineTo(x - w * 0.2, y - h * 0.6);
       ctx.closePath(); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // the other sailor's calendar: a driftwood post on two stones, cuts in groups
+  // of five, a rag of sail at the top, and one pale cut of his own once he has
+  // made it.
+  function drawMarks(n) {
+    const sway = Math.sin(G.time * 0.7 + n.seed) * 0.6;
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(70, 60, 44, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 26, 8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#8e948f';
+    ctx.beginPath(); ctx.ellipse(-16, 1, 10, 5, 0.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(15, 2, 8, 4.5, -0.15, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#a3917a';
+    ctx.beginPath();
+    ctx.moveTo(-6, 2);
+    ctx.quadraticCurveTo(-4 + sway, -32, -3 + sway * 2, -58);
+    ctx.lineTo(4 + sway * 2, -58);
+    ctx.quadraticCurveTo(5 + sway, -30, 6, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(58, 46, 34, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = '#5d4d3a';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let g = 0; g < 4; g++) {
+      const y = -48 + g * 9;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-2 + i * 2.2 + sway, y);
+        ctx.lineTo(-2 + i * 2.2 + sway, y + 5);
+        ctx.stroke();
+      }
+      if (g < 3) {
+        ctx.beginPath();
+        ctx.moveTo(-3 + sway, y + 5);
+        ctx.lineTo(5 + sway, y);
+        ctx.stroke();
+      }
+    }
+    if (G.isletMark) {
+      ctx.strokeStyle = '#e8d9b6';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-3 + sway, -11);
+      ctx.lineTo(4 + sway, -6);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#b9a883';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(1 + sway * 2, -54);
+    ctx.quadraticCurveTo(10, -52 + sway, 13, -57);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226, 216, 190, 0.75)';
+    ctx.beginPath();
+    ctx.moveTo(11, -57);
+    ctx.quadraticCurveTo(22, -55, 19, -46);
+    ctx.quadraticCurveTo(13, -47, 11, -50);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -8123,6 +8290,7 @@
         garden: G.garden,
         onIslet: G.onIslet,
         seenIslet: G.seenIslet,
+        isletMark: G.isletMark ? 1 : 0,
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
         walked: G.walked || 0,
         badBeds: G.badBeds || [],
@@ -8244,6 +8412,7 @@
     }
     G.onIslet = !!data.onIslet;
     G.seenIslet = !!data.seenIslet;
+    G.isletMark = !!data.isletMark;
     G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
     G.walked = data.walked || 0;
     G.badBeds = data.badBeds || [];
@@ -8322,6 +8491,7 @@
     G.sitUntil = 0;
     G.monoAwed = false;
     G.isletAwed = false;
+    G.isletMark = false;
     G.fearSaid = 0;
     G.spooked = false;
     G.huddleUntil = 0;
