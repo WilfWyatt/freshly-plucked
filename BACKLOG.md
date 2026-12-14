@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **A storm that changes the island.** Weather used to leave marks on the ground
+  and nothing on the land. Now a squall takes a stand of trees down: the nearest
+  trunk that has others beside it, and up to two of its neighbours, at most once
+  a day and not on every squall. They lie where they fell with the crown on the
+  ground, and the wood on them is his without an axe: two logs each. When the
+  trunk is taken the stump stays, and nothing aims at a stump. He takes fallen
+  wood when he is short of it, and a man with no axe can finally get a log
+  without making one first. The sea leaves its own line after a squall: a dark
+  wrack of weed and shell on the sand near the water, which dries back into the
+  sand over a few days, and which falls anywhere on the shore if he is inland
+  when the squall comes. The dry spell shows on the pool too: the bed the water
+  has let go of is wet mud under his feet, darker than the pale bank and as
+  wide as the water is low, and the first time he walks it he sees what the dry
+  has done. The fallen stand and the wrack line go into the save, so a reloaded
+  run finds its island as the weather left it.
 - **The door waits for him.** The stone used to open on the day the count
   filled, and the run stopped there: day three or four, with everything he had
   built behind him. The count now only opens the door. He climbs to it once to
@@ -312,37 +327,30 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The ending is the shape of his run.** The last card is the payoff of
-   everything, and it says the same thing every time. Let it be made of what he
-   actually became: the man who built a boat, the man who fed a fire on the
-   hill, the man who kept a garden and a roof, the man who only ever walked.
-   One stone, different endings, decided by his own days. (medium)
-2. **A storm that changes the island.** Weather leaves marks on the ground but
-   never on the land. A squall should take a tree down and open a clearing, move
-   the sand at the waterline, and put a new thing in his way; a long dry spell
-   should pull the pool back far enough to leave a way across the mud. The
-   island he learns on day one is not quite the one he walks on day eight.
-   (medium)
-3. **The other sailor's story can be read.** The boat, the cut post, the black
+1. **The other sailor's story can be read.** The boat, the cut post, the black
    glass and the calendar are four traces of one man, and they are never joined.
    A second post on the home shore, a line of his camps, a grave, and a count
    that ends somewhere would let a careful man work out who was here before him
    and how long he lasted, with no word of explanation. (medium)
-4. **He gives places names of his own.** The journal says what kind of ground he
+2. **He gives places names of his own.** The journal says what kind of ground he
    is on, but a place he keeps coming back to deserves a name of his. The view
    he sat at, the stone, the shore he landed on, the pool: each gets a name from
    what happened there, it shows on the map, and it stays for the run. The
    island stops being ground and starts being somewhere. (medium)
-5. **Things he builds for the place, not for himself.** A cairn on the high
+3. **Things he builds for the place, not for himself.** A cairn on the high
    ground, a windbreak on the beach, a bench at a view, a marked trail back
    home. Not survival, and not a plan goal: things a man leaves when he has
    stopped only staying alive. They show he has begun to live there. (medium)
-6. **The island remembers the last man.** Each new run is a new island and it
+4. **The island remembers the last man.** Each new run is a new island and it
    knows nothing of the runs before. A lean-to fallen in, a worn line through
    the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
    on each new island, never explained, makes dropping him in again feel like a
    history and not a restart. (small)
-7. **The night sky has something in it.** Night is sleep and dark. A clear night
+5. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
+6. **The last word is still the same for every man.** The ending card already
+   names what he kept. What is left is the closing paragraph, which says the
+   same thing whether he built a boat, kept a garden or only ever walked. Give
+   each of those lives its own last lines. (small)

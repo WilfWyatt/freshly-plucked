@@ -487,6 +487,9 @@
     oneMore: false,
     stoneCd: 0,
     left: false,
+    fallDay: 0,
+    fallTaken: 0,
+    wrack: [],
     thought: null,
     thoughtCd: 0,
     labels: [],
@@ -1441,7 +1444,13 @@
 
   function trackGround() {
     if (G.onIslet) return;
-    const b = biomeAt(G.player.x, G.player.y);
+    const p = G.player;
+    // the first time he walks on the bed the pool has left behind in a dry spell
+    if (!G.explained['pond-mud'] && poolLevel() < 0.92 && inPond(p.x, p.y) && terrainAt(p.x, p.y) !== 'water') {
+      explainOnce('pond-mud', 'The pool has left its bed.', 'The water is back from the rim, and the ground it kept is soft and cracked under his feet. In a dry spell a man can walk where the water was.', 'the mud');
+      think('the pool is smaller than it was.');
+    }
+    const b = biomeAt(p.x, p.y);
     if (b === G.ground) return;
     G.ground = b;
     const first = !G.visited[b];
@@ -3003,6 +3012,9 @@
           note('wind-fire', 'The wind takes the fire.', 'It was burning in the open, and the squall came over it sideways. There is a wet ring of ash where it was.', '', 45, 'the wind took the fire');
           think('the wind got to it before he did.');
         }
+        // and the island is not the same one when the sky clears
+        fellTrees();
+        if (Math.random() < 0.75) spawnWrack(12);
       }
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
           biomeAt(G.player.x, G.player.y) === 'crags') {
@@ -3039,6 +3051,79 @@
     while (G.puddles.length > 26) G.puddles.shift();
   }
 
+  // A squall does not only go over. It takes a stand of trees down: one trunk and
+  // the two beside it. The gap in the wood is new, the trunks lie where they fell,
+  // and the wood on them is his without an edge. It happens at most once a day,
+  // and not on every squall: the standing wood is the island's, too.
+  function fellTrees() {
+    if (G.fallDay === G.day) return;
+    if (Math.random() > 0.6) return;
+    const p = G.player;
+    const fits = (n) => {
+      if (n.type !== 'tree' || n.dead || n.fallen) return false;
+      if (onIsletPos(n.x, n.y)) return false;
+      if (Math.hypot(n.x - p.x, n.y - p.y) > 640) return false;
+      if (dist2(n.x, n.y, MONO.x, MONO.y) < 170 * 170) return false;
+      if (G.structures.some((s) => dist2(n.x, n.y, s.x, s.y) < 150 * 150)) return false;
+      if (G.fires.some((f) => dist2(n.x, n.y, f.x, f.y) < 150 * 150)) return false;
+      if (G.plots.some((pl) => dist2(n.x, n.y, pl.x, pl.y) < 120 * 120)) return false;
+      if (dist2(n.x, n.y, p.x, p.y) < 70 * 70) return false;
+      return true;
+    };
+    const near = G.nodes.filter(fits).sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+    if (!near.length) return;
+    // a trunk with another tree close by reads as a gap in the wood; a lone tree
+    // is still a tree down
+    let first = near[0];
+    for (const n of near.slice(0, 8)) {
+      if (near.some((m) => m !== n && dist2(n.x, n.y, m.x, m.y) < 420 * 420)) { first = n; break; }
+    }
+    const stand = [first];
+    for (const n of near) {
+      if (stand.length >= 3) break;
+      if (n !== first && dist2(n.x, n.y, first.x, first.y) < 420 * 420) stand.push(n);
+    }
+    G.fallDay = G.day;
+    for (const n of stand) {
+      n.fallen = 'trunk';
+      n.fallUses = 2;
+      n.fallAngle = mr(0, TAU);
+      n.uses = 0;
+    }
+    feel('worry', 6, 'the wind took the trees');
+    think('the wind got the trees.');
+    note('wind-trees', 'The wind takes the trees.', 'One trunk comes down, and the two beside it. The wood lies where it fell with the leaves still on it, and the gap in the wood is new. What is on the ground is his without an axe; the gap will still be there tomorrow.', '', 60, 'the wind took the trees');
+    saveRunSoon();
+  }
+
+  // The sea leaves its line on the sand when it has been up the beach: a dark
+  // line of weed and wrack that the sun takes back over the next days.
+  function spawnWrack(n) {
+    const p = G.player;
+    for (let i = 0; i < n; i++) {
+      for (let t = 0; t < 70; t++) {
+        let x, y;
+        if (t < 35) {
+          const a = wr(0, TAU), d = wr(60, 1100);
+          x = clamp(p.x + Math.cos(a) * d, 60, WORLD_W - 60);
+          y = clamp(p.y + Math.sin(a) * d, 60, WORLD_H - 60);
+        } else {
+          // he may be a long way from the beach. The sea still leaves its line somewhere.
+          const a = wr(0, TAU), rr = wr(0.875, 0.985) * islandR(a);
+          x = CX + Math.cos(a) * RX * rr;
+          y = CY + Math.sin(a) * RY * rr;
+        }
+        if (onIsletPos(x, y) || !insideIsland(x, y)) continue;
+        if (terrainAt(x, y) !== 'sand') continue;
+        if (!nearWater(x, y, 46)) continue;
+        if (G.wrack.some((q) => dist2(q.x, q.y, x, y) < 40 * 40)) continue;
+        G.wrack.push({ x, y, len: wr(14, 34), ang: wr(0, TAU), seed: wr(0, 100), wet: 1 });
+        break;
+      }
+    }
+    while (G.wrack.length > 40) G.wrack.shift();
+  }
+
   function updateGroundMarks(dt) {
     const w = G.weather;
     const rainy = w.kind === 'rain' || w.kind === 'storm';
@@ -3056,6 +3141,9 @@
       for (const q of G.puddles) q.wet -= dt / dry;
     }
     if (G.puddles.length) G.puddles = G.puddles.filter((q) => q.wet > 0.04);
+    // the wrack line the storm left dries back into the sand over a few days
+    for (const q of G.wrack || []) q.wet -= dt / (520 * seasonNow().dry);
+    if (G.wrack && G.wrack.length) G.wrack = G.wrack.filter((q) => q.wet > 0.04);
 
     // grit collects on the quiet side of a roof while the wind is up, and the
     // next rain washes it away
@@ -3139,7 +3227,22 @@
         break;
 
       case 'tree':
-        if (G.tools.axe > 0) {
+        if (n.fallen === 'trunk') {
+          // the squall did the felling. The wood on the ground asks nothing of an axe.
+          if (!makeRoom('log')) return;
+          startAction(0.95, 'taking wood from the fallen tree', () => {
+            addItem('log', 1);
+            gathered('log', 1);
+            learnGround(n.x, n.y);
+            burst(n.x, n.y - 14, '#c49a6c', 10, 70);
+            n.fallUses = (n.fallUses || 1) - 1;
+            if (n.fallUses <= 0) n.fallen = 'stump';
+            note('fallen-wood', 'Wood on the ground.', 'Half a trunk, still green, with the leaves on it. The wind did the felling, and it did not ask him whether he wanted any.', '', 40, 'fallen wood');
+            saveRunSoon();
+          });
+        } else if (n.fallen === 'stump') {
+          note('stump', 'Only a stump.', 'The trunk is gone. The stump stays where the tree stood, with the ring of its years in the top of it.', '', 40, 'only a stump');
+        } else if (G.tools.axe > 0) {
           if (!makeRoom('log')) return;
           startAction(0.95, 'chopping', () => {
             useTool('axe');
@@ -3663,6 +3766,8 @@
       if (q.wet > 0.2 && dist2(x, y, q.x, q.y) < q.r * q.r) return 'mud';
     }
     if (terrainAt(x, y) === 'sand') return 'sand';
+    // the bed the pool has let go of in a dry spell is mud underfoot
+    if (inPond(x, y) && terrainAt(x, y) !== 'water' && poolLevel() < 0.96) return 'mud';
     const b = biomeAt(x, y);
     if (b === 'crags') return 'stone';
     if (b === 'marsh' || G.weather.kind === 'rain' || G.weather.kind === 'storm') return 'mud';
@@ -3856,11 +3961,14 @@
     return onIsletPos(x, y) === !!G.onIslet;
   }
 
-  function nearestNodeOfType(type, maxD) {
+  function nearestNodeOfType(type, maxD, pred) {
     const p = G.player;
     let best = null, bd = (maxD || 900) * (maxD || 900);
     for (const n of G.nodes) {
       if (n.type !== type || n.dead) continue;
+      // a stump is not a tree and not a piece of wood. Nothing is aimed at it.
+      if (n.fallen === 'stump') continue;
+      if (pred && !pred(n)) continue;
       if (!sameLand(n.x, n.y)) continue;
       const d = dist2(n.x, n.y, p.x, p.y);
       if (d < bd) { bd = d; best = n; }
@@ -4012,7 +4120,10 @@
   }
 
   function gatherNodeFor(step) {
-    if (step.type === 'tree' && (G.tools.axe || 0) <= 0) return null;
+    // a tree the wind put down is wood he can take without an edge
+    if (step.type === 'tree' && (G.tools.axe || 0) <= 0) {
+      return nearestNodeOfType('tree', 5000, (n) => n.fallen === 'trunk');
+    }
     return nearestNodeOfType(step.type, 5000);
   }
 
@@ -4416,6 +4527,17 @@
       if (called || (!G.learned.has('monolith') && countLearned() >= 5 && close)) {
         say('something on the hill is humming');
         return goToNode(mono);
+      }
+    }
+
+    // a tree the wind put down will not wait for an axe. If he is short of wood
+    // and a trunk is lying within reach, he takes what is on the ground.
+    if (!G.onIslet && wood() < 3 && G.time > (G.fallTaken || 0)) {
+      const trunk = nearestNodeOfType('tree', 900, (n) => n.fallen === 'trunk');
+      if (trunk) {
+        G.fallTaken = G.time + 140;
+        say('wood on the ground');
+        return goToNode(trunk);
       }
     }
 
@@ -6715,6 +6837,16 @@
     ctx.fill();
 
     if (low) {
+      // the fresh wet mud the water has only just let go of, dark between the
+      // pale bank and the blue
+      ctx.save();
+      ctx.translate(POND.x, POND.y);
+      ctx.scale(lv + 0.06, lv + 0.06);
+      ctx.translate(-POND.x, -POND.y);
+      pathFromPoints(ctx, G.pondPath);
+      ctx.fillStyle = 'rgba(96, 82, 58, 0.5)';
+      ctx.fill();
+      ctx.restore();
       ctx.save();
       pathFromPoints(ctx, G.pondPath);
       ctx.clip();
@@ -6762,6 +6894,30 @@
   // What the last few days did to the ground, drawn where it happened: water
   // shrinking in the low places, and grit piled on the quiet side of a roof.
   function drawGroundMarks() {
+    for (const q of G.wrack || []) {
+      if (q.wet < 0.05 || !inView(q.x, q.y, 40)) continue;
+      const a = Math.min(1, q.wet * 1.3);
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(q.ang);
+      // a dark line of weed and wrack, and a few pale bits of shell in it
+      ctx.strokeStyle = 'rgba(74, 72, 48, ' + (a * 0.62) + ')';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-q.len / 2, 0);
+      ctx.quadraticCurveTo(0, (q.seed % 5) - 2.5, q.len / 2, 0);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const k = ((q.seed * (i + 3)) % 1) - 0.5;
+        ctx.fillStyle = i % 2 ? 'rgba(226, 216, 190, ' + (a * 0.7) + ')' : 'rgba(96, 92, 60, ' + (a * 0.7) + ')';
+        ctx.beginPath();
+        ctx.arc(k * q.len, ((q.seed + i * 1.7) % 3) - 1.5, 1.3 + (i % 2), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     for (const q of G.puddles || []) {
       if (q.wet < 0.05 || !inView(q.x, q.y, 70)) continue;
       const wet = Math.sqrt(q.wet);
@@ -7415,10 +7571,51 @@
     const sway = Math.sin(G.time * 1.1 + n.seed * 6) * 2.2;
     ctx.save();
     ctx.translate(n.x, n.y);
+
+    // A tree the squall put down: the trunk lies where it fell, with the crown on
+    // the ground at the far end and the torn root at the stump.
+    if (n.fallen === 'trunk') {
+      ctx.rotate(n.fallAngle || 0);
+      ctx.fillStyle = 'rgba(35, 60, 45, 0.16)';
+      ctx.beginPath(); ctx.ellipse(6 * s, 3, 46 * s, 7 * s, 0, 0, TAU); ctx.fill();
+      // the crown, still green, lying on its side
+      ctx.fillStyle = '#5f8a52';
+      ctx.beginPath(); ctx.ellipse(42 * s, -2, 22 * s, 15 * s, 0.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#78a468';
+      ctx.beginPath(); ctx.ellipse(48 * s, -8, 17 * s, 12 * s, -0.1, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#67925a';
+      ctx.beginPath(); ctx.ellipse(34 * s, -11, 16 * s, 11 * s, 0.3, 0, TAU); ctx.fill();
+      // the trunk
+      ctx.fillStyle = '#8a6042';
+      ctx.beginPath();
+      ctx.moveTo(-8 * s, -7 * s);
+      ctx.lineTo(40 * s, -4 * s);
+      ctx.lineTo(40 * s, 3 * s);
+      ctx.lineTo(-10 * s, 7 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 45, 35, 0.3)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // the torn root end
+      ctx.fillStyle = '#a98460';
+      ctx.beginPath(); ctx.ellipse(-9 * s, 0, 4.5 * s, 8 * s, 0, 0, TAU); ctx.fill();
+      // two broken stubs of branch
+      ctx.strokeStyle = '#7a5438';
+      ctx.lineWidth = 2.6 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(10 * s, -5 * s); ctx.lineTo(15 * s, -15 * s);
+      ctx.moveTo(24 * s, -4 * s); ctx.lineTo(26 * s, 7 * s);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = 'rgba(35, 60, 45, 0.16)';
     ctx.beginPath(); ctx.ellipse(0, 2, 26 * s, 9 * s, 0, 0, TAU); ctx.fill();
 
-    if (n.dead) {
+    if (n.dead || n.fallen === 'stump') {
       ctx.fillStyle = '#8a6644';
       ctx.beginPath(); ctx.ellipse(0, -5, 9 * s, 5 * s, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#a98460';
@@ -9310,6 +9507,7 @@
         left: G.left ? 1 : 0,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
+        felled: G.nodes.map((n, i) => (n.fallen ? [i, n.fallen === 'trunk' ? 1 : 0, n.fallUses || 0, Math.round((n.fallAngle || 0) * 100) / 100] : null)).filter(Boolean),
         fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
         shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed, hut: !!s.hut })),
         crabFriend: !!(G.crab && G.crab.friend),
@@ -9334,6 +9532,10 @@
         puddles: (G.puddles || []).map((q) => [
           Math.round(q.x), Math.round(q.y), Math.round(q.r),
           Math.round(q.wet * 100), Math.round((q.seed || 0) * 100) / 100,
+        ]),
+        wrack: (G.wrack || []).map((q) => [
+          Math.round(q.x), Math.round(q.y), Math.round(q.len * 10) / 10,
+          Math.round(q.ang * 100) / 100, Math.round(q.seed), Math.round(q.wet * 100),
         ]),
         walked: G.walked || 0,
         badBeds: G.badBeds || [],
@@ -9405,6 +9607,14 @@
       n.uses = 0;
       n.regrowAt = G.time + rest;
     });
+    // the trees the squall put down lie where it left them
+    (data.felled || []).forEach((f) => {
+      const n = G.nodes[f[0]];
+      if (!n || n.type !== 'tree' || n.fallen) return;
+      n.fallen = f[1] ? 'trunk' : 'stump';
+      n.fallUses = f[2] || 0;
+      n.fallAngle = f[3] || 0;
+    });
     G.fires = (data.fires || []).map((f) => ({ x: f.x, y: f.y, fuel: f.fuel, maxFuel: f.maxFuel || 240, seed: f.seed || 0 }));
     G.shelters = (data.shelters || []).map((s) => ({ x: s.x, y: s.y, seed: s.seed || 0, hut: !!s.hut }));
     G.structures = (data.structures || []).map((s) => ({
@@ -9467,6 +9677,10 @@
     G.puddles = (data.puddles || []).map((q) => ({
       x: q[0], y: q[1], r: q[2] || 12, wet: (q[3] || 0) / 100,
       seed: q[4] || 0, sand: terrainAt(q[0], q[1]) === 'sand',
+    })).filter((q) => q.wet > 0.04);
+    G.wrack = (data.wrack || []).map((q) => ({
+      x: q[0], y: q[1], len: q[2] || 20, ang: q[3] || 0,
+      seed: q[4] || 0, wet: (q[5] || 0) / 100,
     })).filter((q) => q.wet > 0.04);
     G.puddleAt = 6;
     G.walked = data.walked || 0;
@@ -9540,6 +9754,9 @@
     G.wet = 0;
     G.puddles = [];
     G.puddleAt = 0;
+    G.wrack = [];
+    G.fallDay = 0;
+    G.fallTaken = 0;
     G.sick = 0;
     G.sickSaid = 0;
     G.fishWary = false;
