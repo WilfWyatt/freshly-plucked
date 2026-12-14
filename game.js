@@ -504,6 +504,8 @@
     home: null,
     garden: null,
     weather: { kind: 'clear', t: 0, next: 80, wind: 0.4 },
+    puddles: [],
+    puddleAt: 0,
     comfort: 0,
     onIslet: false,
     seenIslet: false,
@@ -849,6 +851,8 @@
     G.patches = [];
     G.particles = [];
     G.soilPatches = [];
+    G.puddles = [];
+    G.puddleAt = 0;
     G.home = null;
     G.garden = null;
 
@@ -2823,6 +2827,11 @@
       // he remembers the grey. A rain that came sooner than a day after a grey
       // sky still came from that sky, and not out of the ground.
       if (w.kind === 'cloud') w.greyAt = G.time;
+      // the first rain puts water down where he is, and it stays there after
+      // the sky has forgotten about it
+      if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm')) {
+        spawnPuddles(w.kind === 'storm' ? 10 : 7, 900);
+      }
       // the sky is a thing he can learn to read, and get wrong on the way
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
           !G.learned.has('sky')) {
@@ -2862,6 +2871,72 @@
     }
     const target = w.kind === 'storm' ? 1 : w.kind === 'rain' ? 0.72 : w.kind === 'cloud' ? 0.5 : 0.32;
     w.wind = lerp(w.wind, target, dt * 0.5);
+  }
+
+  // ---------------------------------------------------------------- marks on the ground
+  // Rain leaves puddles, and wind leaves grit against the lee side of a roof.
+  // Neither is a rule he is told. They are the last few days, written on the
+  // ground where a man can see them.
+  const WIND_DIR = -0.9;   // the wind comes off the south-east, all year
+
+  function spawnPuddles(n, maxD) {
+    const p = G.player;
+    for (let i = 0; i < n; i++) {
+      for (let t = 0; t < 40; t++) {
+        const a = wr(0, TAU), d = wr(70, maxD || 900);
+        const x = clamp(p.x + Math.cos(a) * d, 60, WORLD_W - 60);
+        const y = clamp(p.y + Math.sin(a) * d, 60, WORLD_H - 60);
+        if (terrainAt(x, y) === 'water' || inPond(x, y)) continue;
+        if (G.nodes.some((q) => q.solid && dist2(q.x, q.y, x, y) < 44 * 44)) continue;
+        if (G.structures.some((q) => dist2(q.x, q.y, x, y) < 74 * 74)) continue;
+        if (G.fires.some((q) => dist2(q.x, q.y, x, y) < 80 * 80)) continue;
+        if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 60 * 60)) continue;
+        if (G.puddles.some((q) => dist2(q.x, q.y, x, y) < 70 * 70)) continue;
+        G.puddles.push({ x, y, r: wr(10, 26), wet: 1, seed: wr(0, TAU), sand: terrainAt(x, y) === 'sand' });
+        break;
+      }
+    }
+    while (G.puddles.length > 26) G.puddles.shift();
+  }
+
+  function updateGroundMarks(dt) {
+    const w = G.weather;
+    const rainy = w.kind === 'rain' || w.kind === 'storm';
+    if (!G.puddles) G.puddles = [];
+    if (rainy) {
+      for (const q of G.puddles) q.wet = Math.min(1, q.wet + dt * 0.6);
+      G.puddleAt = (G.puddleAt || 0) - dt;
+      if (G.puddleAt <= 0) {
+        G.puddleAt = mr(4, 9);
+        spawnPuddles(1, 760);
+      }
+    } else {
+      // the sun takes it back. A dry spell takes it faster, the wet slower.
+      const dry = 200 * seasonNow().dry;
+      for (const q of G.puddles) q.wet -= dt / dry;
+    }
+    if (G.puddles.length) G.puddles = G.puddles.filter((q) => q.wet > 0.04);
+
+    // grit collects on the quiet side of a roof while the wind is up, and the
+    // next rain washes it away
+    for (const s of G.structures) {
+      if (s.type !== 'hut' && s.type !== 'shelter') continue;
+      if (s.grit == null) s.grit = 0;
+      if (rainy) s.grit = Math.max(0, s.grit - dt / 60);
+      else s.grit = Math.min(1, s.grit + Math.max(0, w.wind - 0.3) * dt * 0.06 * seasonNow().dry);
+    }
+
+    // the first time he stands close to water the weather left behind
+    if (!G.explained['puddle-wet'] && !rainy) {
+      for (const q of G.puddles) {
+        if (q.wet < 0.45) continue;
+        if (dist2(q.x, q.y, G.player.x, G.player.y) < 70 * 70) {
+          explainOnce('puddle-wet', 'The rain stays a while.', 'The water is here, in the low places, and the sun is taking it back a little at a time. The ground remembers the weather better than he does.', 'the rain stays');
+          think('it will be gone by tonight.');
+          break;
+        }
+      }
+    }
   }
 
   function weatherWord() {
@@ -5248,6 +5323,7 @@
     updateStructures(dt);
     updatePlots(dt);
     updateWeather(dt);
+    updateGroundMarks(dt);
     updateCrab(dt);
     updateWilds(dt);
     noticeFinds();
@@ -5310,6 +5386,7 @@
     drawWear();
     drawTrail();
     drawDeco();
+    drawGroundMarks();
     drawPlots();
     drawEntities();
     drawOmens();
@@ -6181,6 +6258,70 @@
     }
     ctx.restore();
     ctx.restore();
+  }
+
+  // What the last few days did to the ground, drawn where it happened: water
+  // shrinking in the low places, and grit piled on the quiet side of a roof.
+  function drawGroundMarks() {
+    for (const q of G.puddles || []) {
+      if (q.wet < 0.05 || !inView(q.x, q.y, 70)) continue;
+      const wet = Math.sqrt(q.wet);
+      const rx = q.r * (0.3 + 0.7 * wet);
+      const a = Math.min(1, q.wet * 1.6);
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      // the damp ground around it, so the edge is not a painted line
+      ctx.fillStyle = q.sand ? 'rgba(126, 108, 74, ' + (a * 0.3) + ')' : 'rgba(70, 88, 64, ' + (a * 0.3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * 1.55, rx * 1.05, q.seed, 0, TAU);
+      ctx.fill();
+      // the water itself, grey-blue with the sky in it
+      ctx.fillStyle = 'rgba(92, 124, 130, ' + (a * 0.62) + ')';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * 1.22, rx * 0.82, q.seed, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(rx * 0.4, rx * 0.14, rx * 0.7, rx * 0.44, q.seed + 1.1, 0, TAU);
+      ctx.fill();
+      // a pale rim and the glint of sky at the shallow end
+      ctx.strokeStyle = 'rgba(206, 230, 228, ' + (a * 0.4) + ')';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(2, rx * 1.22 - 1.5), Math.max(2, rx * 0.82 - 1.5), q.seed, Math.PI * 0.1, Math.PI * 0.6);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(226, 244, 240, ' + (a * 0.22) + ')';
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.2, -rx * 0.1, rx * 0.5, rx * 0.22, q.seed + 0.4, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (const s of G.structures) {
+      if (s.type !== 'hut' && s.type !== 'shelter') continue;
+      if (!s.grit || s.grit < 0.06 || !inView(s.x, s.y, 130)) continue;
+      const a = Math.min(0.8, s.grit * 0.85);
+      const lee = WIND_DIR + Math.PI;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      // a pale drift against the wall, on the side the wind cannot reach
+      ctx.fillStyle = 'rgba(200, 180, 128, ' + (a * 0.5) + ')';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(lee) * 54, 14 + Math.sin(lee) * 26, 36, 13, lee + Math.PI / 2, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(214, 196, 150, ' + (a * 0.4) + ')';
+      ctx.beginPath();
+      ctx.ellipse(Math.cos(lee) * 58, 10 + Math.sin(lee) * 30, 22, 8, lee + Math.PI / 2, 0, TAU);
+      ctx.fill();
+      for (let i = 0; i < 12; i++) {
+        const ang = lee + ((i / 12) - 0.5) * 1.7;
+        const d = 26 + ((i * 13) % 38);
+        ctx.fillStyle = 'rgba(206, 190, 146, ' + (a * (0.35 + (i % 3) * 0.24)) + ')';
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * d, 12 + Math.sin(ang) * d * 0.6, 1.4 + (i % 2), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function drawWaterSparkle() {
@@ -8539,6 +8680,7 @@
           drying: s.drying || 0, dried: s.dried || 0,
           readyAt: s.readyAt ? Math.max(0, Math.round(s.readyAt - G.time)) : 0,
           water: typeof s.water === 'number' ? s.water : undefined,
+          grit: Math.round((s.grit || 0) * 100),
         })),
         plots: G.plots.map((pl) => ({
           x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe,
@@ -8550,6 +8692,10 @@
         seenIslet: G.seenIslet,
         isletMark: G.isletMark ? 1 : 0,
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
+        puddles: (G.puddles || []).map((q) => [
+          Math.round(q.x), Math.round(q.y), Math.round(q.r),
+          Math.round(q.wet * 100), Math.round((q.seed || 0) * 100) / 100,
+        ]),
         walked: G.walked || 0,
         badBeds: G.badBeds || [],
       }));
@@ -8622,6 +8768,7 @@
       drying: s.drying || 0, dried: s.dried || 0,
       readyAt: s.readyAt ? G.time + s.readyAt : 0,
       water: typeof s.water === 'number' ? s.water : (s.type === 'well' ? 0.55 : undefined),
+      grit: (s.grit || 0) / 100,
     }));
     G.plots = (data.plots || []).map((pl) => ({
       x: pl.x, y: pl.y, growth: pl.growth || 0,
@@ -8672,6 +8819,12 @@
     G.seenIslet = !!data.seenIslet;
     G.isletMark = !!data.isletMark;
     G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
+    // the last rain is still on the ground when he comes back to it
+    G.puddles = (data.puddles || []).map((q) => ({
+      x: q[0], y: q[1], r: q[2] || 12, wet: (q[3] || 0) / 100,
+      seed: q[4] || 0, sand: terrainAt(q[0], q[1]) === 'sand',
+    })).filter((q) => q.wet > 0.04);
+    G.puddleAt = 6;
     G.walked = data.walked || 0;
     G.badBeds = data.badBeds || [];
     G.comfort = comfortScore();
@@ -8734,6 +8887,8 @@
     G.wilds = [];
     G.omens = [];
     G.wet = 0;
+    G.puddles = [];
+    G.puddleAt = 0;
     G.sick = 0;
     G.sickSaid = 0;
     G.fishWary = false;

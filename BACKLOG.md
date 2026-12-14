@@ -2,6 +2,16 @@
 
 ## Done in this pass
 
+- **Weather leaves marks.** The ground shows what the last few days did to it.
+  Rain leaves puddles in the low places around him. The sun takes each one back
+  in place, faster in the dry and slower in the wet, and a puddle shrinks to a
+  wet ring and then is gone. Wind leaves pale grit and dust against the quiet
+  side of a hut or a lean-to, and the next rain washes it back to nothing. Both
+  are kept in the save, so a run comes back to its own wet patches and its own
+  drift of dust; an older save starts on clean ground. The tide's dark line was
+  already there from the last pass: the wet band on the sand widens as the water
+  comes up. The first puddle he stands beside says one thing, once, and after
+  that the marks are his to read.
 - **The tide and the pool edge.** The sea keeps its own hours now: high water at
   dawn and at midnight, the lowest of the day in the afternoon. Once a day, for
   about an hour, it steps back and leaves a line of wet sand from the north-east
@@ -195,30 +205,27 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
-   came, grit blown into the lee of a hut. The ground would show the last few
-   days, the way the paths do. (medium)
-2. **Old paths fade.** Worn ground only grows today, so after many days every
+1. **Old paths fade.** Worn ground only grows today, so after many days every
    route is packed and a path says nothing about where he goes now. Let the wear
    sink back slowly where he stops walking. (small)
-3. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
+2. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
    line where he means to go next. (small)
-4. **More places stop him.** He sits at the stone, the far shore and a find. Add
+3. **More places stop him.** He sits at the stone, the far shore and a find. Add
    a sunset over water, the first rain heard from under a roof, and the standing
    stones at first light. The rule is there; it needs more moments. (small)
-5. **He reads his own map.** One evening he looks at the shape he has walked
+4. **He reads his own map.** One evening he looks at the shape he has walked
    and it changes his plan: he has been going round the same hill, or the water
    is closer than he thought. The map becomes part of his head, not only the
    watcher's screen. (medium)
-6. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+5. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
    small sound for each step would put him in the place more than the wind
    does. (small)
-7. **The crab pays him back.** Kindness is one insight and then a crab that
+6. **The crab pays him back.** Kindness is one insight and then a crab that
    follows. Let it bring him a shell, or sit with him, or meet him on the far
    shore. (small)
-8. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+7. **A sail that never lands.** Once in a long run, a boat on the horizon. It
    does not come closer and he cannot call it. It makes the sea a road with
    someone else on it, and it gives his signal fire something to mean. (small)
-9. **Each run has a different shape.** The character changes every run; the
+8. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)
