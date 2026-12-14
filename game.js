@@ -601,15 +601,101 @@
     return pts;
   }
 
+  // ---------------------------------------------------------------- the water line
+  // The sea keeps its own hours. Once a day it steps back from the shore and
+  // leaves a line of wet sand running out toward the far island, and then it
+  // takes it away again. Nobody says so. It is there to be seen, and it can be
+  // walked by a man who happens to be there at that hour.
+  const TIDE_LOW = 0.30;
+
+  function tideAt() {
+    // high water at dawn and at midnight, the lowest of the day in the afternoon
+    return 0.5 + 0.5 * Math.cos(TAU * G.dayFrac);
+  }
+
+  function barDry() { return tideAt() < TIDE_LOW; }
+
+  // The bar runs from the nearest home shore to the far island's landing. A
+  // curve, because a bank is not a ruler, and one width for the walking and the
+  // drawing, so what he can see is what he can cross.
+  const SANDBAR = (() => {
+    const a = Math.atan2((ISLET.y - CY) / RY, (ISLET.x - CX) / RX);
+    const r = islandR(a);
+    const home = { x: CX + Math.cos(a) * RX * r * 0.965, y: CY + Math.sin(a) * RY * r * 0.965 };
+    const ia = Math.atan2((CY - ISLET.y) / ISLET.ry, (CX - ISLET.x) / ISLET.rx);
+    // the far end sits inside the island's own sand, not on its rim, so a man
+    // who walks the bar is on the far shore and not only beside it
+    const far = {
+      x: ISLET.x + Math.cos(ia) * ISLET.rx * 0.9,
+      y: ISLET.y + Math.sin(ia) * ISLET.ry * 0.9,
+    };
+    const mid = { x: (home.x + far.x) / 2, y: (home.y + far.y) / 2 };
+    const nx = -(far.y - home.y), ny = far.x - home.x;
+    const nl = Math.hypot(nx, ny) || 1;
+    const ctrl = { x: mid.x + (nx / nl) * 36, y: mid.y + (ny / nl) * 36 };
+    return {
+      home, far, ctrl, mid,
+      minX: Math.min(home.x, far.x) - 70, maxX: Math.max(home.x, far.x) + 70,
+      minY: Math.min(home.y, far.y) - 70, maxY: Math.max(home.y, far.y) + 70,
+    };
+  })();
+
+  const BAR_HALF = 44;
+
+  function barPoints(n) {
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      pts.push([
+        u * u * SANDBAR.home.x + 2 * u * t * SANDBAR.ctrl.x + t * t * SANDBAR.far.x,
+        u * u * SANDBAR.home.y + 2 * u * t * SANDBAR.ctrl.y + t * t * SANDBAR.far.y,
+      ]);
+    }
+    return pts;
+  }
+  const BAR_PTS = barPoints(12);
+
+  function segDist(x, y, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l = dx * dx + dy * dy || 1;
+    const t = clamp(((x - ax) * dx + (y - ay) * dy) / l, 0, 1);
+    return Math.hypot(x - (ax + dx * t), y - (ay + dy * t));
+  }
+
+  function onSandbar(x, y) {
+    if (x < SANDBAR.minX || x > SANDBAR.maxX || y < SANDBAR.minY || y > SANDBAR.maxY) return false;
+    for (let i = 1; i < BAR_PTS.length; i++) {
+      const a = BAR_PTS[i - 1], b = BAR_PTS[i];
+      if (segDist(x, y, a[0], a[1], b[0], b[1]) < BAR_HALF) return true;
+    }
+    return false;
+  }
+
+  // The pool has no spring and no stream out. It is rain that stayed, so a dry
+  // spell takes it back from its own rim and leaves the mud it made behind.
+  function poolLevel() {
+    const s = seasonNow().id;
+    const rainy = G.weather && (G.weather.kind === 'rain' || G.weather.kind === 'storm');
+    const base = s === 'dry' ? 0.72 : s === 'wet' ? 0.99 : 0.88;
+    return clamp(base + (rainy ? 0.05 : 0), 0.55, 1.04);
+  }
+
   function terrainAt(x, y) {
     const dx = (x - CX) / RX, dy = (y - CY) / RY;
     const a = Math.atan2(dy, dx);
     const r = Math.hypot(dx, dy) / islandR(a);
-    if (r > 1) return isletTerrain(x, y);
+    if (r > 1) {
+      // The far island's own sand is sand at any tide. The bar is sand only
+      // while the sea is out; the rest of the day it is a pale ridge under the
+      // water, which is why it is easy to miss.
+      const t = isletTerrain(x, y);
+      if (t !== 'water' || !onSandbar(x, y)) return t;
+      return barDry() ? 'sand' : 'water';
+    }
     const px = (x - POND.x) / POND.rx, py = (y - POND.y) / POND.ry;
     const pa = Math.atan2(py, px);
     const pd = Math.hypot(px, py) / pondWobble(pa);
-    if (pd < 1) return 'water';
+    if (pd < poolLevel()) return 'water';
     return r > 0.855 ? 'sand' : 'grass';
   }
 
@@ -630,11 +716,12 @@
     return pts;
   }
 
-  function buildPondPath() {
+  function buildPondPath(scale) {
+    const s = scale == null ? 1 : scale;
     const pts = [];
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * TAU;
-      const w = pondWobble(a);
+      const w = pondWobble(a) * s;
       pts.push([POND.x + Math.cos(a) * POND.rx * w, POND.y + Math.sin(a) * POND.ry * w]);
     }
     return pts;
@@ -1919,10 +2006,13 @@
   };
 
   function footOnLand(x, y, r) {
-    if (terrainAt(x, y) === 'water') return false;
+    // the pool's full rim, not the water of today: a bank that is dry in a dry
+    // spell is still the pool's, and a hut does not go there
+    if (terrainAt(x, y) === 'water' || inPond(x, y)) return false;
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU;
-      if (terrainAt(x + Math.cos(a) * r, y + Math.sin(a) * r) === 'water') return false;
+      const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+      if (terrainAt(nx, ny) === 'water' || inPond(nx, ny)) return false;
     }
     return true;
   }
@@ -3303,6 +3393,51 @@
     saveRunSoon();
   }
 
+  // ---------------------------------------------------------------- the water line
+  // He is not told about the tide. He is on the shore, and the shore does what it
+  // does. The far shore is also what his feet say it is, so a walk across the bar
+  // is the same shore as the one a raft found.
+  function updateShore() {
+    const p = G.player;
+    const onFar = terrainAt(p.x, p.y) !== 'water' && onIsletPos(p.x, p.y);
+    if (onFar !== !!G.onIslet) {
+      G.onIslet = onFar;
+      if (onFar) {
+        G.seenIslet = true;
+        explainOnce('shore-new', 'Another shore.', 'Sand, palms, and black glass underfoot. The sea had another side all along.', 'the far shore');
+      }
+    }
+
+    // The sea comes back over the bar. A man caught out there is carried in to the
+    // nearer shore; the island does not drown anybody.
+    if (!barDry() && onSandbar(p.x, p.y) && terrainAt(p.x, p.y) === 'water') {
+      const home = dist2(p.x, p.y, SANDBAR.home.x, SANDBAR.home.y) <=
+        dist2(p.x, p.y, SANDBAR.far.x, SANDBAR.far.y);
+      const end = home ? SANDBAR.home : SANDBAR.far;
+      p.x = end.x;
+      p.y = end.y;
+      G.plan = null;
+      G.autoPause = 0.8;
+      explainOnce('tide-return', 'The water comes back.', 'It comes in along the bar faster than he walked out on it, and the path is gone behind him. He stands on the shore he can still reach and waits for the sea to make up its mind again.', 'the tide came back');
+      think('it was a road for an hour.');
+    }
+
+    // the first time he sees the sea give a road
+    if (!G.explained['tide-out'] && barDry() && nightAmount(G.dayFrac) < 0.4 &&
+        inView(SANDBAR.mid.x, SANDBAR.mid.y, 120)) {
+      explainOnce('tide-out', 'The sea has stepped back.', 'Where the water was this morning there is a line of wet sand, running out toward the far island. It was under the sea an hour ago, and it will be under it again. He did not make it and he cannot keep it.', 'a way out');
+      think('it went out further than it did yesterday.');
+      feel('wonder', 5, 'the low tide');
+    }
+
+    // a dry spell pulls the pool back off its own bank
+    if (!G.explained['pool-low'] && poolLevel() < 0.8 && nightAmount(G.dayFrac) < 0.4 &&
+        dist2(p.x, p.y, POND.x, POND.y) < 360 * 360) {
+      explainOnce('pool-low', 'The pool has stepped back.', 'The water sits inside a ring of cracked mud it did not have before. Nothing feeds the pool but rain, and the rain has stopped answering.', 'the pool is low');
+      think('it is drinking itself.');
+    }
+  }
+
   // ---------------------------------------------------------------- updates
   function updatePlayer(dt) {
     const p = G.player;
@@ -3646,6 +3781,12 @@
     G.plan = { kind: 'marks', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
   }
 
+  // the bar has two ends, and one of them is on the far shore. He walks to the
+  // near end first, because the sea on either side is still the sea.
+  function goToBar(end, cross) {
+    G.plan = { kind: 'bar', target: end, cross: !!cross, arrive: 26, t: 0, bestD: Infinity, stuck: 0 };
+  }
+
   function goToFire(f, kind) {
     G.plan = { kind: kind || 'fire', target: f, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
   }
@@ -3966,6 +4107,26 @@
       return goToStructure(sea, 'voyage');
     }
 
+    // The sea steps back once a day, and for that hour the far shore is a walk.
+    // He takes it only when there is a reason on the other side. When he went
+    // out on a raft and the tide is out, he may as well walk back with dry feet.
+    if (!G.onIslet && barDry() && G.day >= 2) {
+      const reason = G.seenIslet ||
+        (G.learned.has('obsidian') && G.day >= 3 && (G.inv.obsidian || 0) < 2);
+      if (reason && G.time > (G.lastCross || 0) &&
+          dist2(p.x, p.y, SANDBAR.home.x, SANDBAR.home.y) < 1200 * 1200) {
+        G.lastCross = G.time + 260;
+        say('the sea has stepped back');
+        return goToBar(SANDBAR.home, true);
+      }
+    }
+    if (G.onIslet && !sea && barDry() && G.time > (G.lastCross || 0) &&
+        (G.thirst < 40 || night || (G.inv.obsidian || 0) > 0)) {
+      G.lastCross = G.time + 200;
+      say('the tide is out');
+      return goToBar(SANDBAR.far, false);
+    }
+
     // the far shore is a question he has not answered yet
     if (sea && !G.seenIslet && !G.onIslet && G.day >= 2) {
       say('there is a shape on the horizon');
@@ -4057,6 +4218,7 @@
   function finishPlan() {
     const kind = G.plan.kind;
     const target = G.plan.target;
+    const cross = G.plan.cross;
     G.plan = null;
     G.autoPause = mr(0.5, 1.1);
     if (kind === 'node') interactNode(target);
@@ -4068,6 +4230,14 @@
     else if (kind === 'plot') interactPlot(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
     else if (kind === 'voyage') voyage();
+    else if (kind === 'bar') {
+      // the crossing is two legs: the near end, and then the other shore. If the
+      // sea came back while he walked the beach, the second leg is not there.
+      if (barDry()) {
+        if (cross && target === SANDBAR.home) goToBar(SANDBAR.far, true);
+        else if (!cross && target === SANDBAR.far) goToBar(SANDBAR.home, false);
+      }
+    }
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
   }
 
@@ -5066,6 +5236,7 @@
     advanceTime(dt);
     updateSeason();
     updatePlayer(dt);
+    updateShore();
     trackGround();
     chartAround();
     if (G.learnQueue.length && G.time >= G.nextLearnAt) learn(G.learnQueue.shift());
@@ -5778,6 +5949,52 @@
     }
     ctx.setLineDash([]);
     ctx.restore();
+
+    drawSandbar();
+  }
+
+  // The bar is a pale line under the water all day, and a walk at low tide. It
+  // goes under the island, because the island is drawn after it.
+  function drawSandbar() {
+    if (!inView(SANDBAR.mid.x, SANDBAR.mid.y, 700)) return;
+    const dry = barDry();
+    const left = [], right = [];
+    for (let i = 0; i < BAR_PTS.length; i++) {
+      const p = BAR_PTS[i];
+      const q = BAR_PTS[Math.min(BAR_PTS.length - 1, i + 1)];
+      const o = BAR_PTS[Math.max(0, i - 1)];
+      const dx = q[0] - o[0], dy = q[1] - o[1];
+      const l = Math.hypot(dx, dy) || 1;
+      const nx = -dy / l, ny = dx / l;
+      // the edges wander, so it is a bank and not a ruler
+      const w = BAR_HALF + Math.sin(i * 1.7) * 7 + Math.cos(i * 0.9) * 5;
+      left.push([p[0] + nx * w, p[1] + ny * w]);
+      right.push([p[0] - nx * w, p[1] - ny * w]);
+    }
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(left[0][0], left[0][1]);
+    for (let i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+    ctx.closePath();
+    if (dry) {
+      ctx.fillStyle = '#d9c291';
+      ctx.fill();
+      // the darker line of a bank the water has only just left
+      ctx.strokeStyle = 'rgba(158, 134, 92, 0.6)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else {
+      // under the water it is only a paler line, and easy to miss
+      ctx.fillStyle = 'rgba(206, 232, 222, 0.2)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(238, 251, 245, 0.3)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawIsland() {
@@ -5817,6 +6034,12 @@
     ctx.fill();
     ctx.strokeStyle = 'rgba(240, 247, 238, 0.55)';
     ctx.lineWidth = 11;
+    ctx.stroke();
+    // the wet line the sea leaves on the sand. It goes wider as the water comes
+    // up, so the tide is on the shore and not only on the bar.
+    ctx.strokeStyle = 'rgba(146, 160, 132, ' + (0.07 + tideAt() * 0.1) + ')';
+    ctx.lineWidth = 8 + tideAt() * 22;
+    pathFromPoints(ctx, G.outline);
     ctx.stroke();
     ctx.restore();
 
@@ -5903,11 +6126,43 @@
   }
 
   function drawPond() {
+    const lv = poolLevel();
+    const low = lv < 0.94;
     ctx.save();
+    // The full rim is the oldest water line. When the water is back from it,
+    // that ring is the bank it left: pale, drying, cracked.
     pathFromPoints(ctx, G.pondPath);
     ctx.strokeStyle = '#dcc79b';
     ctx.lineWidth = 16;
     ctx.stroke();
+    ctx.fillStyle = low ? '#c9b184' : '#dcc79b';
+    ctx.fill();
+
+    if (low) {
+      ctx.save();
+      pathFromPoints(ctx, G.pondPath);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(122, 100, 68, 0.5)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 34; i++) {
+        const a = (i / 34) * TAU + grassHash(i, 4) * 0.12;
+        const r0 = lv + grassHash(i, 9) * Math.max(0.02, 0.95 - lv);
+        const r1 = Math.min(1.0, r0 + 0.05 + grassHash(i, 2) * 0.05);
+        const w0 = pondWobble(a) * r0, w1 = pondWobble(a) * r1;
+        ctx.beginPath();
+        ctx.moveTo(POND.x + Math.cos(a) * POND.rx * w0, POND.y + Math.sin(a) * POND.ry * w0);
+        ctx.lineTo(POND.x + Math.cos(a) * POND.rx * w1, POND.y + Math.sin(a) * POND.ry * w1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // the water at the size it is today, inside the bank it once filled
+    ctx.save();
+    ctx.translate(POND.x, POND.y);
+    ctx.scale(lv, lv);
+    ctx.translate(-POND.x, -POND.y);
+    pathFromPoints(ctx, G.pondPath);
     ctx.fillStyle = '#4c8e99';
     ctx.fill();
 
@@ -5924,6 +6179,7 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+    ctx.restore();
     ctx.restore();
   }
 
@@ -5945,6 +6201,8 @@
   function drawDeco() {
     for (const d of G.deco) {
       if (!inView(d.x, d.y, 50)) continue;
+      // no wave laps a bank the tide has left dry
+      if (d.type === 'wave' && barDry() && onSandbar(d.x, d.y)) continue;
       ctx.save();
       ctx.translate(d.x, d.y);
       ctx.rotate(d.rot);
