@@ -445,6 +445,7 @@
     fear: 0,
     sitUntil: 0,
     wear: {},
+    wearFade: 0,
     monoAwed: false,
     isletAwed: false,
     isletMark: false,
@@ -1786,6 +1787,30 @@
     const w = Math.min(1, before + amt);
     G.wear[k] = w;
     if (before < 0.8 && w >= 0.8 && !G.learned.has('path')) learn('path');
+  }
+  // Worn ground only grew before this, so after enough days every route was
+  // packed and a path said nothing about where he goes now. So the wear sinks
+  // back where his feet are not. The ground under him and just around him keeps
+  // the tread; anything further off gives a little back each pass. A route he
+  // walks most days is trodden again faster than it goes, and a route he left
+  // behind greys out over about a week.
+  const WEAR_FADE = 0.00035;  // per second of his time: about a tenth a day
+  const WEAR_KEEP = 90;       // px around his feet that holds its tread
+  function updateWear(dt) {
+    G.wearFade += dt;
+    if (G.wearFade < 5) return;
+    const age = G.wearFade;
+    G.wearFade = 0;
+    const p = G.player;
+    for (const k in G.wear) {
+      const parts = k.split(',');
+      const cx = (Number(parts[0]) + 0.5) * WEAR_CELL;
+      const cy = (Number(parts[1]) + 0.5) * WEAR_CELL;
+      if (dist2(cx, cy, p.x, p.y) < WEAR_KEEP * WEAR_KEEP) continue;
+      const w = G.wear[k] - WEAR_FADE * age;
+      if (w < 0.05) delete G.wear[k];
+      else G.wear[k] = w;
+    }
   }
 
   function updateFeelings(dt) {
@@ -5311,6 +5336,7 @@
     advanceTime(dt);
     updateSeason();
     updatePlayer(dt);
+    updateWear(dt);
     updateShore();
     trackGround();
     chartAround();
@@ -8746,6 +8772,7 @@
     // clock that no longer means anything
     if (G.beliefs.roof && !G.learned.has('roof')) G.beliefs.roof.formed = G.time;
     G.wear = {};
+    G.wearFade = 0;
     (data.wear || []).forEach((w) => {
       if (Array.isArray(w) && w.length === 3) G.wear[w[0] + ',' + w[1]] = clamp(w[2], 0, 1);
     });
@@ -8874,6 +8901,7 @@
     G.trail = [];
     G.walked = 0;
     G.wear = {};
+    G.wearFade = 0;
     G.witnessed = {};
     G.explained = {};
     G.met = {};
