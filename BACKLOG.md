@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **Each run has a different shape.** The character was new every time and the
+  island was not: the same beach, the same stone on the same hill, the same
+  four old things. Three things are now rolled when a run begins and kept with
+  it. He is left on a stretch of shore that is not the same stretch twice, the
+  humming stone stands somewhere else on the open ground, and only two or
+  three of the old things are on the island, so a run can have no ring of
+  stones, or no broken boat, and never know the difference. The cut post on
+  the far shore belongs to another man and is always there. The beach, the
+  stone and the finds all follow from those three, so the sand he wakes on, the
+  walk to the stone and what he meets are never in the same place twice. The
+  shape goes into the save, so a reloaded run wakes on its own island. A save
+  from before there were shapes gets the island as it always was, so its
+  ground stays under its pockets, and a new run rolls a new one.
 - **A sail that never lands.** The sea was a road with no one else on it, and
   the signal fire was a great deal of hope about ships that never came. Once in
   a long run, on a day he did not choose, a sail comes up on the horizon on the
@@ -274,8 +287,6 @@
 ## Follow-ups, ranked
 
 Ranked by how much more alive the island feels, and how much more of it is his.
-None of these are started. Small means a short job; large means a new system.
+Small means a short job; large means a new system.
 
-1. **Each run has a different shape.** The character changes every run; the
-   island does not. Vary the shore he lands on, the place of the stone, and
-   which of the finds exist. (medium)
+The list is empty. The next pass starts a new one.

@@ -459,6 +459,7 @@
     player: { x: 0, y: 0, walk: 0, facing: 1, moving: false, exert: 1 },
     cam: { x: 0, y: 0 },
     spawn: { x: 0, y: 0 },
+    shape: null,
     action: null,
     crab: null,
     cold: false,
@@ -847,7 +848,62 @@
     }
   }
 
+  // ---------------------------------------------------------------- the shape of a run
+  // The character is new every time. Now the island is not quite the same island
+  // twice either: three things are rolled when a run begins and then kept. The
+  // stretch of shore he is left on, the place the humming stone stands, and
+  // which of the old things are out there. The stone and the finds are placed
+  // from those, so the beach he wakes on and the walk to the stone are never in
+  // the same place twice.
+  const FIND_POOL = ['wreck', 'bones', 'spring', 'stones'];
+  const SHAPE_DEFAULT = {
+    land: Math.PI / 2,
+    mono: { x: MONO.x, y: MONO.y },
+    finds: FIND_POOL.slice(),
+  };
+
+  function rollShape() {
+    // any stretch of the shore is as good a place to be left as the next
+    const land = mr(0, TAU);
+    const beach = landingPoint(land);
+    // the stone stands on open ground, a real walk from the water, and never
+    // within sight of the beach, so the island still has to be crossed
+    let mono = { x: MONO.x, y: MONO.y };
+    for (let i = 0; i < 500; i++) {
+      const a = mr(0, TAU);
+      const rr = Math.sqrt(mr(0.02, 1)) * 0.82;
+      const k = islandR(a) * rr;
+      const x = CX + Math.cos(a) * RX * k;
+      const y = CY + Math.sin(a) * RY * k;
+      if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+      if (Math.hypot(x - POND.x, y - POND.y) < 520) continue;
+      if (Math.hypot(x - beach.x, y - beach.y) < 1100) continue;
+      mono = { x, y };
+      break;
+    }
+    // not every old thing is on this island. Two or three of them are out
+    // there, and the rest are not: a run can have no ring of stones, or no
+    // boat, and never know the difference. The far shore's post belongs to
+    // another man and is always there.
+    const pool = FIND_POOL.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(mr(0, i + 1));
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    return { land, mono, finds: pool.slice(0, mr(0, 1) < 0.5 ? 2 : 3) };
+  }
+
+  function shapeFinds(type) {
+    return !!(G.shape && G.shape.finds.indexOf(type) >= 0);
+  }
+
   function buildWorld() {
+    // the shape of this run: the shore he lands on, where the stone stands and
+    // which finds exist. A saved run keeps the one it woke up on.
+    if (!G.shape) G.shape = rollShape();
+    MONO.x = G.shape.mono.x;
+    MONO.y = G.shape.mono.y;
+
     G.nodes = [];
     G.fires = [];
     G.shelters = [];
@@ -888,8 +944,8 @@
     }));
     // the shore he lands on comes first in the list, so the boat is what he
     // comes upon first, on the day he arrives
-    placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
-    placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
+    if (shapeFinds('wreck')) placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
+    if (shapeFinds('bones')) placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
     // the pool finds sit on the shore he drinks from, a short walk from one of
     // the drinking spots. A narrow phone view holds one of them from where he
     // already stands, so the errand that brings him past them keeps working all
@@ -899,13 +955,13 @@
       // the two shores he drinks from most: one find each, close enough to be
       // in the frame from the water
       const sp = shore[0], st = shore[3 % shore.length];
-      placeLandmark('spring', null, 'grass', 160, around(sp.x, sp.y, 120));
-      if (!placeLandmark('stones', 'meadow', 'grass', 160, around(st.x, st.y, 160))) {
+      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 160, around(sp.x, sp.y, 120));
+      if (shapeFinds('stones') && !placeLandmark('stones', 'meadow', 'grass', 160, around(st.x, st.y, 160))) {
         placeLandmark('stones', null, 'grass', 160, around(st.x, st.y, 160));
       }
     } else {
-      placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 300));
-      placeLandmark('stones', null, 'grass', 230, around(POND.x, POND.y, 360));
+      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 300));
+      if (shapeFinds('stones')) placeLandmark('stones', null, 'grass', 230, around(POND.x, POND.y, 360));
     }
 
     // the meadows: the gentle middle of the island, where he starts
@@ -1036,7 +1092,7 @@
     };
     // it lives on the beach he lands on, not on the far side of the island. He
     // will never look for it; it is simply there, doing its own small business.
-    const landing = { x: CX, y: CY + RY * 0.9 };
+    const landing = findSpawn();
     let cs = null;
     for (let i = 0; i < 500; i++) {
       const a = wr(0, TAU), rr = mr(90, 620);
@@ -1080,7 +1136,7 @@
         // one gull is always on the beach he lands on. The rest are wherever
         // the island put them, and are met, or are not.
         gullOnBeach = true;
-        const landing = { x: CX, y: CY + RY * 0.9 };
+        const landing = findSpawn();
         for (let i = 0; i < 240 && !s; i++) {
           const a = mr(0, TAU), rr = mr(120, 520);
           const x = clamp(landing.x + Math.cos(a) * rr, 60, WORLD_W - 60);
@@ -1410,13 +1466,22 @@
       : q >= SOIL_DEAD ? 'thin ground' : 'dead ground';
   }
 
-  function findSpawn() {
+  // Where his feet first touch the island: on the sand of one stretch of shore.
+  // Which stretch is rolled with the rest of the run's shape, so no two runs
+  // begin in the same place.
+  function landingPoint(a) {
+    a = typeof a === 'number' ? a : Math.PI / 2;
     for (let r = 0.99; r > 0.5; r -= 0.01) {
-      const y = CY + RY * r;
-      const t = terrainAt(CX, y);
-      if (t !== 'water') return { x: CX, y };
+      const k = islandR(a) * r;
+      const x = CX + Math.cos(a) * RX * k;
+      const y = CY + Math.sin(a) * RY * k;
+      if (terrainAt(x, y) !== 'water') return { x, y };
     }
-    return { x: CX, y: CY };
+    return { x: CX, y: CY + RY * 0.9 };
+  }
+
+  function findSpawn() {
+    return landingPoint(G.shape ? G.shape.land : Math.PI / 2);
   }
 
   // ---------------------------------------------------------------- inventory
@@ -9126,12 +9191,26 @@
   // the loudest bug in the room, so the run now keeps itself.
   const SAVE_KEY = 'freshly-plucked-v1';
 
+  // The island a run woke up on is part of the run. A saved run keeps its shape.
+  // A save from before there were shapes gets the island as it always was, so
+  // its nodes stay where its pockets were. A new run rolls one.
+  function shapeForBoot() {
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; }
+    if (!data || data.v !== 6 || !data.learned) return null;
+    const s = data.shape;
+    if (s && typeof s.land === 'number' && s.mono && typeof s.mono.x === 'number' &&
+        Array.isArray(s.finds)) return s;
+    return SHAPE_DEFAULT;
+  }
+
   function saveRun() {
     if (!G.started) return;
     try {
       const nodes = G.nodes.map((n) => (n.dead ? Math.max(1, Math.round((n.regrowAt || G.time + 30) - G.time)) : 0));
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         v: 6,
+        shape: G.shape,
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
@@ -9337,6 +9416,8 @@
   function restartRun() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     G.started = false;
+    // a new man gets a new island
+    G.shape = null;
     G.day = 1;
     G.dayFrac = 0.30;
     G.hunger = 74;
@@ -9634,6 +9715,7 @@
       window.__pluckedPlot = plotSite;
       window.__pluckedSfx = sfx;
     }
+    G.shape = shapeForBoot();
     resize();
     buildWorld();
     resetRun();
