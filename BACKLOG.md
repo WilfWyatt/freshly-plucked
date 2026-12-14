@@ -2,6 +2,15 @@
 
 ## Done in this pass
 
+- **The ground sounds different under him.** Walking had wind, sea and fire
+  under it, but his own feet were silent, so the island was something he looked
+  at rather than stood on. Now every stride makes one small sound, and the
+  ground chooses it. Sand hisses thin and dry, grass takes the foot with a soft
+  low thud, the high ground rings short and hard, and wet ground pulls at it: a
+  puddle, the marsh, or any grass under rain. Quick feet take shorter steps, so
+  the sound keeps time with him, and two steps cannot stack on top of each
+  other. It is mixed under the wind and the sea, and the sound button turns it
+  off with the rest. Nothing new is saved.
 - **He reads his own map.** The paper was the watcher's until now: it recorded
   where he had been, and it never spoke back. On a quiet evening at home he
   unrolls it himself. If he has never stood on the shore and the coast is not
@@ -245,15 +254,12 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
-   small sound for each step would put him in the place more than the wind
-   does. (small)
-2. **The crab pays him back.** Kindness is one insight and then a crab that
+1. **The crab pays him back.** Kindness is one insight and then a crab that
    follows. Let it bring him a shell, or sit with him, or meet him on the far
    shore. (small)
-3. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+2. **A sail that never lands.** Once in a long run, a boat on the horizon. It
    does not come closer and he cannot call it. It makes the sea a road with
    someone else on it, and it gives his signal fire something to mean. (small)
-4. **Each run has a different shape.** The character changes every run; the
+3. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)

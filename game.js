@@ -3539,8 +3539,22 @@
   }
 
   // ---------------------------------------------------------------- updates
+  // What the ground under him sounds like. Sand hisses, grass takes the foot
+  // with a soft thud, the high ground rings, and wet ground pulls at it.
+  function stepKind(x, y) {
+    for (const q of G.puddles || []) {
+      if (q.wet > 0.2 && dist2(x, y, q.x, q.y) < q.r * q.r) return 'mud';
+    }
+    if (terrainAt(x, y) === 'sand') return 'sand';
+    const b = biomeAt(x, y);
+    if (b === 'crags') return 'stone';
+    if (b === 'marsh' || G.weather.kind === 'rain' || G.weather.kind === 'storm') return 'mud';
+    return 'grass';
+  }
+
   function updatePlayer(dt) {
     const p = G.player;
+    const sx = p.x, sy = p.y;
     const foggy = fogNow();
     let dirX = 0, dirY = 0;
 
@@ -3613,6 +3627,20 @@
 
     p.x = clamp(p.x, 40, WORLD_W - 40);
     p.y = clamp(p.y, 40, WORLD_H - 40);
+
+    // a step every stride he actually covers, and the ground picks the sound.
+    // Quick feet take shorter steps, so the sound keeps time with him, and a
+    // man held by the water makes no step at all.
+    if (moving) {
+      const moved = Math.hypot(p.x - sx, p.y - sy);
+      if (moved > 0.02) {
+        p.stepGap = (p.stepGap || 0) - moved;
+        if (p.stepGap <= 0) {
+          p.stepGap = 44 * (p.exert > 1.25 ? 0.82 : 1);
+          sfx.step(stepKind(p.x, p.y));
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------- the mind
@@ -9201,7 +9229,7 @@
 
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
-    on: true, last: 0, birdAt: 0, cricketAt: 0,
+    on: true, last: 0, birdAt: 0, cricketAt: 0, noiseBuf: null, stepLast: 0,
     init() {
       if (this.ac) {
         if (this.ac.state === 'suspended') this.ac.resume();
@@ -9223,6 +9251,7 @@
         v = v * 0.97 + (Math.random() * 2 - 1) * 0.03;
         d[i] = v * 22;
       }
+      this.noiseBuf = buf;
       const noise = () => {
         const s = ac.createBufferSource();
         s.buffer = buf;
@@ -9316,6 +9345,35 @@
         this.cricketAt = G.time + mr(0.4, 1.5);
         this.tone(mr(3800, 4300), mr(3400, 3800), 0.045, 0.018, 'triangle');
       }
+    },
+    // one step. The shape of it is the ground: a hiss on sand, a soft low thud
+    // on grass, a short ring on stone, and a wet pull on mud.
+    step(kind) {
+      const ac = this.ac;
+      if (!ac || !this.on || !this.noiseBuf) return;
+      const t = ac.currentTime;
+      // fast feet must not stack into a hiss of their own
+      if (t - this.stepLast < 0.13) return;
+      this.stepLast = t;
+      let freq = 760, type = 'lowpass', dur = 0.06, vol = 0.04, q = 0.7;
+      if (kind === 'sand') { freq = 1900; type = 'highpass'; dur = 0.08; vol = 0.03; }
+      else if (kind === 'stone') { freq = 2400; type = 'bandpass'; q = 1.8; dur = 0.035; vol = 0.05; }
+      else if (kind === 'mud') { freq = 380; type = 'lowpass'; dur = 0.12; vol = 0.05; }
+      const src = ac.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const f = ac.createBiquadFilter();
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(freq * 1.2, t);
+      f.frequency.exponentialRampToValueAtTime(freq * 0.8, t + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol * (0.85 + Math.random() * 0.3), t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(t, Math.random() * 1.6);
+      src.stop(t + dur + 0.03);
     },
     chime() {
       if (!this.ac || !this.on) return;
