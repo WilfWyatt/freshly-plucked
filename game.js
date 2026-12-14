@@ -8494,6 +8494,59 @@
       }
     }
 
+    // His own marks, in the same hand as the rest of the paper. A bed that
+    // would not grow is crossed out where it stood, so he does not put another
+    // one there; the warm pool is drawn once he has met it, with the steam that
+    // is what he remembers of it; and a dashed line runs from him to the place
+    // he means to go next, because a map is also a plan. Only what he has met
+    // gets a mark: the rest of the paper waits to be walked over.
+    for (const pl of G.plots) {
+      const c = m(pl.x, pl.y);
+      g.strokeStyle = pl.failed ? 'rgba(126, 92, 66, 0.7)' : 'rgba(111, 125, 99, 0.55)';
+      g.lineWidth = 1.5;
+      g.strokeRect(c[0] - 5.2, c[1] - 5.2, 10.4, 10.4);
+      if (pl.failed) {
+        g.beginPath();
+        g.moveTo(c[0] - 6, c[1] - 6); g.lineTo(c[0] + 6, c[1] + 6);
+        g.moveTo(c[0] + 6, c[1] - 6); g.lineTo(c[0] - 6, c[1] + 6);
+        g.stroke();
+      }
+    }
+    if (G.met.spring) {
+      const sp = G.nodes.find((n) => n.type === 'spring');
+      if (sp) {
+        const c = m(sp.x, sp.y);
+        g.strokeStyle = 'rgba(86, 118, 116, 0.8)';
+        g.lineWidth = 1.5;
+        g.beginPath(); g.arc(c[0], c[1], 5.4, 0, TAU); g.stroke();
+        g.fillStyle = 'rgba(86, 118, 116, 0.8)';
+        g.beginPath(); g.arc(c[0], c[1], 1.8, 0, TAU); g.fill();
+        // two threads of steam: not a symbol for warm water, the thing itself
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(c[0] - 2.4, c[1] - 7);
+        g.quadraticCurveTo(c[0] - 6, c[1] - 10.4, c[0] - 2, c[1] - 14);
+        g.moveTo(c[0] + 2.6, c[1] - 7.4);
+        g.quadraticCurveTo(c[0] + 5.6, c[1] - 10.8, c[0] + 2.4, c[1] - 14.2);
+        g.stroke();
+      }
+    }
+    if (G.plan && G.plan.target && G.plan.kind !== 'wander' && G.plan.kind !== 'bar') {
+      const a = m(G.player.x, G.player.y);
+      const b = m(G.plan.target.x, G.plan.target.y);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 6) {
+        g.save();
+        g.setLineDash([4, 3]);
+        g.strokeStyle = 'rgba(199, 106, 74, 0.55)';
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.moveTo(a[0], a[1]);
+        g.quadraticCurveTo((a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.12, (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.12, b[0], b[1]);
+        g.stroke();
+        g.restore();
+      }
+    }
+
     // where he is, right now
     const pc = m(G.player.x, G.player.y);
     g.strokeStyle = 'rgba(43, 57, 49, 0.3)';

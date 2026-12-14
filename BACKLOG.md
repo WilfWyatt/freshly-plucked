@@ -2,6 +2,15 @@
 
 ## Done in this pass
 
+- **The map carries his marks.** The journal's map was only the ground he had
+  walked over. Now it also keeps the few things he knows and would put down
+  himself. A bed that would not grow is crossed out where it stood, so he does
+  not put another one there. The warm pool is drawn once he has met it, a ring
+  with two threads of steam above it, because the steam is what he remembers. A
+  dashed line runs from him to the place he means to go next, so the paper is a
+  plan and not only a record. A mark waits for the meeting: the paper stays
+  blank where he has not been. Nothing new is saved, because the bed, the pool
+  and the errand are already in the run.
 - **Old paths fade.** Worn ground only grew before this, so after enough days
   every route was packed and a path said nothing about where he goes now. The
   wear now sinks back where his feet are not. The ground under him and a short
@@ -214,24 +223,22 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
-   line where he means to go next. (small)
-2. **More places stop him.** He sits at the stone, the far shore and a find. Add
+1. **More places stop him.** He sits at the stone, the far shore and a find. Add
    a sunset over water, the first rain heard from under a roof, and the standing
    stones at first light. The rule is there; it needs more moments. (small)
-3. **He reads his own map.** One evening he looks at the shape he has walked
+2. **He reads his own map.** One evening he looks at the shape he has walked
    and it changes his plan: he has been going round the same hill, or the water
    is closer than he thought. The map becomes part of his head, not only the
    watcher's screen. (medium)
-4. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+3. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
    small sound for each step would put him in the place more than the wind
    does. (small)
-5. **The crab pays him back.** Kindness is one insight and then a crab that
+4. **The crab pays him back.** Kindness is one insight and then a crab that
    follows. Let it bring him a shell, or sit with him, or meet him on the far
    shore. (small)
-6. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+5. **A sail that never lands.** Once in a long run, a boat on the horizon. It
    does not come closer and he cannot call it. It makes the sea a road with
    someone else on it, and it gives his signal fire something to mean. (small)
-7. **Each run has a different shape.** The character changes every run; the
+6. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)
