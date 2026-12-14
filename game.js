@@ -30,6 +30,12 @@
   const CX = 2800, CY = 1950, RX = 2450, RY = 1600;
   const WORLD_W = 6000, WORLD_H = 4000;
   const POND = { x: 2500, y: 2920, rx: 205, ry: 145 };
+  // the four points on the pool shore he walks to for a drink, fixed so that
+  // everything placed near the water knows where they are
+  const DRINK_SPOTS = [0.5, 2.0, 3.7, 5.2].map((a) => ({
+    x: POND.x + Math.cos(a) * POND.rx * 1.3,
+    y: POND.y + Math.sin(a) * POND.ry * 1.3,
+  }));
   const MONO = { x: 2880, y: 690 };
   const ISLET = { x: 5400, y: 780, rx: 230, ry: 185 };
   const DAY = 300;          // seconds in a full day
@@ -776,7 +782,8 @@
     }
   }
 
-  function sampleSpot(kind, spacing, gapPond, pred, biome, near) {
+  function sampleSpot(kind, spacing, gapPond, pred, biome, near, opt) {
+    opt = opt || {};
     for (let i = 0; i < 900; i++) {
       let x, y;
       if (near) {
@@ -802,7 +809,16 @@
       if (biome && biomeAt(x, y) !== biome) continue;
       if (pred && !pred(x, y)) continue;
       if (kind !== 'water') {
-        if (gapPond && Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry) < gapPond) continue;
+        // a thing he can walk up to has to stand on this island, not out on the
+        // far shore and not on the wet line the tide leaves
+        if (!insideIsland(x, y)) continue;
+        if (gapPond && pondClear(x, y) < gapPond) continue;
+        // grass that is only dry today is not dry ground: the pool widens in
+        // the wet season, so anything on its shore keeps back from the rim
+        if (opt.pondMargin && pondClear(x, y) < opt.pondMargin) continue;
+        if (opt.spawnClear && dist2(x, y, G.landing.x, G.landing.y) < opt.spawnClear * opt.spawnClear) continue;
+        // and not on top of one of the places he drinks from either
+        if (opt.drinkClear && DRINK_SPOTS.some((d) => dist2(x, y, d.x, d.y) < opt.drinkClear * opt.drinkClear)) continue;
         if (dist2(x, y, MONO.x, MONO.y) < 190 * 190) continue;
       }
       let ok = true;
@@ -822,8 +838,8 @@
     }
   }
 
-  function placeLandmark(type, biome, kind, spacing, near) {
-    const s = sampleSpot(kind, spacing || 240, 0, null, biome, near);
+  function placeLandmark(type, biome, kind, spacing, near, opt) {
+    const s = sampleSpot(kind, spacing || 240, 0, null, biome, near, opt);
     if (s) G.nodes.push(makeNode(type, s.x, s.y));
     return s;
   }
@@ -856,6 +872,10 @@
   // from those, so the beach he wakes on and the walk to the stone are never in
   // the same place twice.
   const FIND_POOL = ['wreck', 'bones', 'spring', 'stones'];
+  // A find is placed by chance, so it is given rules first: away from the water
+  // line even when the pool is full, a walk away from where he wakes, and not on
+  // top of a drinking place.
+  const FIND_RULES = { pondMargin: 1.12, spawnClear: 240, drinkClear: 90 };
   const SHAPE_DEFAULT = {
     land: Math.PI / 2,
     mono: { x: MONO.x, y: MONO.y },
@@ -875,7 +895,7 @@
       const k = islandR(a) * rr;
       const x = CX + Math.cos(a) * RX * k;
       const y = CY + Math.sin(a) * RY * k;
-      if (terrainAt(x, y) !== 'grass' || inPond(x, y)) continue;
+      if (!insideIsland(x, y) || terrainAt(x, y) !== 'grass') continue;
       if (Math.hypot(x - POND.x, y - POND.y) < 520) continue;
       if (Math.hypot(x - beach.x, y - beach.y) < 1100) continue;
       mono = { x, y };
@@ -903,6 +923,8 @@
     if (!G.shape) G.shape = rollShape();
     MONO.x = G.shape.mono.x;
     MONO.y = G.shape.mono.y;
+    // where his feet will touch, known now so nothing is put on top of him
+    G.landing = findSpawn();
 
     G.nodes = [];
     G.fires = [];
@@ -935,17 +957,13 @@
     // shore he lands on, and the ground around the pool he drinks from. Nothing
     // he plants or builds is placed near any of them. The monolith is still the
     // one thing he means to reach.
-    const beach = findSpawn();
+    const beach = G.landing;
     const around = (x, y, r) => ({ x: x, y: y, r: r });
-    // the four points on the pool shore he walks to for a drink
-    const drinkSpots = [0.5, 2.0, 3.7, 5.2].map((a) => ({
-      x: POND.x + Math.cos(a) * POND.rx * 1.3,
-      y: POND.y + Math.sin(a) * POND.ry * 1.3,
-    }));
+    const drinkSpots = DRINK_SPOTS;
     // the shore he lands on comes first in the list, so the boat is what he
     // comes upon first, on the day he arrives
-    if (shapeFinds('wreck')) placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000));
-    if (shapeFinds('bones')) placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500));
+    if (shapeFinds('wreck')) placeLandmark('wreck', null, 'sand', 700, around(beach.x, beach.y, 1000), FIND_RULES);
+    if (shapeFinds('bones')) placeLandmark('bones', null, 'sand', 200, around(beach.x, beach.y, 1500), FIND_RULES);
     // the pool finds sit on the shore he drinks from, a short walk from one of
     // the drinking spots. A narrow phone view holds one of them from where he
     // already stands, so the errand that brings him past them keeps working all
@@ -955,13 +973,13 @@
       // the two shores he drinks from most: one find each, close enough to be
       // in the frame from the water
       const sp = shore[0], st = shore[3 % shore.length];
-      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 160, around(sp.x, sp.y, 120));
-      if (shapeFinds('stones') && !placeLandmark('stones', 'meadow', 'grass', 160, around(st.x, st.y, 160))) {
-        placeLandmark('stones', null, 'grass', 160, around(st.x, st.y, 160));
+      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 160, around(sp.x, sp.y, 120), FIND_RULES);
+      if (shapeFinds('stones') && !placeLandmark('stones', 'meadow', 'grass', 160, around(st.x, st.y, 160), FIND_RULES)) {
+        placeLandmark('stones', null, 'grass', 160, around(st.x, st.y, 160), FIND_RULES);
       }
     } else {
-      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 300));
-      if (shapeFinds('stones')) placeLandmark('stones', null, 'grass', 230, around(POND.x, POND.y, 360));
+      if (shapeFinds('spring')) placeLandmark('spring', null, 'grass', 230, around(POND.x, POND.y, 300), FIND_RULES);
+      if (shapeFinds('stones')) placeLandmark('stones', null, 'grass', 230, around(POND.x, POND.y, 360), FIND_RULES);
     }
 
     // the meadows: the gentle middle of the island, where he starts
@@ -1036,7 +1054,10 @@
 
     // drinking spots around the pool
     drinkSpots.forEach((d) => {
-      if (terrainAt(d.x, d.y) !== 'water') G.nodes.push(makeNode('pond', d.x, d.y));
+      if (terrainAt(d.x, d.y) === 'water') return;
+      // a drinking place is not put down on top of one of the old things
+      if (G.nodes.some((n) => FINDS[n.type] && dist2(d.x, d.y, n.x, n.y) < 90 * 90)) return;
+      G.nodes.push(makeNode('pond', d.x, d.y));
     });
 
     // soft ground variation
@@ -1092,17 +1113,17 @@
     };
     // it lives on the beach he lands on, not on the far side of the island. He
     // will never look for it; it is simply there, doing its own small business.
-    const landing = findSpawn();
+    const landing = G.landing;
     let cs = null;
     for (let i = 0; i < 500; i++) {
       const a = wr(0, TAU), rr = mr(90, 620);
       const x = clamp(landing.x + Math.cos(a) * rr, 40, WORLD_W - 40);
       const y = clamp(landing.y + Math.sin(a) * rr, 40, WORLD_H - 40);
-      if (terrainAt(x, y) !== 'sand' || inPond(x, y)) continue;
+      if (terrainAt(x, y) !== 'sand' || inPond(x, y) || !insideIsland(x, y)) continue;
       cs = { x, y };
       break;
     }
-    if (!cs) cs = sampleSpot('sand', 20, 0) || landing;
+    if (!cs) cs = sampleSpot('sand', 20, 0, null, null, null, { spawnClear: 70 }) || landing;
     G.crab.x = cs.x;
     G.crab.y = cs.y;
     G.crab.home.x = G.crab.x;
@@ -1136,12 +1157,12 @@
         // one gull is always on the beach he lands on. The rest are wherever
         // the island put them, and are met, or are not.
         gullOnBeach = true;
-        const landing = findSpawn();
+        const landing = G.landing;
         for (let i = 0; i < 240 && !s; i++) {
           const a = mr(0, TAU), rr = mr(120, 520);
           const x = clamp(landing.x + Math.cos(a) * rr, 60, WORLD_W - 60);
           const y = clamp(landing.y + Math.sin(a) * rr, 60, WORLD_H - 60);
-          if (terrainAt(x, y) !== 'sand' || inPond(x, y)) continue;
+          if (terrainAt(x, y) !== 'sand' || inPond(x, y) || !insideIsland(x, y)) continue;
           s = { x, y };
         }
       } else if (kind === 'frog') {
@@ -1228,7 +1249,7 @@
       const y = land.y + Math.sin(b) * d;
       if (terrainAt(x, y) !== 'grass') continue;
       if (!fallback) fallback = { x, y };
-      if (G.nodes.some((n) => dist2(x, y, n.x, n.y) < 46 * 46)) continue;
+      if (G.nodes.some((n) => dist2(x, y, n.x, n.y) < 60 * 60)) continue;
       G.nodes.push(makeNode('marks', x, y));
       return true;
     }
@@ -1482,6 +1503,18 @@
 
   function findSpawn() {
     return landingPoint(G.shape ? G.shape.land : Math.PI / 2);
+  }
+
+  // The far shore is not this island, and the sea is not ground. Anything he is
+  // meant to walk up to has to stand inside the water line.
+  function insideIsland(x, y) {
+    const dx = (x - CX) / RX, dy = (y - CY) / RY;
+    return Math.hypot(dx, dy) <= islandR(Math.atan2(dy, dx));
+  }
+
+  // how far out from the middle of the pool a point is, in pool widths
+  function pondClear(x, y) {
+    return Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry);
   }
 
   // ---------------------------------------------------------------- inventory
