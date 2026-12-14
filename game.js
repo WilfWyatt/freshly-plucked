@@ -1016,9 +1016,13 @@
       G.deco.push({ type, x, y, rot: wr(0, TAU), scale: wr(0.7, 1.35), tint: wrng(), biome: b });
     }
 
+    // the one thing he ever takes from another life on the island, and the only
+    // mark a friendship makes on the ground
+    G.crabShell = null;
     G.crab = {
       x: 0, y: 0, home: { x: 0, y: 0 }, roam: null, lx: 0, ly: 0, still: 0, offer: 0,
       vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1,
+      giftAt: 0, carrying: 0, fetch: null, pick: 0,
     };
     // it lives on the beach he lands on, not on the far side of the island. He
     // will never look for it; it is simply there, doing its own small business.
@@ -3309,6 +3313,8 @@
       takeItem('berry', 1);
       c.friend = true;
       learn('kindness');
+      // it will not forget this, and it does not say so for a while
+      c.giftAt = G.time + 150;
       burst(c.x, c.y - 4, '#f2dd9a', 10, 50);
       toast('It accepts.', 'The crab eats the berry and then, somehow, looks grateful.');
     } else if (c.friend) {
@@ -4785,8 +4791,26 @@
     const still = c.still > 2.6 && !G.plan;
 
     if (c.friend) {
+      // a friend keeps close. With a shell in its claws it comes all the way, and
+      // while he is sitting down it stays at his side and not at the edge of it.
+      const near = c.carrying ? 26 : (G.sitUntil > G.time ? 42 : 110);
       const d2 = dist2(c.x, c.y, p.x, p.y);
-      if (d2 > 110 * 110) {
+      if (c.fetch) {
+        // off along its own shore to look for a shell
+        const fx = c.fetch.x - c.x, fy = c.fetch.y - c.y, fd = Math.hypot(fx, fy) || 1;
+        if (fd < 10) {
+          c.fetch = null;
+          c.pick = 0.9;
+          c.vx = 0; c.vy = 0;
+        } else {
+          c.vx = (fx / fd) * 46;
+          c.vy = (fy / fd) * 46;
+          c.facing = c.vx < 0 ? -1 : 1;
+        }
+      } else if (c.pick > 0) {
+        c.vx = lerp(c.vx, 0, 0.3);
+        c.vy = lerp(c.vy, 0, 0.3);
+      } else if (d2 > near * near) {
         const dist = Math.sqrt(d2);
         c.vx = ((p.x - c.x) / dist) * 72;
         c.vy = ((p.y - c.y) / dist) * 72;
@@ -4873,6 +4897,55 @@
     if (!G.explained['crab-seen'] && !G.learned.has('kindness') &&
         inView(c.x, c.y, 260) && dist2(c.x, c.y, p.x, p.y) < 300 * 300) {
       explainOnce('crab-seen', 'A crab.', 'It walks sideways, as if the shortest way anywhere is a diagonal. It watches him watch it.', 'a crab');
+    }
+
+    // The kindness was one berry. It pays that back once, in its own way: it
+    // goes off along its own shore, finds a shell, carries it back in front of
+    // it and sets it down at his feet, the way a man puts down something he
+    // went and got for someone. It only starts while he is standing still, so
+    // the shell lands on dry ground beside him.
+    if (c.friend && !G.crabShell && !G.action && !G.sleepTimer && !G.overlay) {
+      const d2 = dist2(c.x, c.y, p.x, p.y);
+      if (c.pick > 0) {
+        c.pick -= dt;
+        if (c.pick <= 0) {
+          c.pick = 0;
+          c.carrying = 1;
+        }
+      }
+      if (!c.carrying && !c.fetch && !(c.pick > 0) && !p.moving &&
+          G.time > (c.giftAt || 0) && d2 < 200 * 200) {
+        // a stretch of its own sand within a short walk, never across water
+        for (let i = 0; i < 24; i++) {
+          const a = mr(0, TAU), rr = mr(110, 320);
+          const x = c.x + Math.cos(a) * rr, y = c.y + Math.sin(a) * rr;
+          if (terrainAt(x, y) !== 'sand' || inPond(x, y) || !sameLand(x, y)) continue;
+          c.fetch = { x, y };
+          c.roam = null;
+          break;
+        }
+      }
+      if (c.carrying && !p.moving && d2 < 36 * 36) {
+        let sx = p.x + 15, sy = p.y + 2;
+        if (terrainAt(sx, sy) === 'water' || inPond(sx, sy)) { sx = p.x - 15; sy = p.y + 2; }
+        if (terrainAt(sx, sy) === 'water' || inPond(sx, sy)) { sx = p.x; sy = p.y; }
+        G.crabShell = { x: sx, y: sy, seed: Math.random() };
+        c.carrying = 0;
+        burst(sx, sy - 4, '#e6cdb7', 8, 34);
+        explainOnce('crab-gift', 'It brings him a shell.',
+          'It sets the shell down at his feet, exactly as a man would put down something he had gone to fetch, and steps back to see what he does with it. He does nothing with it. He keeps it.', 'a shell from the crab');
+        think('it went and got it for him.');
+        feel('joy', 10, 'a gift');
+        saveRunSoon();
+      }
+    }
+
+    // a friend at a view sits down with him and asks for nothing, which is more
+    // than most company manages
+    if (c.friend && G.sitUntil > G.time && !p.moving &&
+        dist2(c.x, c.y, p.x, p.y) < 150 * 150) {
+      explainOnce('crab-sits', 'It sits with him.',
+        'The crab stops at his side and stays there for as long as he stays, which is longer than a crab has any reason to. He takes it as company and goes on looking.', 'sitting with the crab');
     }
   }
 
@@ -7062,6 +7135,7 @@
       if (!inView(s.x, s.y, 160)) continue;
       items.push({ y: s.y, draw: () => drawShelter(s) });
     }
+    if (G.crabShell && inView(G.crabShell.x, G.crabShell.y, 40)) items.push({ y: G.crabShell.y + 1, draw: drawKeptShell });
     if (G.crab && inView(G.crab.x, G.crab.y, 100)) items.push({ y: G.crab.y, draw: drawCrab });
     for (const w of G.wilds) {
       if (w.gone > 0) continue;
@@ -7883,6 +7957,43 @@
     ctx.fillStyle = '#2c3a33';
     ctx.beginPath(); ctx.arc(-4, -14, 1.4, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(4, -14, 1.4, 0, TAU); ctx.fill();
+
+    // the shell it went to fetch, held up in front of it like something precious
+    if (c.carrying) {
+      ctx.fillStyle = '#e9d6c2';
+      ctx.beginPath(); ctx.arc(0, -9.5, 3.6, Math.PI, TAU); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(178, 138, 116, 0.6)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(-3.4, -9.5); ctx.lineTo(3.4, -9.5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // the shell it left with him. He put it down where he was standing, so the
+  // friendship is one small thing on the ground that stays.
+  function drawKeptShell() {
+    const s = G.crabShell;
+    if (!s) return;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.scale((s.seed || 0) > 0.5 ? -1 : 1, 1);
+    ctx.fillStyle = 'rgba(35, 60, 45, 0.12)';
+    ctx.beginPath(); ctx.ellipse(0, 1, 5, 2.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e3cbb5';
+    ctx.beginPath();
+    ctx.moveTo(-4.6, 0);
+    ctx.quadraticCurveTo(-3.6, -6.2, 0, -6.8);
+    ctx.quadraticCurveTo(3.6, -6.2, 4.6, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(178, 138, 116, 0.55)';
+    ctx.lineWidth = 0.7;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, -0.6);
+      ctx.lineTo(i * 1.7, -5.6 + Math.abs(i) * 0.9);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -8919,6 +9030,7 @@
         fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
         shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed, hut: !!s.hut })),
         crabFriend: !!(G.crab && G.crab.friend),
+        crabShell: G.crabShell ? [Math.round(G.crabShell.x), Math.round(G.crabShell.y), G.crabShell.seed || 0] : null,
         structures: G.structures.map((s) => ({
           type: s.type, x: s.x, y: s.y, seed: s.seed,
           drying: s.drying || 0, dried: s.dried || 0,
@@ -9074,6 +9186,9 @@
     G.badBeds = data.badBeds || [];
     G.comfort = comfortScore();
     if (G.crab) G.crab.friend = !!data.crabFriend;
+    G.crabShell = data.crabShell
+      ? { x: data.crabShell[0], y: data.crabShell[1], seed: data.crabShell[2] || 0 }
+      : null;
 
     G.plan = null;
     G.action = null;

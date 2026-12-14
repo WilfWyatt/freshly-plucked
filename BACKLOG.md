@@ -2,6 +2,16 @@
 
 ## Done in this pass
 
+- **The crab pays him back.** Kindness used to be one line in the journal and
+  then nothing: the crab followed him and asked for no more. Now the following
+  is not the end of it. A while after it eats from his hand it goes and fetches
+  a shell, carries it in front of it with its claws up, and comes all the way in
+  to set it down at his feet. It only does this while he is standing still on
+  dry ground, so the shell never lands in the water. The shell stays where he
+  put it and is drawn on the ground there, so a friendship leaves one small
+  thing behind, and the save keeps it. When he sits down at a view it sits down
+  at his side and stays as long as he does. Each of the two moments is said once
+  and then is his to keep.
 - **The ground sounds different under him.** Walking had wind, sea and fire
   under it, but his own feet were silent, so the island was something he looked
   at rather than stood on. Now every stride makes one small sound, and the
@@ -254,12 +264,9 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **The crab pays him back.** Kindness is one insight and then a crab that
-   follows. Let it bring him a shell, or sit with him, or meet him on the far
-   shore. (small)
-2. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+1. **A sail that never lands.** Once in a long run, a boat on the horizon. It
    does not come closer and he cannot call it. It makes the sea a road with
    someone else on it, and it gives his signal fire something to mean. (small)
-3. **Each run has a different shape.** The character changes every run; the
+2. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)
