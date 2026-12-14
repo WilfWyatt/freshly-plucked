@@ -483,7 +483,10 @@
     idea: null,
     reflectNext: 0,
     tries: {},
-    decided: false,
+    stoneAsked: false,
+    oneMore: false,
+    stoneCd: 0,
+    left: false,
     thought: null,
     thoughtCd: 0,
     labels: [],
@@ -3335,8 +3338,8 @@
 
       case 'monolith':
         learn('monolith');
-        if (!G.decided && countLearned() >= ENDING_AT) {
-          openEnding();
+        if (!G.left && countLearned() >= ENDING_AT && G.day >= 2) {
+          standAtDoor(n);
         } else {
           startAction(0.8, 'listening', () => {
             const left = Math.max(0, ENDING_AT - countLearned());
@@ -4398,12 +4401,19 @@
     // the crab is not on any list. If it is nearby and he is still, it may
     // wander over; if he walks at it, it leaves. That is the whole arrangement.
 
-    // the stone, once he is worth counting
+    // the stone, once he is worth counting. The first time the count is full he
+    // goes up to see whether the door is for him. After that the stone does not
+    // call him: he climbs back to it only when nothing on the island is left
+    // half done, and then the door is his to answer.
     const mono = G.nodes.find((n) => n.type === 'monolith');
-    if (mono && !G.decided) {
+    if (mono && !G.left) {
       const close = dist2(mono.x, mono.y, p.x, p.y) < 1500 * 1500;
       const ready = countLearned() >= ENDING_AT && G.day >= 2;
-      if (ready || (!G.learned.has('monolith') && countLearned() >= 5 && close)) {
+      const wants = ready ? unfinishedBusiness() : [];
+      // new business re-arms the one more day he is allowed to ask for
+      if (wants.length) G.oneMore = false;
+      const called = ready && (!G.stoneAsked || (!wants.length && G.time >= G.stoneCd));
+      if (called || (!G.learned.has('monolith') && countLearned() >= 5 && close)) {
         say('something on the hill is humming');
         return goToNode(mono);
       }
@@ -8985,7 +8995,7 @@
       g.fillRect(c[0] - 3.2, c[1] - 0.6, 6.4, 4.4);
     }
     if (G.seenIslet) dot(ISLET.x, ISLET.y, 3, 'rgba(88, 110, 96, 0.75)');
-    if (G.monoAwed || G.decided) {
+    if (G.monoAwed || G.stoneAsked || G.left) {
       const mono = G.nodes.find((n) => n.type === 'monolith');
       if (mono) {
         const c = m(mono.x, mono.y);
@@ -9089,47 +9099,79 @@
     els.journal.classList.toggle('hidden', !open);
   }
 
+  // What he would be leaving half done, in his own words. Not a score and not a
+  // throw of the dice: the next thing he means to make, and a thing he has all
+  // the pieces for and has not tried yet. A garden is not on the list: a garden
+  // is a way of living, and it would keep him here for ever. When the list is
+  // empty, nothing on the island is still asking for him.
+  function unfinishedBusiness() {
+    const out = [];
+    const amb = G.ambition && ambitionValid(G.ambition) ? G.ambition : nextAmbition();
+    if (amb) out.push({ key: 'amb', line: 'he still wants to ' + amb.name.toLowerCase() });
+    if (unknownRecipe()) out.push({ key: 'try', line: 'there is something he could make and has not tried' });
+    return out;
+  }
+
+  // He stands at the open door and makes up his own mind. Nothing here is rolled.
+  // Unfinished business pulls him back down the hill. With none, a man who is
+  // still glad to be here asks for one more day. A man who has had enough, or has
+  // nowhere here he would rather be, steps through.
+  function standAtDoor(n) {
+    const wants = unfinishedBusiness();
+    const glad = G.spirit >= 55 && (G.home || G.fires.some((f) => f.fuel > 0));
+    if (wants.length) {
+      G.stoneAsked = true;
+      G.stoneCd = G.time + 200;
+      startAction(0.9, 'listening', () => {
+        think('not yet. ' + wants[0].line + '.');
+        note('mono-notyet', 'Not yet.', 'The stone is open. He looks at the door, and then at the island: ' + wants[0].line + '. He turns back down the hill.', '', 30, 'not yet');
+        feel('wonder', 8, 'the door');
+        burst(n.x, n.y - 50, '#d9c98f', 12, 60);
+        saveRunSoon();
+      });
+      return;
+    }
+    if (!G.oneMore && glad) {
+      G.oneMore = true;
+      G.stoneAsked = true;
+      G.stoneCd = G.time + 280;
+      startAction(0.9, 'listening', () => {
+        think('not today. one more day.');
+        note('mono-onemore', 'One more day.', 'Nothing is half done. The stone is open, and he is still glad to be here, so he asks it for one more day. The stone waits, politely, the way it always has.', '', 30, 'one more day');
+        feel('joy', 8, 'one more day');
+        burst(n.x, n.y - 50, '#d9c98f', 12, 60);
+        saveRunSoon();
+      });
+      return;
+    }
+    startAction(1.1, 'standing before the open door', () => {
+      G.plan = null;
+      G.left = true;
+      feel('wonder', 12, 'the door');
+      saveRun();
+      openEnding();
+    });
+  }
+
   function openEnding() {
-    G.overlay = 'offer';
+    G.overlay = 'ending';
     G.plan = null;
     els.endingEyebrow.textContent = 'the humming stone';
-    els.endingTitle.innerHTML = 'It has been<br><em>counting</em>';
+    els.endingTitle.innerHTML = 'He steps<br><em>through</em>';
     const kept = [];
     if (G.fires.some((f) => f.fuel > 0)) kept.push('the fire he built with his own hands');
     if (hasBuild('hut')) kept.push('the hut that holds the weather off');
     else if (G.shelters.length > 0) kept.push('the roof that leaks on one side');
     if (hasBuild('plot')) kept.push('the garden he turned out of bare grass');
-    if (hasBuild('well')) kept.push('the well, and the walk it saved him');
-    if (hasBuild('sail')) kept.push('the boat that would take him anywhere');
+    if (hasBuild('well')) kept.push('the well that saved him the walk');
+    if (hasBuild('sail')) kept.push('the boat that would have taken him anywhere');
     if (G.crab && G.crab.friend) kept.push('the crab that trusts him');
     const look = kept.length === 0 ? 'the small life he has made here'
       : kept.length === 1 ? kept[0]
       : kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1];
-    els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He could step through. He looks back at ' + look + ', and he decides to stay. The stone waits, politely, and goes on humming.';
-    els.endActions.innerHTML = '<button id="stayBtn" class="primary" type="button">Keep watching him</button>' +
-      (hasBuild('sail') ? '<button id="sailBtn" class="ghostbtn" type="button">Put out to sea</button>' : '');
-    $('stayBtn').addEventListener('click', () => {
-      G.overlay = null;
-      G.decided = true;
-      G.autoPause = 1.2;
-      els.ending.classList.add('hidden');
-      toast('He stays.', 'There is still fish to catch, and always something half-built.');
-    });
-    const sailBtn = $('sailBtn');
-    if (sailBtn) {
-      sailBtn.addEventListener('click', () => {
-        G.overlay = null;
-        G.decided = true;
-        els.ending.classList.add('hidden');
-        els.fade.classList.add('on');
-        setTimeout(() => {
-          toast('He sails.', 'The island gets smaller behind him, the way islands do. He takes it with him anyway: the fire, the garden, the roof, the crab.');
-          els.fade.classList.remove('on');
-          G.autoPause = 2.4;
-          think('out there, then.');
-        }, 900);
-      });
-    }
+    els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He looks back once at ' + look + '. Nothing here is half done, and nothing on the island is still asking for him. He steps through, and the door closes gently behind him. The island goes on without him, a little more lived in than it was.';
+    els.endActions.innerHTML = '<button id="againBtn" class="primary" type="button">Start a new pluck</button>';
+    $('againBtn').addEventListener('click', restartRun);
     els.ending.classList.remove('hidden');
   }
 
@@ -9263,7 +9305,9 @@
           const parts = k.split(',');
           return [Number(parts[0]), Number(parts[1]), Math.round(w * 100) / 100];
         }).filter(Boolean),
-        decided: G.decided,
+        stoneAsked: G.stoneAsked ? 1 : 0,
+        oneMore: G.oneMore ? 1 : 0,
+        left: G.left ? 1 : 0,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
         fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
@@ -9345,7 +9389,11 @@
     (data.wear || []).forEach((w) => {
       if (Array.isArray(w) && w.length === 3) G.wear[w[0] + ',' + w[1]] = clamp(w[2], 0, 1);
     });
-    G.decided = !!data.decided;
+    G.left = !!data.left;
+    G.oneMore = !!data.oneMore;
+    // a save from the old offer has already had its word at the stone
+    G.stoneAsked = !!data.stoneAsked || !!data.decided;
+    G.stoneCd = 0;
     G.player.x = data.px; G.player.y = data.py; G.player.facing = data.facing || 1;
     G.cam.x = data.px; G.cam.y = data.py;
     G.spawn = data.px && data.py ? { x: data.px, y: data.py } : findSpawn();
@@ -9442,6 +9490,7 @@
     refreshCraft();
     refreshJournal();
     say('looking around');
+    if (G.left) { openEnding(); return true; }
     toast('He is still here.', 'The island kept his fire, his pockets and everything he worked out.');
     return true;
   }
@@ -9516,7 +9565,10 @@
     G.weather = { kind: 'clear', t: 0, next: 90, wind: 0.4 };
     G.learned = new Set();
     G.beliefs = {};
-    G.decided = false;
+    G.stoneAsked = false;
+    G.oneMore = false;
+    G.stoneCd = 0;
+    G.left = false;
     G.hinted = false;
     G.ambition = null;
     G.plan = null;

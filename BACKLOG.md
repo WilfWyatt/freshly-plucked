@@ -2,6 +2,20 @@
 
 ## Done in this pass
 
+- **The door waits for him.** The stone used to open on the day the count
+  filled, and the run stopped there: day three or four, with everything he had
+  built behind him. The count now only opens the door. He climbs to it once to
+  see, and if anything on the island is still half done — the next thing he
+  means to make, a thing he has all the pieces for and has not tried — he turns
+  back down the hill and gets on with it. The stone does not call him again
+  until that list is empty. With nothing left, a man who is still glad to be
+  here asks it for one more day; the next time he climbs the hill he steps
+  through, and the run ends on his own decision, not on the day the count
+  filled. A man with nothing left and nothing here he would rather be — no
+  fire, no roof, low in himself — goes at once. A garden is not on the list: a
+  garden is a way of living, and it would keep him here for ever. The ending
+  card is now the report of his choice, with one button for a new pluck, and a
+  reloaded run that ended still shows it.
 - **Each run has a different shape.** The character was new every time and the
   island was not: the same beach, the same stone on the same hill, the same
   four old things. Three things are now rolled when a run begins and kept with
@@ -298,43 +312,37 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **A run that does not end on day four.** Every run reaches the stone by day
-   three or four, and everything he built stops mattering at the offer. The
-   garden, the hut, the well, the seasons and the islet are built for a longer
-   life than the run gives them. Let the offer wait: he goes to the stone when
-   he has a reason of his own, not on the day the last understanding arrives,
-   and a run can go on into the second week and the next season. (large)
-2. **The ending is the shape of his run.** The last card is the payoff of
+1. **The ending is the shape of his run.** The last card is the payoff of
    everything, and it says the same thing every time. Let it be made of what he
    actually became: the man who built a boat, the man who fed a fire on the
    hill, the man who kept a garden and a roof, the man who only ever walked.
    One stone, different endings, decided by his own days. (medium)
-3. **A storm that changes the island.** Weather leaves marks on the ground but
+2. **A storm that changes the island.** Weather leaves marks on the ground but
    never on the land. A squall should take a tree down and open a clearing, move
    the sand at the waterline, and put a new thing in his way; a long dry spell
    should pull the pool back far enough to leave a way across the mud. The
    island he learns on day one is not quite the one he walks on day eight.
    (medium)
-4. **The other sailor's story can be read.** The boat, the cut post, the black
+3. **The other sailor's story can be read.** The boat, the cut post, the black
    glass and the calendar are four traces of one man, and they are never joined.
    A second post on the home shore, a line of his camps, a grave, and a count
    that ends somewhere would let a careful man work out who was here before him
    and how long he lasted, with no word of explanation. (medium)
-5. **He gives places names of his own.** The journal says what kind of ground he
+4. **He gives places names of his own.** The journal says what kind of ground he
    is on, but a place he keeps coming back to deserves a name of his. The view
    he sat at, the stone, the shore he landed on, the pool: each gets a name from
    what happened there, it shows on the map, and it stays for the run. The
    island stops being ground and starts being somewhere. (medium)
-6. **Things he builds for the place, not for himself.** A cairn on the high
+5. **Things he builds for the place, not for himself.** A cairn on the high
    ground, a windbreak on the beach, a bench at a view, a marked trail back
    home. Not survival, and not a plan goal: things a man leaves when he has
    stopped only staying alive. They show he has begun to live there. (medium)
-7. **The island remembers the last man.** Each new run is a new island and it
+6. **The island remembers the last man.** Each new run is a new island and it
    knows nothing of the runs before. A lean-to fallen in, a worn line through
    the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
    on each new island, never explained, makes dropping him in again feel like a
    history and not a restart. (small)
-8. **The night sky has something in it.** Night is sleep and dark. A clear night
+7. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
