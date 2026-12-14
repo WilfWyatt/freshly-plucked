@@ -2,6 +2,13 @@
 
 ## Done in this pass
 
+- **The journal keeps the ideas he gave up.** When he drops a claim, the old one
+  stays under the new one in the journal, struck through, with the day he let it
+  go: "the sea is a wall" crossed out, "let go on day 4". It shows while the
+  claim is still only a claim and after the understanding settles, so a watcher
+  can see the change, not only a popup that goes away. The list moves with the
+  save, and a claim he takes up again and drops again keeps its latest day.
+
 - **A squall sends him in under any roof.** The sky rule reads the shelter list,
   and a hut stands in that list with a lean-to. But a hut was saved without its
   flag, so a reloaded hut came back as a lean-to, and the walk was sized for a
@@ -135,27 +142,23 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **The journal keeps the ideas he gave up.** When he changes his mind, the old
-   claim stays in the journal, struck through, with the day he dropped it. The
-   watcher then sees him learn, not only a popup that goes away. The ending could
-   quote one of them back. (small)
-2. **Weather that changes what he can do.** Fog thick enough to lose the path, a
+1. **Weather that changes what he can do.** Fog thick enough to lose the path, a
    wind that puts a fire out, rain that fills the well. Today weather changes
    how a place feels, not what he can do there. (medium)
-3. **A season that turns.** Low tide opens a sandbar to the far shore for part
+2. **A season that turns.** Low tide opens a sandbar to the far shore for part
    of the day. Bushes carry fruit and then go bare. A dry spell pulls the pool
    edge back. Long runs stop repeating, and a find can happen because the day is
    right. (large)
-4. **The far shore has something on it.** He can cross to the islet, and the
+3. **The far shore has something on it.** He can cross to the islet, and the
    islet is only awe and fear. One thing left by the other sailor gives that trip
    a reason. He still finds it by turning up. (small)
-5. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
+4. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
    came, grit blown into the lee of a hut. The ground would show the last few
    days, the way the paths do. (medium)
-6. **Old paths fade.** Worn ground only grows today, so after many days every
+5. **Old paths fade.** Worn ground only grows today, so after many days every
    route is packed and a path says nothing about where he goes now. Let the wear
    sink back slowly where he stops walking. (small)
-7. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
+6. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
    line where he means to go next. (small)
 8. **More places stop him.** He sits at the stone, the far shore and a find. Add
    a sunset over water, the first rain heard from under a roof, and the standing

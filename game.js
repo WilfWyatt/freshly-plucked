@@ -1374,7 +1374,11 @@
     // an understanding settles whatever belief was pointing at it
     if (BELIEFS[id]) {
       const b = beliefOf(id);
-      if (b) { b.claim = id; b.sure = 0.92; }
+      if (b) {
+        dropClaim(id, b.claim, id);
+        b.claim = id;
+        b.sure = 0.92;
+      }
     }
     toast('Understanding · ' + ins.title, ins.text, 'insight');
     sfx.chime();
@@ -1508,7 +1512,7 @@
     const def = BELIEFS[id];
     if (!def) return null;
     if (!G.beliefs[id]) {
-      G.beliefs[id] = { claim: def.start, sure: def.claims[def.start].sure, tests: 0, formed: 0 };
+      G.beliefs[id] = { claim: def.start, sure: def.claims[def.start].sure, tests: 0, formed: 0, dropped: [] };
     }
     return G.beliefs[id];
   }
@@ -1523,12 +1527,37 @@
   function holdBelief(id, claim) {
     const def = BELIEFS[id], b = beliefOf(id);
     if (!def || !b || !def.claims[claim]) return;
+    dropClaim(id, b.claim, claim);
     b.claim = claim;
     b.sure = def.claims[claim].sure;
     b.tests = 0;
     b.formed = G.time;
     refreshJournal();
     saveRunSoon();
+  }
+
+  // He keeps the claim he let go, and the day he let it go, so the journal can
+  // show the change rather than only the thing he thinks now.
+  function dropClaim(id, oldClaim, newClaim) {
+    const def = BELIEFS[id], b = beliefOf(id);
+    if (!def || !b || !def.claims[oldClaim] || oldClaim === newClaim) return;
+    if (!Array.isArray(b.dropped)) b.dropped = [];
+    const at = b.dropped.findIndex((d) => d && d.claim === oldClaim);
+    if (at >= 0) b.dropped.splice(at, 1);
+    b.dropped.push({ claim: oldClaim, day: G.day || 1 });
+  }
+
+  // the old claims, struck through, under the one he holds now
+  function claimHistory(id) {
+    const def = BELIEFS[id], b = G.beliefs[id];
+    if (!def || !b || !Array.isArray(b.dropped) || !b.dropped.length) return '';
+    const rows = [];
+    for (const d of b.dropped) {
+      const c = d && def.claims[d.claim];
+      if (!c) continue;
+      rows.push('<span class="dropped"><s>' + esc(c.text) + '</s> <em>let go on day ' + (d.day || 1) + '</em></span>');
+    }
+    return rows.join('');
   }
 
   function sureWord(sure) {
@@ -7652,7 +7681,8 @@
         html += '<li class="' + (known ? 'known' : '') + '">' +
           '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
           '<div><h3>' + (known ? esc(ins.title) : '· · ·') + '</h3>' +
-          '<p>' + (known ? esc(ins.text) : esc(beliefNote(ins.id) || 'Not yet. He has to find this one himself.')) + '</p></div></li>';
+          '<p>' + (known ? esc(ins.text) : esc(beliefNote(ins.id) || 'Not yet. He has to find this one himself.')) + '</p>' +
+          claimHistory(ins.id) + '</div></li>';
       }
     }
     els.journalList.innerHTML = html;
@@ -8011,7 +8041,11 @@
       if (!def) continue;
       const b = data.beliefs[k] || {};
       const claim = def.claims[b.claim] ? b.claim : def.start;
-      G.beliefs[k] = { claim, sure: typeof b.sure === 'number' ? b.sure : def.claims[claim].sure, tests: b.tests || 0, formed: 0 };
+      const dropped = Array.isArray(b.dropped)
+        ? b.dropped.filter((d) => d && def.claims[d.claim])
+          .map((d) => ({ claim: d.claim, day: d.day || 1 }))
+        : [];
+      G.beliefs[k] = { claim, sure: typeof b.sure === 'number' ? b.sure : def.claims[claim].sure, tests: b.tests || 0, formed: 0, dropped };
     }
     // a theory he was in the middle of testing re-arms rather than resuming a
     // clock that no longer means anything
