@@ -1679,6 +1679,13 @@
       sitFor(6, 'sitting on the far shore');
       think('another shore. it is real.');
     }
+    // the fog does not take the path. It takes his sight of it, which is the
+    // same thing when the walking was the easy part. He has to own a path first.
+    if (!G.explained['fog-path'] && G.learned.has('path') && dark < 0.45 && fogNow()) {
+      explainOnce('fog-path', 'The fog takes the path.', 'He was walking a line his feet had worn, and then the grey closed in. There is the next step and no further, and the line is only in his head now.', 'lost the path');
+      think('the path was there a moment ago.');
+      feel('worry', 6, 'the fog');
+    }
   }
 
   // ---------------------------------------------------------------- crafting
@@ -2213,6 +2220,7 @@
       burst(x, y, '#8a6a45', 14, 70);
       explainOnce('build-plot', 'A garden.', 'A rectangle of turned earth. It looks like a promise, or a mistake. Time will say.', 'a bed of soil');
     } else if (type === 'well') {
+      s.water = 0.55;
       burst(x, y, '#bfe6e0', 14, 70);
       explainOnce('build-well', 'A well.', 'He dug until the island gave him water where he lives.', 'a well');
       learn('wellwater');
@@ -2270,6 +2278,17 @@
       const meta = BUILDS[s.type];
       if (!meta || !meta.indoor) continue;
       if (dist2(p.x, p.y, s.x, s.y) < meta.r * meta.r) return true;
+    }
+    return false;
+  }
+
+  // is there a roof over this spot? For weather only a lean-to or a hut counts.
+  // A hearth keeps the flame out of the rain, but it does not stop the wind.
+  function roofOver(x, y) {
+    for (const s of G.structures) {
+      if (s.type !== 'shelter' && s.type !== 'hut') continue;
+      const meta = BUILDS[s.type];
+      if (dist2(x, y, s.x, s.y) < meta.r * meta.r) return true;
     }
     return false;
   }
@@ -2416,11 +2435,21 @@
   }
 
   function interactWell(w) {
+    if (w.water == null) w.water = 0.55;
+    const low = w.water < 0.2;
+    const dry = w.water < 0.02;
     startAction(0.8, 'drawing water', () => {
-      G.thirst = clamp(G.thirst + 46, 0, 100);
+      // a well is a hole with water in it, not a spring. What comes up is what
+      // the last rain put down, so after a dry spell the bucket is a small matter.
+      G.thirst = clamp(G.thirst + (dry ? 14 : low ? 30 : 46), 0, 100);
+      w.water = clamp(w.water - 0.12, 0, 1);
       if ((G.tools.bucket || 0) > 0) useTool('bucket');
       burst(w.x, w.y - 10, '#bfe6e0', 10, 55);
-      note('well-drink', 'Water, at home.', 'No walk, no pool, no waiting. He drinks and feels absurdly rich.', '', 9);
+      if (low) {
+        note('well-low', 'The well is low.', 'The bucket comes up half full, and then a third. A well is not a spring: it waits for rain like everything else.', '', 40, 'the well is low');
+      } else {
+        note('well-drink', 'Water, at home.', 'No walk, no pool, no waiting. He drinks and feels absurdly rich.', '', 9);
+      }
     });
   }
 
@@ -2555,7 +2584,18 @@
   }
 
   function updateStructures(dt) {
+    const fill = G.weather.kind === 'rain' ? 0.0018 : G.weather.kind === 'storm' ? 0.0026 : -0.00012;
     for (const s of G.structures) {
+      if (s.type === 'well') {
+        if (s.water == null) s.water = 0.55;
+        const before = s.water;
+        s.water = clamp(before + fill * dt, 0, 1);
+        // rain is not only weather. It is water, and water goes where holes go
+        if (fill > 0 && before < 0.95 && s.water >= 0.95) {
+          note('well-full', 'The rain fills the well.', 'Water comes out of the sky and down the hole he dug. It is the same water, and now it is at home.', '', 60, 'the rain fills the well');
+        }
+        continue;
+      }
       if (s.type !== 'rack') continue;
       if (s.drying > 0 && G.time >= (s.readyAt || 0)) {
         s.drying -= 1;
@@ -2638,6 +2678,16 @@
       }
       if (w.kind !== was && w.kind === 'storm') {
         explainOnce('squall', 'A squall.', 'The sea goes grey and the wind starts pushing things over. He should be under something.', 'a squall');
+        // the squall shows him what wind does to a fire he built in the open. It
+        // is not a rule he is told; it is a cold, dark evening all at once. A
+        // squall always takes an open flame; a roof is the whole difference.
+        for (const f of G.fires) {
+          if (f.fuel <= 0 || f.beacon || f.hearth || roofOver(f.x, f.y)) continue;
+          f.fuel = 0;
+          feel('sad', 7, 'the wind took the fire');
+          note('wind-fire', 'The wind takes the fire.', 'It was burning in the open, and the squall came over it sideways. There is a wet ring of ash where it was.', '', 45, 'the wind took the fire');
+          think('the wind got to it before he did.');
+        }
       }
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
           biomeAt(G.player.x, G.player.y) === 'crags') {
@@ -3131,6 +3181,7 @@
   // ---------------------------------------------------------------- updates
   function updatePlayer(dt) {
     const p = G.player;
+    const foggy = fogNow();
     let dirX = 0, dirY = 0;
 
     if (G.plan) {
@@ -3142,7 +3193,7 @@
         dirY = dy / dist;
         // a worn line pulls at him. If a path already goes roughly his way he
         // takes it, because he knows it goes somewhere and the walking is easier.
-        if (G.plan.kind !== 'wander') {
+        if (G.plan.kind !== 'wander' && !foggy) {
           const base = Math.atan2(dirY, dirX);
           let bestA = base, bestScore = -Infinity;
           for (const off of [0, -0.34, 0.34, -0.68, 0.68]) {
@@ -3162,7 +3213,9 @@
 
     const moving = dirX !== 0 || dirY !== 0;
     if (moving) {
-      const spd = 112 * moveFactor() * (1 + 0.16 * wearAt(p.x, p.y));
+      // in thick fog the worn line is not under his eyes, only his feet, so the
+      // path gives nothing back and he goes slower on the grey ground
+      const spd = 112 * moveFactor() * (foggy ? 0.84 : 1 + 0.16 * wearAt(p.x, p.y));
       p.exert = spd / 112;
       addWear(p.x, p.y, dt * 0.3);
       const nx = p.x + dirX * spd * dt;
@@ -3620,8 +3673,10 @@
 
     // the body has the first word
     if (G.thirst < 50) {
+      // a well that has run low is a walk with nothing at the end of it. When it
+      // is getting thin he goes to the pool, and the sky can fill the well later.
       const well = buildAt('well');
-      if (well && !G.onIslet) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
+      if (well && !G.onIslet && (well.water == null || well.water > 0.2)) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
       // warm water he has already come across is his to use. One he has not met
       // is only a shape on the ground, and he does not set out to look for it.
       const pond = nearestNodeOfType('pond', 6000) ||
@@ -4153,7 +4208,11 @@
   function updateFires(dt) {
     for (const f of G.fires) {
       if (f.fuel > 0) {
-        f.fuel = Math.max(0, f.fuel - dt * 0.55);
+        // a squall takes the flame sideways. Under a roof it is only an evening;
+        // out in the open it eats its wood at a gale's pace.
+        const open = !f.beacon && !f.hearth && !roofOver(f.x, f.y);
+        const burn = G.weather.kind === 'storm' && open ? 1.7 : 0.55;
+        f.fuel = Math.max(0, f.fuel - dt * burn);
         if (f.fuel === 0) {
           note('firedout', 'The fire gutters out.', 'Only embers and a lesson about fuel.', '', 10);
           // the first flame was a possession. Watching it die is the lesson.
@@ -4742,6 +4801,12 @@
   function regionAir() {
     const b = G.onIslet ? 'islet' : (G.ground || biomeAt(G.player.x, G.player.y));
     return REGION_AIR[b] || REGION_AIR.meadow;
+  }
+
+  // The wet ground carries sea fog. It is not a weather state that comes and
+  // goes over the island: it is where he is standing, and what he can see there.
+  function fogNow() {
+    return regionAir().fx === 'fog';
   }
 
   function updateParticles(dt) {
@@ -7991,6 +8056,7 @@
           type: s.type, x: s.x, y: s.y, seed: s.seed,
           drying: s.drying || 0, dried: s.dried || 0,
           readyAt: s.readyAt ? Math.max(0, Math.round(s.readyAt - G.time)) : 0,
+          water: typeof s.water === 'number' ? s.water : undefined,
         })),
         plots: G.plots.map((pl) => ({
           x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe,
@@ -8072,6 +8138,7 @@
       type: s.type, x: s.x, y: s.y, seed: s.seed || 0,
       drying: s.drying || 0, dried: s.dried || 0,
       readyAt: s.readyAt ? G.time + s.readyAt : 0,
+      water: typeof s.water === 'number' ? s.water : (s.type === 'well' ? 0.55 : undefined),
     }));
     G.plots = (data.plots || []).map((pl) => ({
       x: pl.x, y: pl.y, growth: pl.growth || 0,

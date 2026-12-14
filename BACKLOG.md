@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **Weather changes what he can do.** Fog on the wet ground takes the path away: he
+  no longer takes the worn line, and the path gives him no speed, so he goes
+  slower over grey ground and only finds out by walking into it. A squall takes
+  every fire that has no roof over it, and a fire left in the open burns its wood
+  three times as fast while the wind is up. A hearth keeps alight, because stone
+  holds the flame, and the beacon is meant for weather. The wind's first lesson
+  is a cold, dark evening and a wet ring of ash. Rain now fills the well: a fresh
+  well holds four drinks, each draw takes from it, and a dry spell makes the
+  bucket come up small. Rain and squalls fill it again, slowly, and the first
+  time it comes up full he says so. A well that is getting thin sends him to the
+  pool instead, since he knows the difference between water and a walk. The
+  well's water is saved.
+
 - **The journal keeps the ideas he gave up.** When he drops a claim, the old one
   stays under the new one in the journal, struck through, with the day he let it
   go: "the sea is a wall" crossed out, "let go on day 4". It shows while the
@@ -142,40 +155,37 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **Weather that changes what he can do.** Fog thick enough to lose the path, a
-   wind that puts a fire out, rain that fills the well. Today weather changes
-   how a place feels, not what he can do there. (medium)
-2. **A season that turns.** Low tide opens a sandbar to the far shore for part
+1. **A season that turns.** Low tide opens a sandbar to the far shore for part
    of the day. Bushes carry fruit and then go bare. A dry spell pulls the pool
    edge back. Long runs stop repeating, and a find can happen because the day is
    right. (large)
-3. **The far shore has something on it.** He can cross to the islet, and the
+2. **The far shore has something on it.** He can cross to the islet, and the
    islet is only awe and fear. One thing left by the other sailor gives that trip
    a reason. He still finds it by turning up. (small)
-4. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
+3. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
    came, grit blown into the lee of a hut. The ground would show the last few
    days, the way the paths do. (medium)
-5. **Old paths fade.** Worn ground only grows today, so after many days every
+4. **Old paths fade.** Worn ground only grows today, so after many days every
    route is packed and a path says nothing about where he goes now. Let the wear
    sink back slowly where he stops walking. (small)
-6. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
+5. **The map can carry his marks.** A crossed-out bed, a remembered spring, the
    line where he means to go next. (small)
-8. **More places stop him.** He sits at the stone, the far shore and a find. Add
+6. **More places stop him.** He sits at the stone, the far shore and a find. Add
    a sunset over water, the first rain heard from under a roof, and the standing
    stones at first light. The rule is there; it needs more moments. (small)
-9. **He reads his own map.** One evening he looks at the shape he has walked
+7. **He reads his own map.** One evening he looks at the shape he has walked
     and it changes his plan: he has been going round the same hill, or the water
     is closer than he thought. The map becomes part of his head, not only the
     watcher's screen. (medium)
-10. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+8. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
     small sound for each step would put him in the place more than the wind
     does. (small)
-11. **The crab pays him back.** Kindness is one insight and then a crab that
+9. **The crab pays him back.** Kindness is one insight and then a crab that
     follows. Let it bring him a shell, or sit with him, or meet him on the far
     shore. (small)
-12. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+10. **A sail that never lands.** Once in a long run, a boat on the horizon. It
     does not come closer and he cannot call it. It makes the sea a road with
     someone else on it, and it gives his signal fire something to mean. (small)
-13. **Each run has a different shape.** The character changes every run; the
+11. **Each run has a different shape.** The character changes every run; the
     island does not. Vary the shore he lands on, the place of the stone, and
     which of the finds exist. (medium)
