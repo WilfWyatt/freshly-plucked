@@ -2,6 +2,18 @@
 
 ## Done in this pass
 
+- **A sail that never lands.** The sea was a road with no one else on it, and
+  the signal fire was a great deal of hope about ships that never came. Once in
+  a long run, on a day he did not choose, a sail comes up on the horizon on the
+  stretch of water nearest his home. It goes along the edge of the world at its
+  own pace and never turns in. He cannot call it and never sets out for it: he
+  has to be out on the sand with the water in front of him while it is there,
+  and it is gone again in a day and a half. If he misses it, the run has no
+  sail. If his beacon is burning while it is out there, the sail answers with a
+  small light, once, and the fire on the hill stops being hope and becomes a
+  conversation. Each of the two moments is said once. Nothing new is saved: the
+  moments live with his other lessons, and a reloaded run does not put a second
+  sail on the water.
 - **The crab pays him back.** Kindness used to be one line in the journal and
   then nothing: the crab followed him and asked for no more. Now the following
   is not the end of it. A while after it eats from his hand it goes and fetches
@@ -264,9 +276,6 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **A sail that never lands.** Once in a long run, a boat on the horizon. It
-   does not come closer and he cannot call it. It makes the sea a road with
-   someone else on it, and it gives his signal fire something to mean. (small)
-2. **Each run has a different shape.** The character changes every run; the
+1. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)

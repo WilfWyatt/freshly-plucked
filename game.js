@@ -529,6 +529,9 @@
     omenCool: { breeze: 0, leaf: 0, star: 0 },
     starSeen: 0,
     soundOn: true,
+    sail: null,
+    sailDay: 0,
+    sailDone: false,
   };
 
   // ---------------------------------------------------------------- dom + canvas
@@ -1015,6 +1018,13 @@
       }
       G.deco.push({ type, x, y, rot: wr(0, TAU), scale: wr(0.7, 1.35), tint: wrng(), biome: b });
     }
+
+    // Once in a long run a sail goes by on the horizon. It is out there for a
+    // day and a half, and he only sees it if he happens to be on the shore it
+    // passes. Nothing he does brings it in, and nothing he does calls it.
+    G.sail = null;
+    G.sailDone = false;
+    G.sailDay = G.day + mr(1.9, 3.0);
 
     // the one thing he ever takes from another life on the island, and the only
     // mark a friendship makes on the ground
@@ -5089,6 +5099,77 @@
     }
   }
 
+  // A sail on the horizon, once in a long run. It is not a thing he can reach or
+  // call: it goes along the edge of the water at its own pace, and it is gone
+  // again by the next day. What it leaves is the knowledge that the sea has
+  // someone else on it, and a reason for the fire on the hill.
+  const SAIL_LIFE = 1.5;
+
+  function updateSail(dt) {
+    if (!G.started || G.overlay || G.sleepTimer) return;
+    const p = G.player;
+    const now = G.day + G.dayFrac;
+
+    if (!G.sail && !G.sailDone && !G.explained['sail-horizon'] && now >= G.sailDay) {
+      // it comes up on the stretch of water nearest the place he calls home, so
+      // the shore he already walks is the one it passes
+      const h = (G.home && G.home.x != null) ? G.home : (G.shelters[0] || p);
+      const a = Math.atan2((h.y - CY) / RY, (h.x - CX) / RX);
+      // out past the waterline, the same distance out on any bearing, so it is
+      // on the horizon and not at his elbow
+      // the scan starts past the pool, so it finds the coast and not the pond
+      let r = 1.0;
+      while (r < 1.6 && terrainAt(CX + Math.cos(a) * RX * r, CY + Math.sin(a) * RY * r) !== 'water') r += 0.004;
+      const k = r + 150 / Math.hypot(Math.cos(a) * RX, Math.sin(a) * RY);
+      G.sail = { a, k, seed: Math.random() * 9, until: now + SAIL_LIFE, x: 0, y: 0 };
+    }
+    if (!G.sail) return;
+
+    // it goes along the horizon, never in toward him
+    G.sail.a += dt * 0.0016;
+    const r = islandR(G.sail.a) * G.sail.k;
+    G.sail.x = CX + Math.cos(G.sail.a) * RX * r;
+    G.sail.y = CY + Math.sin(G.sail.a) * RY * r;
+
+    if (now > G.sail.until) {
+      G.sail = null;
+      G.sailDone = true;
+      return;
+    }
+
+    // he has to be out on the sand with the water in front of him, and the sail
+    // has to be in the frame. He never sets out for it.
+    const onShore = !G.onIslet && terrainAt(p.x, p.y) === 'sand' && nearWater(p.x, p.y, 130);
+    if (!onShore || G.action || G.time < G.sitUntil || G.fear > 0.5) return;
+    // a phone is narrow, and the sail is out past the water. It counts as seen
+    // when it is in the frame or just past the edge of it, and the camera leans
+    // out to it while he watches, the way it leans toward a find.
+    if (!inView(G.sail.x, G.sail.y, 200)) return;
+
+    if (!G.explained['sail-horizon']) {
+      if (explainOnce('sail-horizon', 'A sail.', 'Out past the last of the water there is a sail, pale and small and going along the edge of the world. It does not turn in. He stands on the sand and watches it until it is a mark, and then not a mark. There is someone else on the sea, and they have their own errand.', 'the sail')) {
+        G.look = { x: G.sail.x, y: G.sail.y, until: G.time + 9 };
+        sitFor(7, 'watching the sail go by');
+        feel('wonder', 10, 'a sail on the horizon');
+        think('it did not come in. it was not for me.');
+        saveRunSoon();
+      }
+      return;
+    }
+
+    // A fire on the hill is a thing to be seen by. If his beacon is burning
+    // while the sail is out there, the sail answers it once, and the beacon
+    // stops being hope and becomes a conversation.
+    if (!G.explained['sail-answer'] && G.fires.some((f) => f.beacon && f.fuel > 0)) {
+      if (explainOnce('sail-answer', 'The light answers.', 'A small light goes up out on the water, once, twice, and then the sail is only a sail again. Whoever is out there saw the fire on the hill. He built it for ships, and a ship has answered.', 'the answer')) {
+        burst(G.sail.x, G.sail.y - 8, '#ffe2a0', 12, 70);
+        feel('joy', 10, 'the light answered');
+        think('it saw the fire.');
+        saveRunSoon();
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- wild things
   function updateWilds(dt) {
     const p = G.player;
@@ -5589,6 +5670,7 @@
     updateGroundMarks(dt);
     updateCrab(dt);
     updateWilds(dt);
+    updateSail(dt);
     noticeFinds();
     noticeWonders();
     updateOmens(dt);
@@ -6291,7 +6373,52 @@
     ctx.setLineDash([]);
     ctx.restore();
 
+    drawSail();
     drawSandbar();
+  }
+
+  // A sail on the horizon: a hull the size of a fingernail and one pale
+  // triangle. It is drawn before the island, so the land is always in front.
+  function drawSail() {
+    const s = G.sail;
+    if (!s || !s.x) return;
+    if (!inView(s.x, s.y, 40)) return;
+    const bob = Math.sin(G.time * 0.9 + s.seed) * 1.6;
+    const x = s.x, y = s.y + bob;
+    ctx.save();
+    // the water it sits in
+    ctx.fillStyle = 'rgba(24, 84, 100, 0.22)';
+    ctx.beginPath(); ctx.ellipse(x, y + 3, 13, 3.4, 0, 0, TAU); ctx.fill();
+    // hull
+    ctx.strokeStyle = 'rgba(58, 52, 44, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y);
+    ctx.quadraticCurveTo(x, y + 4, x + 7, y);
+    ctx.stroke();
+    // the sail, pale against the water
+    ctx.fillStyle = 'rgba(246, 240, 220, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(x - 1, y - 1);
+    ctx.lineTo(x - 1, y - 15);
+    ctx.lineTo(x + 8, y - 2);
+    ctx.closePath();
+    ctx.fill();
+    // a smaller sail forward of it
+    ctx.fillStyle = 'rgba(240, 234, 214, 0.7)';
+    ctx.beginPath();
+    ctx.moveTo(x - 3, y - 1);
+    ctx.lineTo(x - 3, y - 10);
+    ctx.lineTo(x - 8, y - 2);
+    ctx.closePath();
+    ctx.fill();
+    // its own small light at night, so it is a thing and not a smudge
+    const n = nightAmount(G.dayFrac);
+    if (n > 0.25) {
+      ctx.fillStyle = 'rgba(255, 226, 160, ' + (0.55 * n) + ')';
+      ctx.beginPath(); ctx.arc(x + 2, y - 8, 1.5, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
   }
 
   // The bar is a pale line under the water all day, and a walk at low tide. It
