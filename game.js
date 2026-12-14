@@ -1087,6 +1087,31 @@
     islet: { note: 'sea wind', thirst: 1, mood: 0.02, fx: 'spray' },
   };
 
+  // A season that turns. Six days each: the green, then the dry, then the wet,
+  // and round again. Nobody announces it. He works it out from what the ground
+  // does, and a long run stops looking the same from one week to the next.
+  const SEASON_DAYS = 6;
+  const SEASONS = [
+    { id: 'green', note: 'the green', p: [0.44, 0.26, 0.21, 0.09], berry: 1, grow: 1, thirst: 1, dry: 1 },
+    { id: 'dry',   note: 'the dry',   p: [0.62, 0.24, 0.11, 0.03], berry: 3.2, grow: 1.6, thirst: 1.22, dry: 1.9 },
+    { id: 'wet',   note: 'the wet',   p: [0.25, 0.22, 0.36, 0.17], berry: 0.75, grow: 0.85, thirst: 0.9, dry: 0.7 },
+  ];
+
+  function seasonNow() {
+    const i = Math.floor(Math.max(0, G.day - 1) / SEASON_DAYS) % SEASONS.length;
+    return SEASONS[i];
+  }
+
+  // when a picked-out node will carry again. In a dry spell a bush waits a long
+  // time for its berries, and the soft green things take longer to come back.
+  function regrowIn(n) {
+    const s = seasonNow();
+    let f = 1;
+    if (n.type === 'bush') f = s.berry;
+    else if (n.type === 'tuft' || n.type === 'dry' || n.type === 'mushroom' || n.type === 'wheat') f = s.grow;
+    return (n.regrow || 90) * f;
+  }
+
   // Other lives. He cannot call them, feed them or follow them anywhere. They
   // are here because the island is not only his, and he meets them by turning up.
   const WILDS = {
@@ -2615,7 +2640,7 @@
       if (pl.soil == null) pl.soil = soilAt(pl.x, pl.y);
       if (pl.ripe) continue;
       if (rain) pl.water = 1;
-      else pl.water = Math.max(0, pl.water - dt * 0.0032);
+      else pl.water = Math.max(0, pl.water - dt * 0.0032 * seasonNow().dry);
       if (pl.failed) continue;
       if (pl.soil < SOIL_DEAD) {
         // it comes up, and then it just stops, and goes yellow
@@ -2652,8 +2677,12 @@
       w.next = mr(80, 170);
       const roll = Math.random();
       const was = w.kind;
+      // the season leans on the sky: a dry spell hardly rains, the wet hardly stops
+      const odds = seasonNow().p;
       w.prev = was;
-      w.kind = roll < 0.44 ? 'clear' : roll < 0.7 ? 'cloud' : roll < 0.91 ? 'rain' : 'storm';
+      w.kind = roll < odds[0] ? 'clear'
+        : roll < odds[0] + odds[1] ? 'cloud'
+        : roll < odds[0] + odds[1] + odds[2] ? 'rain' : 'storm';
       // he remembers the grey. A rain that came sooner than a day after a grey
       // sky still came from that sky, and not out of the ground.
       if (w.kind === 'cloud') w.greyAt = G.time;
@@ -2740,7 +2769,7 @@
       n.uses -= 1;
       if (n.uses <= 0) {
         n.dead = true;
-        n.regrowAt = G.time + (n.regrow || 90);
+        n.regrowAt = G.time + regrowIn(n);
       }
       if (after) after();
     });
@@ -2767,7 +2796,7 @@
             learnGround(n.x, n.y);
             burst(n.x, n.y - 22, '#c49a6c', 11, 80);
             n.uses -= 1;
-            if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
+            if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + regrowIn(n); }
           });
         } else {
           learn('hands');
@@ -2934,7 +2963,7 @@
               learn('fish');
               burst(n.x, n.y, '#bfe6ea', 12, 70);
               n.uses -= 1;
-              if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + n.regrow; }
+              if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + regrowIn(n); }
             } else {
               G.probes.fish = G.time + 80;
               explainOnce('miss', 'A miss.', 'The shallows laugh, in their way.');
@@ -3176,6 +3205,30 @@
   function advanceTime(dt) {
     G.dayFrac += dt / DAY;
     if (G.dayFrac >= 1) { G.dayFrac -= 1; G.day += 1; }
+  }
+
+  // The year turns under him. He has no calendar: he sees the ground change,
+  // gives the change a name, and after the first one he expects the next.
+  function updateSeason() {
+    const s = seasonNow();
+    if (G.seasonId === s.id) return;
+    const first = !G.seasonId;
+    G.seasonId = s.id;
+    if (first) return;
+    if (s.id === 'dry') {
+      explainOnce('season-dry', 'The ground is going pale.', 'The leaves are dull and the soil has lost its give. The island has done this before and it will do it again. He has no word for a year, so he calls this the dry.', 'the dry');
+      think('the bushes are thin. it will come back.');
+      feel('worry', 5, 'the dry');
+    } else if (s.id === 'wet') {
+      explainOnce('season-wet', 'The rain has come to stay.', 'Grey mornings, and the ground does not dry between them. The pool is fat, the paths run with water, and the bushes are heavy again. He calls this the wet.', 'the wet');
+      think('the weather has a shape to it after all.');
+      feel('wonder', 6, 'the wet');
+    } else {
+      explainOnce('season-green', 'The bushes are carrying again.', 'Green comes back the way it left, a little at a time. The island is not being kind. It is only turning, and he is still here to see it.', 'the green');
+      think('it turned, and it turned back.');
+      feel('joy', 5, 'the green');
+    }
+    saveRunSoon();
   }
 
   // ---------------------------------------------------------------- updates
@@ -4087,7 +4140,7 @@
     const ex = G.player.exert || 1;
     const air = regionAir();
     G.hunger = clamp(G.hunger - 0.23 * dt * ex, 0, 100);
-    G.thirst = clamp(G.thirst - 0.34 * air.thirst * dt * ex, 0, 100);
+    G.thirst = clamp(G.thirst - 0.34 * air.thirst * seasonNow().thirst * dt * ex, 0, 100);
     if (ex > 1.2) G.spirit = clamp(G.spirit - (ex - 1.2) * 0.9 * dt, 0, 100);
 
     const night = nightAmount(G.dayFrac) > 0.55;
@@ -4725,18 +4778,21 @@
     ctx.save();
     if (air.fx === 'fog') {
       const k = clamp(0.5 + 0.5 * Math.sin(G.time * 0.026 + 2.1), 0.25, 1);
+      // a pale skin over everything, so the island looks further off than it is
+      ctx.fillStyle = 'rgba(230, 239, 231, ' + (0.07 + 0.05 * k).toFixed(3) + ')';
+      ctx.fillRect(0, 0, VW, VH);
       for (let i = 0; i < 8; i++) {
         const y = ((i * 149 + G.time * 9) % (VH + 220)) - 110;
         const x = VW * (0.5 + 0.34 * Math.sin(G.time * 0.07 + i * 1.3));
-        ctx.fillStyle = 'rgba(230, 240, 232, ' + (0.085 * k).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(230, 240, 232, ' + (0.12 * k).toFixed(3) + ')';
         ctx.beginPath();
-        ctx.ellipse(x, y, VW * 0.62, 52 + i * 5, 0, 0, TAU);
+        ctx.ellipse(x, y, VW * 0.7, 58 + i * 7, 0, 0, TAU);
         ctx.fill();
       }
       // the wet ground keeps its own weather, and it closes the view in
-      const g = ctx.createRadialGradient(VW / 2, VH * 0.46, Math.min(VW, VH) * 0.24, VW / 2, VH * 0.46, Math.max(VW, VH) * 0.7);
+      const g = ctx.createRadialGradient(VW / 2, VH * 0.46, Math.min(VW, VH) * 0.2, VW / 2, VH * 0.46, Math.max(VW, VH) * 0.66);
       g.addColorStop(0, 'rgba(226, 236, 228, 0)');
-      g.addColorStop(1, 'rgba(226, 236, 228, ' + (0.15 + 0.16 * k).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(226, 236, 228, ' + (0.22 + 0.24 * k).toFixed(3) + ')');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, VW, VH);
     } else if (air.fx === 'dust') {
@@ -4860,7 +4916,7 @@
     els.barThirst.classList.toggle('low', G.thirst < 25);
     els.barSpirit.classList.toggle('low', G.spirit < 25);
 
-    els.dayLabel.textContent = 'Day ' + G.day;
+    els.dayLabel.textContent = 'Day ' + G.day + ' · ' + seasonNow().note;
     els.phaseLabel.textContent = phaseName(G.dayFrac);
     els.sunIcon.textContent = nightAmount(G.dayFrac) > 0.5 ? '☾' : '☀';
     if (els.weatherLabel) els.weatherLabel.textContent = weatherWord();
@@ -4907,6 +4963,7 @@
     }
 
     advanceTime(dt);
+    updateSeason();
     updatePlayer(dt);
     trackGround();
     chartAround();
@@ -7725,8 +7782,8 @@
     }
     if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
     els.journalSub.innerHTML = countLearned() + ' of ' + INSIGHTS.length +
-      ' understandings · comfort ' + G.comfort + ' · ' + weatherWord() + ' · ' + moodWord() +
-      ' · ' + groundsWord() +
+      ' understandings · comfort ' + G.comfort + ' · ' + seasonNow().note + ' · ' +
+      weatherWord() + ' · ' + moodWord() + ' · ' + groundsWord() +
       '<span class="homes">' + homes.join('') + '</span>';
 
     const chapters = [
@@ -8241,6 +8298,7 @@
     G.explained = {};
     G.met = {};
     G.findNext = 0;
+    G.seasonId = null;
     G.look = null;
     G.findPlace = null;
     G.visited = {};

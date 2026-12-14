@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **A season that turns.** The year is three seasons of six days: the green, the
+  dry and the wet, and then round again. Nobody tells him. He sees the ground
+  change and gives the change a name, and the first time each one comes he says
+  what he sees: the bushes waiting, the rain that stays, the green coming back.
+  The seasons are not only a word on the screen. The dry hikes the chance of a
+  clear sky and takes the rain away; the wet brings rain and squalls. A bush in
+  the dry waits more than three times as long for its berries, and the soft green
+  things take longer too. Dry air takes more water out of him and a bed of soil
+  dries nearly twice as fast. The wet is the other way: berries come back
+  quickly, the beds hold their water, and the well fills on its own. The day chip
+  reads "Day 7 · the dry", and the journal says the season with the weather.
+  Nothing is saved for it: the season follows the day count, so an old save
+  lands in the right season.
 - **Weather changes what he can do.** Fog on the wet ground takes the path away: he
   no longer takes the worn line, and the path gives him no speed, so he goes
   slower over grey ground and only finds out by walking into it. A squall takes
@@ -155,13 +168,12 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **A season that turns.** Low tide opens a sandbar to the far shore for part
-   of the day. Bushes carry fruit and then go bare. A dry spell pulls the pool
-   edge back. Long runs stop repeating, and a find can happen because the day is
-   right. (large)
-2. **The far shore has something on it.** He can cross to the islet, and the
+1. **The far shore has something on it.** He can cross to the islet, and the
    islet is only awe and fear. One thing left by the other sailor gives that trip
    a reason. He still finds it by turning up. (small)
+2. **The tide and the pool edge.** The season turns the weather and the ground,
+   but not the water line. Let a low tide open a sandbar to the far shore for
+   part of the day, and let a dry spell pull the pool back from its rim. (large)
 3. **Weather leaves marks.** Puddles that dry, a dark wet line where the tide
    came, grit blown into the lee of a hut. The ground would show the last few
    days, the way the paths do. (medium)
