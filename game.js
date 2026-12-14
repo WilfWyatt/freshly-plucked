@@ -4852,6 +4852,48 @@
     saveRunSoon();
   }
 
+  // A few more things are worth the trouble of stopping, and none of them is a
+  // place he sets out for. They happen where he already is, at the hour they
+  // happen: the sun going into the water while he stands on the sand, the first
+  // rain he hears from under his own roof, the stones with the low sun coming
+  // through them. Each one is said once; after that the sight is his to keep.
+  function noticeWonders() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer) return;
+    if (G.time < G.sitUntil || G.time - G.startTime < 90) return;
+    if (G.fear > 0.5) return;
+    const p = G.player;
+    const f = G.dayFrac;
+
+    if (!G.explained.sunset && f > 0.73 && f < 0.82 &&
+        terrainAt(p.x, p.y) === 'sand' && nearWater(p.x, p.y, 120)) {
+      if (explainOnce('sunset', 'The sun goes into the sea.', 'The light goes long and flat, the water turns the colour of coals, and then the sun is not a thing in the sky any more but a brightness under the water, going out. He sits down on the sand and does not build anything for a while.', 'the sun going down')) {
+        sitFor(8, 'watching the sun go into the sea');
+        feel('wonder', 10, 'the sun going into the sea');
+        return;
+      }
+    }
+
+    const wet = G.weather.kind === 'rain' || G.weather.kind === 'storm';
+    if (!G.explained['rain-roof'] && wet && indoorNow()) {
+      if (explainOnce('rain-roof', 'Rain on the roof.', 'The first rain he hears from underneath. It comes down on the planks over his head and stops being weather and becomes a sound, and the hut holds it off. He sits in the dry and listens until it is over.', 'rain on the roof')) {
+        sitFor(6, 'listening to the rain on the roof');
+        feel('joy', 8, 'the roof holds the rain off');
+        return;
+      }
+    }
+
+    if (!G.explained['stones-dawn'] && f > 0.19 && f < 0.28) {
+      const st = nearestNodeOfType('stones', 240);
+      if (st && sameLand(st.x, st.y)) {
+        if (explainOnce('stones-dawn', 'The stones at first light.', 'The ring is still wet with the night, and the low sun comes through the gaps between the stones and lies on the grass in stripes. Someone put them there for this, a long time ago. He stands in the middle of it and is in no hurry.', 'the stones at first light')) {
+          sitFor(7, 'standing in the stones at first light');
+          feel('wonder', 10, 'the stones at first light');
+          return;
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- wild things
   function updateWilds(dt) {
     const p = G.player;
@@ -5353,6 +5395,7 @@
     updateCrab(dt);
     updateWilds(dt);
     noticeFinds();
+    noticeWonders();
     updateOmens(dt);
     updateParticles(dt);
     updateLabels(dt);
