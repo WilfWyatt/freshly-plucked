@@ -2,6 +2,17 @@
 
 ## Done in this pass
 
+- **He reads his own map.** The paper was the watcher's until now: it recorded
+  where he had been, and it never spoke back. On a quiet evening at home he
+  unrolls it himself. If he has never stood on the shore and the coast is not
+  far past his own ground, the paper shows him how close the water is, and the
+  line he draws goes straight out to it. If he has only ever worn a ring around
+  the fire, the paper shows him that too: worn ground at home and blank paper in
+  every other direction, so he puts a mark out past the ridge. Either way the
+  read is a plan of his own. It shows in the middle box, it draws the dashed
+  line on the map, and he walks it in the day he read it. At the far end he
+  stands and looks, and the water one says that it was that close all along.
+  Each read happens once, and is kept in the save with his other lessons.
 - **More places stop him.** He sat at the stone, the far shore and a find. Three
   more moments now stop him, and he never sets out for any of them. The sun
   going into the sea catches him when he is out on the sand at dusk with the
@@ -234,19 +245,15 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 None of these are started. Small means a short job; large means a new system.
 
-1. **He reads his own map.** One evening he looks at the shape he has walked
-   and it changes his plan: he has been going round the same hill, or the water
-   is closer than he thought. The map becomes part of his head, not only the
-   watcher's screen. (medium)
-2. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
+1. **The ground sounds different under him.** Sand, grass, stone, wet mud. One
    small sound for each step would put him in the place more than the wind
    does. (small)
-3. **The crab pays him back.** Kindness is one insight and then a crab that
+2. **The crab pays him back.** Kindness is one insight and then a crab that
    follows. Let it bring him a shell, or sit with him, or meet him on the far
    shore. (small)
-4. **A sail that never lands.** Once in a long run, a boat on the horizon. It
+3. **A sail that never lands.** Once in a long run, a boat on the horizon. It
    does not come closer and he cannot call it. It makes the sea a road with
    someone else on it, and it gives his signal fire something to mean. (small)
-5. **Each run has a different shape.** The character changes every run; the
+4. **Each run has a different shape.** The character changes every run; the
    island does not. Vary the shore he lands on, the place of the stone, and
    which of the finds exist. (medium)

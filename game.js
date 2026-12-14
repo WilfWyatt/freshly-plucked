@@ -3985,6 +3985,9 @@
   }
 
   function reflect() {
+    // the fire is where he sits with nothing to do, and the map is in his pack.
+    // This is the evening the paper gets read, if the hour is right.
+    if (readOwnMap()) { G.reflectNext = G.time + mr(28, 48); return; }
     if (G.time < G.reflectNext) {
       say('sitting by the fire');
       G.autoPause = 2.2;
@@ -4319,6 +4322,7 @@
     const kind = G.plan.kind;
     const target = G.plan.target;
     const cross = G.plan.cross;
+    const why = G.plan.why;
     G.plan = null;
     G.autoPause = mr(0.5, 1.1);
     if (kind === 'node') interactNode(target);
@@ -4339,6 +4343,17 @@
       }
     }
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
+    else if (kind === 'look') {
+      // he went where the paper said, and now he stands and looks at it. The
+      // water is the one with something to say: it was that close all along.
+      if (why === 'water') {
+        think('it was that close the whole time.');
+        feel('wonder', 8, 'the water was that close');
+      } else {
+        think('so that is what was on the other side.');
+      }
+      G.look = { x: target.x, y: target.y, until: G.time + 3 };
+    }
   }
 
   function updateMind(dt) {
@@ -4362,6 +4377,11 @@
     }
 
     const p = G.player;
+
+    // one evening the paper says something back to him, and what it says is
+    // where he goes next. It is a plan of his own, so it comes before the day's
+    // small business.
+    if (!G.plan && readOwnMap()) return;
 
     if (G.plan) {
       const t = G.plan.target;
@@ -4402,6 +4422,80 @@
       return;
     }
     deliberate();
+  }
+
+  // The map has been the watcher's paper until now. On a quiet evening he reads
+  // it himself, and the shape he has walked answers with a place he has not been.
+  // Two shapes are worth the trouble: the water closer than he thought, and the
+  // same ring of ground walked round and round. Each is read once, and the errand
+  // stays on the map until his feet get there.
+  function readOwnMap() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
+    if (G.time < G.sitUntil || G.time - G.startTime < 240) return false;
+    if (G.day < 2 || G.cold || G.fear > 0.5) return false;
+    if (G.hunger < 40 || G.thirst < 40 || G.spirit < 30) return false;
+    if (!G.home || dist2(G.player.x, G.player.y, G.home.x, G.home.y) > 420 * 420) return false;
+    // one read an evening. Two lessons in the same hour is not a man thinking;
+    // it is the game talking.
+    if (G.mapReadAt && G.time < G.mapReadAt + 180) return false;
+    const f = G.dayFrac;
+    if (f < 0.72 || f > 0.83) return false;
+
+    // he has never stood on the shore, and the paper has the coast a thumb's
+    // width from his door. The line he draws goes straight out to it.
+    if (!G.explained['map-water'] && !G.learned.has('sea')) {
+      const shore = shoreNear(G.home.x, G.home.y, 1150);
+      if (shore && explainOnce('map-water', 'The water was that close.', 'He unrolls the paper by the fire and the coast is a thumb\'s width from his own door. Every day he walked the same ring of ground with the sea on the far side of it. He draws the line straight out to it, and that is the walk for tomorrow.', 'the water was close')) {
+        G.mapReadAt = G.time;
+        say('following the map to the water');
+        G.plan = { kind: 'look', why: 'water', target: shore, arrive: 34, t: 0, bestD: Infinity, stuck: 0 };
+        feel('wonder', 7, 'the map showed him the water');
+        return true;
+      }
+    }
+
+    // the other shape is the ring: worn ground only around the fire, and blank
+    // paper in every other direction. He puts a mark out past the ridge.
+    if (!G.explained['map-ring'] && (G.walked || 0) > 1400) {
+      const far = unwornGround(G.home.x, G.home.y, 900, 1350);
+      if (far && explainOnce('map-ring', 'The same ring of ground.', 'The lines on the paper go round the fire and come back each time, and past them there is nothing at all. He has been walking the same small circle and calling it the island. He puts a mark out past the ridge, where the paper is blank, and that is the walk for tomorrow.', 'out of the ring')) {
+        G.mapReadAt = G.time;
+        say('following his own line out');
+        G.plan = { kind: 'look', why: 'ring', target: far, arrive: 34, t: 0, bestD: Infinity, stuck: 0 };
+        feel('wonder', 6, 'the map was mostly blank');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // the closest sand with water in reach, on the ground he stands on
+  function shoreNear(x, y, maxR) {
+    for (let r = 140; r <= maxR; r += 20) {
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * TAU + r * 0.001;
+        const sx = x + Math.cos(a) * r;
+        const sy = y + Math.sin(a) * r;
+        if (terrainAt(sx, sy) !== 'sand' || !sameLand(sx, sy)) continue;
+        if (nearWater(sx, sy, 90)) return { x: sx, y: sy };
+      }
+    }
+    return null;
+  }
+
+  // ground out past the ring he already walks, with no tread on it
+  function unwornGround(x, y, minR, maxR) {
+    for (let i = 0; i < 40; i++) {
+      const a = mr(0, TAU);
+      const r = mr(minR, maxR);
+      const gx = x + Math.cos(a) * r;
+      const gy = y + Math.sin(a) * r;
+      if (gx < 100 || gy < 100 || gx > WORLD_W - 100 || gy > WORLD_H - 100) continue;
+      if (terrainAt(gx, gy) === 'water' || !sameLand(gx, gy)) continue;
+      if (wearAt(gx, gy) > 0.04 || wearAt((gx + x) / 2, (gy + y) / 2) > 0.12) continue;
+      return { x: gx, y: gy };
+    }
+    return null;
   }
 
   function drawQuestion(x, y, big) {
