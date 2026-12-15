@@ -130,6 +130,11 @@
     boat:    { label: 'boat',        r: 90, water: true, sea: true },
     sail:    { label: 'sailboat',    r: 90, water: true, sea: true },
     beacon:  { label: 'signal fire', r: 130, signal: true },
+    // what he makes for the place and not for himself: not recipes, no plan
+    cairn:     { label: 'cairn',       r: 26 },
+    windbreak: { label: 'windbreak',   r: 46 },
+    bench:     { label: 'bench',       r: 30 },
+    trailmark: { label: 'trail marks', r: 18 },
   };
 
   const INSIGHTS = [
@@ -540,6 +545,8 @@
     pendingSite: null,
     trail: [],
     trailTimer: 0,
+    trailNext: 0,
+    viewAt: 0,
     seaNotice: 0,
     builtSeen: {},
     badBeds: [],
@@ -2694,6 +2701,133 @@
     saveRunSoon();
   }
 
+  // ---------------------------------------------------------------- for the place
+  // A roof, a full belly, water and a little spirit: this is the hour a man is
+  // not only staying alive. What he does with such an hour is not for himself.
+  // A bench at the view he named, a cairn on the high ground, a windbreak on
+  // the beach, a marked way back home. Nothing here is a recipe, nothing is in
+  // his plans, and none of it counts as unfinished business at the door.
+  function giftReady() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.onIslet || G.plan) return false;
+    if (!hasBuild('hut') && !hasBuild('shelter')) return false;
+    if (G.hunger < 55 || G.thirst < 50 || G.cold) return false;
+    if (G.spirit < 55 || G.fear > 0.5) return false;
+    if (nightAmount(G.dayFrac) > 0.42) return false;
+    if (G.weather.kind === 'rain' || G.weather.kind === 'storm') return false;
+    return true;
+  }
+
+  // dry, clear ground for a thing that is for the place: not in the water, not
+  // against the humming stone, not on a tree or a boulder, not in the yard's way
+  function giftSpot(x, y, foot, spacing, test) {
+    for (let r = 0; r <= 130; r += 14) {
+      const n = r === 0 ? 1 : 10;
+      for (let i = 0; i < n; i++) {
+        const a = (i / 10) * TAU + r * 0.07;
+        const nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+        if (nx < 70 || ny < 70 || nx > WORLD_W - 70 || ny > WORLD_H - 70) continue;
+        if (!footOnLand(nx, ny, foot)) continue;
+        if (test && !test(nx, ny)) continue;
+        if (dist2(nx, ny, MONO.x, MONO.y) < 120 * 120) continue;
+        if (G.structures.some((s) => dist2(s.x, s.y, nx, ny) < spacing * spacing)) continue;
+        if (G.plots.some((q) => dist2(q.x, q.y, nx, ny) < 48 * 48)) continue;
+        if (G.nodes.some((q) => q.solid && dist2(q.x, q.y, nx, ny) < 44 * 44)) continue;
+        return { x: nx, y: ny };
+      }
+    }
+    return null;
+  }
+
+  function finishGift(type, site, title, text, label) {
+    G.structures.push({ type, x: site.x, y: site.y, seed: Math.random() * 10, born: G.time });
+    burst(site.x, site.y - 6, type === 'bench' ? '#c9a875' : '#a6a99e', 12, 60);
+    explainOnce('gift-' + type, title, text, label);
+    feel('joy', 6, label);
+    refreshCraft();
+    saveRunSoon();
+  }
+
+  // The moment itself. He is at a place and has nothing pressing; the place is
+  // the one that asks. He never sets out for any of this.
+  function placeGift() {
+    if (!giftReady()) return false;
+    const p = G.player;
+    const view = G.names && G.names.view;
+    const atView = view && dist2(p.x, p.y, view.x, view.y) < 130 * 130;
+
+    // a bench at the view he named. A seat for the place, where he sat.
+    if (atView && !hasBuild('bench')) {
+      const site = giftSpot(view.x, view.y, 14, 52, (x, y) => terrainAt(x, y) !== 'water' && !inPond(x, y));
+      if (site && startAction(2.2, 'setting a bench at ' + view.n.toLowerCase(), () => {
+        finishGift('bench', site, 'A bench.',
+          'Two stones and a plank from what he had, set down where he sat. The view is not going anywhere, and now neither is the seat. He made it for the place, not for himself. Tomorrow it will still be here.', 'a bench at ' + view.n.toLowerCase());
+      })) return true;
+    }
+
+    // the way back home, with a stake at every bend. Only when the view is a
+    // real walk from home: a short step needs no marks.
+    if (atView && hasBuild('bench') && !hasBuild('trailmark')) {
+      const h = homeAnchor();
+      if (dist2(view.x, view.y, h.x, h.y) > 280 * 280) {
+        say('the way home could be plain');
+        think('the way back should be marked.');
+        G.trailNext = G.time + 0.8;
+        G.plan = { kind: 'trail', target: { x: h.x, y: h.y }, arrive: 70, t: 0, bestD: Infinity, stuck: 0 };
+        return true;
+      }
+    }
+
+    // a cairn on the high ground. Stones from the scree, piled steady.
+    if (!hasBuild('cairn') && biomeAt(p.x, p.y) === 'crags') {
+      const site = giftSpot(p.x, p.y, 12, 56, (x, y) => biomeAt(x, y) === 'crags' && terrainAt(x, y) !== 'water');
+      if (site && startAction(2.4, 'piling stones into a cairn', () => {
+        finishGift('cairn', site, 'A cairn.',
+          'Stones from the scree, one on another, made steady. It marks no trail and carries no message. It is a man saying: I was up here, and I left it a little more than I found it.', 'a cairn');
+      })) return true;
+    }
+
+    // a windbreak on the beach. Sticks and driftwood set into the sand.
+    if (!hasBuild('windbreak') && terrainAt(p.x, p.y) === 'sand') {
+      const site = giftSpot(p.x, p.y, 12, 74, (x, y) => terrainAt(x, y) === 'sand');
+      if (site && startAction(2.3, 'setting a windbreak on the beach', () => {
+        finishGift('windbreak', site, 'A windbreak.',
+          'Bent sticks and driftwood set into the sand and leaning the way the wind goes. There is nothing behind it to keep and nothing to keep off. It stands between the wind and the place, because the place is worth standing up for.', 'a windbreak');
+      })) return true;
+    }
+    return false;
+  }
+
+  // A view he has named is a place he can go back to. With nothing else he
+  // means to do and the day in good order, he takes the walk, sits a while and
+  // looks out. It is the one way any of these begins: he goes to a place that
+  // is his, not to a job.
+  function placeViewWalk() {
+    if (!giftReady()) return false;
+    const view = G.names && G.names.view;
+    if (!view) return false;
+    if (G.time < (G.viewAt || 0)) return false;
+    const p = G.player;
+    if (dist2(p.x, p.y, view.x, view.y) < 70 * 70) return false;
+    G.viewAt = G.time + mr(240, 420);
+    say('going back to ' + view.n.toLowerCase());
+    G.plan = { kind: 'view', target: { x: view.x, y: view.y }, arrive: 44, t: 0, bestD: Infinity, stuck: 0 };
+    return true;
+  }
+
+  // a stake with a pale tie at the top, set down every dozen steps of the walk
+  // home, on dry ground, clear of the yard and the last one.
+  function dropTrailMark() {
+    if (G.time < G.trailNext) return;
+    const p = G.player, h = G.plan.target;
+    if (dist2(p.x, p.y, h.x, h.y) < 95 * 95) return;
+    if (G.structures.filter((s) => s.type === 'trailmark').length >= 14) return;
+    const site = giftSpot(p.x, p.y, 6, 70, (x, y) => terrainAt(x, y) !== 'water' && !inPond(x, y));
+    if (!site) return;
+    G.structures.push({ type: 'trailmark', x: site.x, y: site.y, seed: Math.random() * 10, born: G.time });
+    G.trailNext = G.time + 1.05;
+    saveRunSoon();
+  }
+
   function comfortScore() {
     let c = 0;
     if (hasBuild('shelter') && !hasBuild('hut')) c += 1;
@@ -3950,6 +4084,7 @@
           if (G.trail.length > 170) G.trail.shift();
         }
       }
+      if (G.plan && G.plan.kind === 'trail') dropTrailMark();
     }
     p.moving = moving;
     if (!moving) p.exert = 1;
@@ -4493,6 +4628,10 @@
       }
     }
 
+    // with the day's needs met, what is left is for the place. He does not set
+    // out for it: he is already there, and the place is what asks.
+    if (placeGift()) return;
+
     // when he is frightened he does not wander. He goes back to the light.
     if (G.spooked) {
       const light = nearestLitFire();
@@ -4690,6 +4829,9 @@
 
     if (night && fire && dist2(fire.x, fire.y, p.x, p.y) < 230 * 230) return reflect();
 
+    // nothing pressing and nobody needing him: he takes the walk to his view
+    if (placeViewWalk()) return;
+
     explore();
   }
 
@@ -4736,6 +4878,11 @@
         if (cross && target === SANDBAR.home) goToBar(SANDBAR.far, true);
         else if (!cross && target === SANDBAR.far) goToBar(SANDBAR.home, false);
       }
+    }
+    else if (kind === 'trail') think('it knows the way home now.');
+    else if (kind === 'view') {
+      const view = G.names && G.names.view;
+      if (view) sitFor(mr(5.5, 8), 'sitting at ' + view.n.toLowerCase());
     }
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
     else if (kind === 'look') {
@@ -7298,7 +7445,145 @@
       case 'boat': return drawSeaCraft(s, 'boat');
       case 'sail': return drawSeaCraft(s, 'sail');
       case 'beacon': return drawBeacon(s);
+      case 'cairn': return drawCairn(s);
+      case 'windbreak': return drawWindbreak(s);
+      case 'bench': return drawBench(s);
+      case 'trailmark': return drawTrailMark(s);
     }
+  }
+
+  // the things he makes for the place. He is not a builder of monuments: a heap
+  // of stones, a row of sticks, a slab to sit on, a stake with a pale rag.
+  function drawCairn(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.22)';
+    ctx.beginPath(); ctx.ellipse(2, 2, 18, 6, 0, 0, TAU); ctx.fill();
+    const st = [
+      [-9, -4, 10, 6.2, '#8a908b'], [7, -4, 9.4, 5.8, '#939992'], [-1, -8.4, 8.8, 6, '#9aa09a'],
+      [3.4, -13.6, 7.2, 5, '#878d88'], [-2, -18, 5.6, 4.2, '#a1a7a0'], [0.6, -21.8, 3.4, 2.8, '#8f958f'],
+    ];
+    for (let i = 0; i < st.length; i++) {
+      const q = st[i];
+      const wob = Math.sin(s.seed + i * 1.7) * 1.1;
+      const rot = Math.sin(s.seed * 2.1 + i) * 0.22;
+      ctx.fillStyle = q[4];
+      ctx.beginPath();
+      ctx.ellipse(q[0] + wob, q[1], q[2], q[3], rot, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 70, 64, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(206, 212, 202, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(q[0] + wob - q[2] * 0.18, q[1] - q[3] * 0.32, q[2] * 0.52, q[3] * 0.34, rot, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWindbreak(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(40, 58, 44, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 40, 10, 0, 0, TAU); ctx.fill();
+    // a row of poles driven into the sand, all leaning out of the wind
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const x = -31 + t * 62;
+      const h = 30 + ((i * 37) % 11) - 5;
+      const lean = 0.24 + Math.sin(s.seed + i * 2.3) * 0.06;
+      const tx = x + Math.sin(lean) * h, ty = 2 - Math.cos(lean) * h;
+      ctx.strokeStyle = i % 2 ? '#8f6f4e' : '#a5845c';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, 2); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.strokeStyle = 'rgba(222, 200, 158, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x - 0.7, 1); ctx.lineTo(tx - 0.7, ty); ctx.stroke();
+    }
+    // two rails bound across the poles
+    for (const yy of [-9, -19]) {
+      ctx.strokeStyle = '#7d6a4d';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-33 + yy * 0.24, yy + 2);
+      ctx.quadraticCurveTo(0, yy - 2, 33 + yy * 0.24, yy + 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(226, 208, 168, 0.32)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-31 + yy * 0.24, yy + 0.8);
+      ctx.quadraticCurveTo(0, yy - 3.2, 31 + yy * 0.24, yy + 0.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBench(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
+    ctx.beginPath(); ctx.ellipse(2, 3, 27, 8, 0, 0, TAU); ctx.fill();
+    // two low stones holding a plank
+    for (const x of [-14, 13]) {
+      ctx.fillStyle = '#8b938b';
+      ctx.beginPath(); ctx.roundRect(x - 6, -9, 12, 10, 3); ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 70, 64, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#c9a875';
+    ctx.beginPath(); ctx.roundRect(-23, -14, 46, 7.5, 2.4); ctx.fill();
+    ctx.strokeStyle = 'rgba(118, 86, 54, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    // pale where hands and weather have worn the seat, and one line of grain
+    ctx.strokeStyle = 'rgba(238, 224, 190, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-19, -12.4);
+    ctx.lineTo(17, -12.4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(146, 110, 74, 0.35)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-16, -9.4);
+    ctx.lineTo(18, -9.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrailMark(s) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.18)';
+    ctx.beginPath(); ctx.ellipse(1, 1.4, 6, 2.4, 0, 0, TAU); ctx.fill();
+    ctx.rotate((s.seed - 5) * 0.05);
+    ctx.strokeStyle = '#7d5f3f';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -15); ctx.stroke();
+    ctx.strokeStyle = 'rgba(226, 208, 168, 0.4)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(-0.7, 0); ctx.lineTo(-0.7, -14); ctx.stroke();
+    // the pale strip of fibre knotted near the top, a little ragged at the end
+    ctx.fillStyle = '#efe7d2';
+    ctx.beginPath();
+    ctx.moveTo(-2.8, -12.4);
+    ctx.lineTo(2.8, -13.8);
+    ctx.lineTo(3.6, -9.4);
+    ctx.lineTo(2.2, -7.6);
+    ctx.lineTo(1.2, -9.2);
+    ctx.lineTo(-1.8, -7.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(126, 100, 62, 0.55)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawHut(s) {
@@ -9383,7 +9668,7 @@
     if (!els.journalList) return;
 
     const homes = [];
-    for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon']) {
+    for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon', 'cairn', 'windbreak', 'bench', 'trailmark']) {
       if (!hasBuild(type)) continue;
       if (type === 'shelter' && hasBuild('hut')) continue;
       let label = (BUILDS[type] || {}).label || type;
@@ -9663,6 +9948,35 @@
       }
     }
 
+    // what he has made for the place: a little mound, a row of sticks, a seat,
+    // and the stakes that walk home. Small marks in the same hand as the rest.
+    for (const s of G.structures) {
+      if (s.type !== 'cairn' && s.type !== 'windbreak' && s.type !== 'bench' && s.type !== 'trailmark') continue;
+      const c = m(s.x, s.y);
+      g.strokeStyle = 'rgba(70, 84, 72, 0.72)';
+      g.fillStyle = 'rgba(70, 84, 72, 0.72)';
+      g.lineWidth = 1.3;
+      if (s.type === 'cairn') {
+        g.beginPath();
+        g.moveTo(c[0], c[1] - 4.6);
+        g.lineTo(c[0] + 3.6, c[1] + 2);
+        g.lineTo(c[0] - 3.6, c[1] + 2);
+        g.closePath();
+        g.fill();
+      } else if (s.type === 'windbreak') {
+        g.beginPath();
+        g.moveTo(c[0] - 5, c[1] - 2);
+        g.lineTo(c[0] + 5, c[1] - 3.6);
+        g.stroke();
+      } else if (s.type === 'bench') {
+        g.strokeRect(c[0] - 3.6, c[1] - 2.2, 7.2, 4.4);
+      } else {
+        g.beginPath();
+        g.arc(c[0], c[1], 1.4, 0, TAU);
+        g.fill();
+      }
+    }
+
     // the places he has named. A name belongs to a place, so it is written in
     // his own hand beside the mark, and kept clear of the names already written.
     const boxes = [];
@@ -9824,6 +10138,10 @@
     else if (G.shelters.length > 0) kept.push('the roof that leaks on one side');
     if (hasBuild('plot')) kept.push('the garden he turned out of bare grass');
     if (hasBuild('well')) kept.push('the well that saved him the walk');
+    if (hasBuild('cairn')) kept.push('the cairn he raised on the high ground');
+    if (hasBuild('windbreak')) kept.push('the windbreak on the beach');
+    if (hasBuild('bench')) kept.push('the bench at ' + (G.names && G.names.view ? G.names.view.n : 'his view'));
+    if (hasBuild('trailmark')) kept.push('the marks that lead back home');
     if (hasBuild('sail')) kept.push('the boat that would have taken him anywhere');
     if (G.crab && G.crab.friend) kept.push('the crab that trusts him');
     const look = kept.length === 0 ? 'the small life he has made here'
@@ -10204,6 +10522,8 @@
     G.pendingRec = null;
     G.pendingSite = null;
     G.trail = [];
+    G.trailNext = 0;
+    G.viewAt = 0;
     G.walked = 0;
     G.wear = {};
     G.wearFade = 0;

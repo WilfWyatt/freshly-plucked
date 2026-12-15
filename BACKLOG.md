@@ -2,6 +2,29 @@
 
 ## Done in this pass
 
+- **Things he builds for the place, not for himself.** Once a man has a roof, a
+  full belly, water and a little spirit, the hour arrives when he is not only
+  staying alive, and what he does with it is not for himself. Four things are
+  now made without ever being a recipe, a want, or a line on the door's
+  reckoning: a bench at the view he named, a cairn on the high ground, a
+  windbreak on the beach, and a marked way back home. They come from the place
+  he is already standing in, never from a plan: he does not set out to build
+  one. A view he has named is also a place he can go back to. With nothing
+  pressing, in dry weather and good order, he takes the walk there and sits a
+  while, and on such a sitting the bench is set where he sat: two stones and a
+  plank, on dry ground. On the next quiet moment at the view, if it is a real
+  walk from home, he walks back and sets a stake with a pale tie at the top
+  every dozen steps of dry ground, up to fourteen of them, stopping before the
+  dooryard. Standing idle on the high ground he piles stones from the scree
+  into a cairn; standing idle on the beach he sets bent sticks and driftwood
+  into the sand for a windbreak. Each is made once, in a clear spot, away from
+  the water, the humming stone, the trees and the yard. All four are drawn in
+  the world where he leaves them, marked on his map as small shapes in the
+  same hand, listed with what he has built in the journal, and named in what
+  he kept on the ending card. They go into the save with every other built
+  thing, and a reloaded run finds them standing. None of them enters the
+  recipe list or what counts as unfinished business, so the door's decision is
+  the same as before.
 - **He gives places names of his own.** The journal says what kind of ground he
   is on, but it never says a place is his. Four places now get a name from what
   happened there: the shore he was dropped on, when he first steps off its sand
@@ -370,20 +393,16 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **Things he builds for the place, not for himself.** A cairn on the high
-   ground, a windbreak on the beach, a bench at a view, a marked trail back
-   home. Not survival, and not a plan goal: things a man leaves when he has
-   stopped only staying alive. They show he has begun to live there. (medium)
-2. **The island remembers the last man.** Each new run is a new island and it
+1. **The island remembers the last man.** Each new run is a new island and it
    knows nothing of the runs before. A lean-to fallen in, a worn line through
    the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
    on each new island, never explained, makes dropping him in again feel like a
    history and not a restart. (small)
-3. **The night sky has something in it.** Night is sleep and dark. A clear night
+2. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
-4. **The last word is still the same for every man.** The ending card already
+3. **The last word is still the same for every man.** The ending card already
    names what he kept. What is left is the closing paragraph, which says the
    same thing whether he built a boat, kept a garden or only ever walked. Give
    each of those lives its own last lines. (small)
