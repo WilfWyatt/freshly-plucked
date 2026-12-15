@@ -2,6 +2,22 @@
 
 ## Done in this pass
 
+- **He gives places names of his own.** The journal says what kind of ground he
+  is on, but it never says a place is his. Four places now get a name from what
+  happened there: the shore he was dropped on, when he first steps off its sand
+  onto the grass; the pool, when he stands at it and already knows what water
+  is; the stone, when he stands at it and has heard it; and the first view he
+  sits at, whether that is the sun going into the sea, the stones at first
+  light, the high ground or the far water. Each place draws its name at random
+  from a long list of its own — a hundred and fifty odd names between them, and
+  the views have four lists of their own — so no two runs read the same island
+  twice. A name belongs to a place, never to a plan: he does not set out to
+  name anything, and a place keeps the first name it is given for the rest of
+  the run. The name is written on the map in italic hand beside a small mark,
+  clear of the other names, the line under the map lists them, and a name once
+  given is said once and kept. Names go into the save, and a reloaded run finds
+  its own names on its map. The opening sit on the shore is not a view he
+  chose, so it gives no name.
 - **The other sailor's story can be read.** The broken boat, the cut post, the
   black glass and the calendar were four traces of one man, and nothing joined
   them. Now the rest of what he left lies on the ground, and no card tells the
@@ -354,25 +370,20 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **He gives places names of his own.** The journal says what kind of ground he
-   is on, but a place he keeps coming back to deserves a name of his. The view
-   he sat at, the stone, the shore he landed on, the pool: each gets a name from
-   what happened there, it shows on the map, and it stays for the run. The
-   island stops being ground and starts being somewhere. (medium)
-2. **Things he builds for the place, not for himself.** A cairn on the high
+1. **Things he builds for the place, not for himself.** A cairn on the high
    ground, a windbreak on the beach, a bench at a view, a marked trail back
    home. Not survival, and not a plan goal: things a man leaves when he has
    stopped only staying alive. They show he has begun to live there. (medium)
-3. **The island remembers the last man.** Each new run is a new island and it
+2. **The island remembers the last man.** Each new run is a new island and it
    knows nothing of the runs before. A lean-to fallen in, a worn line through
    the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
    on each new island, never explained, makes dropping him in again feel like a
    history and not a restart. (small)
-4. **The night sky has something in it.** Night is sleep and dark. A clear night
+3. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
-5. **The last word is still the same for every man.** The ending card already
+4. **The last word is still the same for every man.** The ending card already
    names what he kept. What is left is the closing paragraph, which says the
    same thing whether he built a boat, kept a garden or only ever walked. Give
    each of those lives its own last lines. (small)

@@ -498,6 +498,7 @@
     stoneCd: 0,
     left: false,
     storyAt: 0,
+    names: {},
     fallDay: 0,
     fallTaken: 0,
     wrack: [],
@@ -1574,7 +1575,12 @@
     const def = BIOMES[b];
     if (!def) return;
     explainOnce('ground-' + b, def.arrive[0], def.arrive[1]);
-    if (b === 'crags') { feel('wonder', 8, 'the high ground'); sitFor(4.5, 'looking out from the high ground'); }
+    if (b === 'crags') {
+      feel('wonder', 8, 'the high ground');
+      sitFor(4.5, 'looking out from the high ground');
+      // the opening sit on the shore is not a view he chose; the name waits for a real one
+      if (G.time - G.startTime > 15) nameView('high');
+    }
     else if (b === 'forest') feel('worry', 5, 'the deep woods');
     else if (b === 'dunes') feel('wonder', 6, 'the dry country');
     else if (b === 'marsh') feel('worry', 4, 'the soft ground');
@@ -5073,6 +5079,7 @@
         holdBelief('sea', 'open');
         explainOnce('sea-open', 'It goes on.', 'He stands at the waterline and looks. The sea does not stop at the island. It goes on past it, to somewhere, and there is no edge he can see.', 'the water goes on');
         sitFor(6, 'looking out at the sea');
+        nameView('sea');
         think('it goes on. it actually goes on.');
       } else if (sb.claim === 'open' && G.day >= 3 && G.time - sb.formed > DAY &&
                  (onSand || G.time - sb.formed > DAY * 2)) {
@@ -5082,7 +5089,7 @@
         learn('sea');
         feel('wonder', 9, 'the water goes somewhere');
         explainOnce('sea-road', 'A road with no marks on it.', 'A log floats. A few bound together would hold him. The far side is not another world, only water that has not been crossed yet. He does not need a wall taken down. He needs something that floats.', 'the crossing');
-        if (onSand) sitFor(7, 'looking out at the far water');
+        if (onSand) { sitFor(7, 'looking out at the far water'); nameView('sea'); }
         think('the sea is a road.');
       }
     }
@@ -5499,6 +5506,7 @@
       if (explainOnce('sunset', 'The sun goes into the sea.', 'The light goes long and flat, the water turns the colour of coals, and then the sun is not a thing in the sky any more but a brightness under the water, going out. He sits down on the sand and does not build anything for a while.', 'the sun going down')) {
         sitFor(8, 'watching the sun go into the sea');
         feel('wonder', 10, 'the sun going into the sea');
+        nameView('sunset');
         return;
       }
     }
@@ -5518,6 +5526,7 @@
         if (explainOnce('stones-dawn', 'The stones at first light.', 'The ring is still wet with the night, and the low sun comes through the gaps between the stones and lies on the grass in stripes. Someone put them there for this, a long time ago. He stands in the middle of it and is in no hurry.', 'the stones at first light')) {
           sitFor(7, 'standing in the stones at first light');
           feel('wonder', 10, 'the stones at first light');
+          nameView('dawn');
           return;
         }
       }
@@ -6098,6 +6107,7 @@
     updateSail(dt);
     noticeFinds();
     noticeStory();
+    noticeNames();
     noticeWonders();
     updateOmens(dt);
     updateParticles(dt);
@@ -9441,6 +9451,116 @@
     }
   }
 
+  // ---------------------------------------------------------------- names of his own
+  // The journal knows what kind of ground he is on. A name is another thing: it
+  // is his, it comes from what happened in a place, and it stays for the run.
+  // Each place draws from a long list of names, so no two runs read the same.
+  const NAME_POOLS = {
+    land: [
+      'First Sand', 'The Drop', 'Where He Woke', 'Aether Shore', 'The Landing',
+      'Wake Beach', 'The Beginning', 'First Step', 'The Long Sand', 'Arrival',
+      'New Shore', 'First Breath', 'Day One', 'The Open Hand', 'Beginning Beach',
+      'The Quiet Shore', 'The First Place', 'Starting Sand', 'First Look', 'The Welcome',
+      'A New Word', 'The Doorway', 'First Ground', 'The Open Beach', 'The First Name',
+      'Sand of Beginnings',
+    ],
+    pool: [
+      'First Water', 'The Long Drink', 'Sweet Water', 'The Pool That Waited', 'The Quiet Pool',
+      'Clear Water', 'The Little Sea', 'Drink Deep', 'The Rain Keeper', 'The Shallow Cup',
+      'The Kettle', 'Rain Pool', 'The Blue Bowl', 'The First Answer', 'The Cool Hand',
+      'The Mirror', 'The Calm', 'Green Water', 'The Steady Pool', 'Fresh Rain',
+      'The Round Pool', 'Water at Last', 'The Still Pool', 'The Low Water', 'The Drinking Place',
+      'Good Water', 'The Kind Pool', 'The First Cup',
+    ],
+    stone: [
+      'The Humming Stone', 'The Low Song', 'The Singer', 'Stone That Waits', 'The Hymn',
+      'Old Singer', 'The Counting Stone', 'The Hum', 'Stone of Days', 'The Quiet Bell',
+      'The Waiting One', 'The Tall Stone', 'The Stone That Knows', 'The Door', 'The Low Voice',
+      'The Hollow Stone', 'The Song in Stone', 'The Listener', 'The First Stone', 'The Old Song',
+      'The Warming Stone', 'The Deep Stone', 'The Hum on the Hill', 'The Stone on the Hill',
+      'The Patient Stone', 'The Counting Hill', 'The Stone That Counts',
+    ],
+    view: {
+      sunset: [
+        'Sunfall', 'Last Light', 'The Ember Shore', 'Where the Sun Goes', 'Coal Water',
+        'The Long Evening', 'Red Water', 'The Bed of the Sun', 'The End of Evening',
+        'The Burning Sea', 'Copper Shore', 'The Last Warmth', 'Where Day Ends', 'Fire Water',
+        'The Falling Sun', 'Dusk Point', 'The Coal Sea', 'The Evening Seat', 'The Warm Horizon',
+        'The Last Red',
+      ],
+      dawn: [
+        'Dawn Stones', 'First Light Ring', 'The Morning Ring', 'Where the Sun Rises',
+        'Striped Grass', 'The Standing Morning', 'First Warmth', 'The Day Door',
+        'Long Shadows', 'The Ring at Dawn', 'The First Rays', 'Morning Stones',
+        'The Early Ring', 'The Sunrise Seat', 'The Bright Grass', 'The Morning Watch',
+        'First Gold', 'The Dawning',
+      ],
+      high: [
+        'The Wide Look', 'High Watch', 'The Long View', 'Top of the Island',
+        'The Roof of the Island', 'Where the Land Shrinks', 'The High Place', 'Wind Top',
+        'The Small Look', 'The Edge of the Map', 'The High Seat', 'The Wide World',
+        'The Top of It All', 'The High Lookout', 'The Small Island', 'The Far Look',
+        'The High Rest', 'The Hilltop',
+      ],
+      sea: [
+        'The Edge of the World', 'Where the Water Starts', 'The Open', 'Where the Sea Begins',
+        'The Long Water', 'The Road Begins', 'No Ending', 'The First Horizon', 'The Wide Blue',
+        'The Shore of the Open', 'The Blue Frontier', 'The Far Water', 'The Sea Road',
+        'The Endless Line', 'The First Sea', 'The Quiet Blue', 'The Open Horizon',
+        'The Waterline', 'The Long Blue', 'The Sea That Goes On',
+      ],
+    },
+  };
+  const NAME_KEYS = ['land', 'pool', 'stone', 'view'];
+
+  // one name, picked by chance from the long list and kept with the run
+  function giveName(key, pool, x, y, viewKind) {
+    if (!G.names) G.names = {};
+    if (G.names[key]) return false;
+    const used = Object.keys(G.names).map((k) => G.names[k].n);
+    const left = pool.filter((n) => used.indexOf(n) < 0);
+    const name = left[Math.floor(Math.random() * left.length)];
+    G.names[key] = { n: name, k: viewKind || key, x: Math.round(x), y: Math.round(y) };
+    if (key === 'land') toast('A name for the shore.', 'The sand he was dropped on is ' + name + ' now, to him. The rest of the island is still only ground.');
+    else if (key === 'pool') toast('A name for the water.', 'The pool he first drank from is ' + name + '. He will know where he is when he comes back to it.');
+    else if (key === 'stone') toast('A name for the stone.', 'The humming stone on the hill is ' + name + ' now, in his own head.');
+    else toast('A name for the view.', 'The place he sat and looked from is ' + name + '. It is his, the way a name is.');
+    saveRunSoon();
+    return true;
+  }
+
+  // a view he sat at: the first one names the place it was seen from
+  function nameView(kind) {
+    const p = G.player;
+    return giveName('view', NAME_POOLS.view[kind] || NAME_POOLS.view.sea, p.x, p.y, kind);
+  }
+
+  // The moments that give a place its name. None of them is a plan: he does not
+  // set out to name anything. He leaves the shore he was dropped on, he drinks
+  // from the pool, he stands at the stone, he sits at a view, and the name is his.
+  function noticeNames() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer) return;
+    if (!G.names) G.names = {};
+    if (G.onIslet) return;
+    const p = G.player;
+    // the shore he landed on: the first time he steps off its sand onto the grass
+    if (!G.names.land && terrainAt(p.x, p.y) === 'grass' &&
+        dist2(p.x, p.y, G.landing.x, G.landing.y) < 900 * 900) {
+      giveName('land', NAME_POOLS.land, G.landing.x, G.landing.y);
+    }
+    // the pool: the first time he comes to it for water
+    if (!G.names.pool && G.learned.has('thirst') && dist2(p.x, p.y, POND.x, POND.y) < 380 * 380) {
+      giveName('pool', NAME_POOLS.pool, POND.x, POND.y);
+    }
+    // the stone: the first time he stands at it and hears it
+    if (!G.names.stone) {
+      const mono = G.nodes.find((n) => n.type === 'monolith');
+      if (mono && (G.monoAwed || G.learned.has('monolith')) && dist2(p.x, p.y, mono.x, mono.y) < 380 * 380) {
+        giveName('stone', NAME_POOLS.stone, mono.x, mono.y - 30);
+      }
+    }
+  }
+
   function drawChart() {
     const cv = $('mapCanvas');
     if (!cv) return;
@@ -9542,6 +9662,43 @@
         g.stroke();
       }
     }
+
+    // the places he has named. A name belongs to a place, so it is written in
+    // his own hand beside the mark, and kept clear of the names already written.
+    const boxes = [];
+    for (const key of NAME_KEYS) {
+      const nm = G.names && G.names[key];
+      if (!nm) continue;
+      const c = m(nm.x, nm.y);
+      g.fillStyle = 'rgba(70, 84, 72, 0.7)';
+      g.beginPath(); g.arc(c[0], c[1], 2, 0, TAU); g.fill();
+      g.font = 'italic 600 10px ui-serif, Georgia, serif';
+      g.textBaseline = 'alphabetic';
+      const tw = g.measureText(nm.n).width;
+      const spots = [[0, -11, 'center'], [0, 16, 'center'], [-9, 3, 'right'], [9, 3, 'left'], [0, -23, 'center'], [0, 28, 'center'], [-9, -16, 'right'], [9, 19, 'left']];
+      let put = null;
+      for (const s of spots) {
+        const tx = c[0] + s[0], ty = c[1] + s[1];
+        const x0 = s[2] === 'center' ? tx - tw / 2 : s[2] === 'right' ? tx - tw : tx;
+        const box = { x0: x0, y0: ty - 9, x1: x0 + tw, y1: ty + 2 };
+        if (box.x0 < 3 || box.x1 > W - 3 || box.y0 < 3 || box.y1 > H - 3) continue;
+        if (boxes.some((b) => box.x0 < b.x1 + 3 && box.x1 > b.x0 - 3 && box.y0 < b.y1 + 1 && box.y1 > b.y0 - 1)) continue;
+        put = { tx: tx, ty: ty, align: s[2], box: box };
+        break;
+      }
+      if (!put) {
+        const tx = c[0], ty = c[1] - 11;
+        put = { tx: tx, ty: ty, align: 'center', box: { x0: tx - tw / 2, y0: ty - 9, x1: tx + tw / 2, y1: ty + 2 } };
+      }
+      boxes.push(put.box);
+      g.textAlign = put.align;
+      g.lineJoin = 'round';
+      g.lineWidth = 3;
+      g.strokeStyle = 'rgba(244, 236, 216, 0.86)';
+      g.strokeText(nm.n, put.tx, put.ty);
+      g.fillStyle = 'rgba(48, 62, 54, 0.92)';
+      g.fillText(nm.n, put.tx, put.ty);
+    }
     if (G.plan && G.plan.target && G.plan.kind !== 'wander' && G.plan.kind !== 'bar') {
       const a = m(G.player.x, G.player.y);
       const b = m(G.plan.target.x, G.plan.target.y);
@@ -9582,13 +9739,16 @@
 
     const pct = G.landCells ? Math.round((100 * land) / G.landCells) : 0;
     if (els.mapNote) {
-      els.mapNote.textContent = land < 26
+      let note = land < 26
         ? 'Only the sand under his feet so far. He has not drawn anything yet.'
         : pct < 34
           ? 'He draws what he walks over. ' + pct + '% of the island, so far.'
           : pct < 70
             ? 'The shape of the island is starting to come out of the paper. ' + pct + '% of it.'
             : 'Most of the island, in his own hand. ' + pct + '%, and the rest is still somewhere.';
+      const named = NAME_KEYS.map((k) => G.names && G.names[k] && G.names[k].n).filter(Boolean);
+      if (named.length) note += ' His own names: ' + named.join(', ') + '.';
+      els.mapNote.textContent = note;
     }
   }
 
@@ -9795,6 +9955,7 @@
         witnessed: G.witnessed,
         explained: G.explained,
         met: G.met,
+        names: G.names || {},
         visited: G.visited,
         chart: G.charted,
         beliefs: G.beliefs,
@@ -9871,6 +10032,7 @@
     G.visited = data.visited || {};
     G.charted = data.chart || {};
     G.met = data.met || {};
+    G.names = data.names || {};
     G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
@@ -10050,6 +10212,7 @@
     G.met = {};
     G.findNext = 0;
     G.storyAt = 0;
+    G.names = {};
     G.seasonId = null;
     G.look = null;
     G.findPlace = null;
