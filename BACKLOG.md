@@ -2,6 +2,33 @@
 
 ## Done in this pass
 
+- **The other sailor's story can be read.** The broken boat, the cut post, the
+  black glass and the calendar were four traces of one man, and nothing joined
+  them. Now the rest of what he left lies on the ground, and no card tells the
+  story: it is read off the island itself. A driftwood post stands a short way
+  along the landing shore, inside the first view a man has of the island, cut
+  with twenty-three days in groups of five: four groups and three more. Three
+  old camps lie in a line from the landing to the place the sea steps back:
+  cold rings of stone with grey ash in them, young grass through the rings,
+  and on the second and third the fallen poles of a lean-to. The line bows
+  inland when the landing and the crossing are close together, so there is
+  always a walk in it. The post on the far shore is now the second half of the
+  same count: it is drawn with seventeen days, three groups and two, where it
+  used to show sixteen, and his own pale cut goes under them as before. A low
+  grave of pale stones, grass at its foot and a plain board at its head with
+  no cuts on it, stands on the grass of the far shore, in the same phone view
+  as the landing, so a man who comes ashore at all comes upon it. The count
+  and where it stopped are two things seen on one screen. When he has seen
+  both posts and the grave he adds it up himself, once: twenty-three days on
+  the home shore, seventeen more on the far one, forty days in all, and the
+  sea kept him. That sum is a new understanding, "The other sailor", kept in
+  the journal with the rest. None of these is ever a plan: the post, the camps
+  and the grave are met by turning up and are never walked to. They keep
+  their own time instead of the two-day wait between the older wonders, the
+  post by the landing does not make him wait out the first minute, and the far
+  post and the grave wait until the new shore has been seen. The meetings,
+  the sum and his own mark go into the save, and an older save finds them on
+  its island.
 - **A storm that changes the island.** Weather used to leave marks on the ground
   and nothing on the land. Now a squall takes a stand of trees down: the nearest
   trunk that has others beside it, and up to two of its neighbours, at most once
@@ -327,30 +354,25 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The other sailor's story can be read.** The boat, the cut post, the black
-   glass and the calendar are four traces of one man, and they are never joined.
-   A second post on the home shore, a line of his camps, a grave, and a count
-   that ends somewhere would let a careful man work out who was here before him
-   and how long he lasted, with no word of explanation. (medium)
-2. **He gives places names of his own.** The journal says what kind of ground he
+1. **He gives places names of his own.** The journal says what kind of ground he
    is on, but a place he keeps coming back to deserves a name of his. The view
    he sat at, the stone, the shore he landed on, the pool: each gets a name from
    what happened there, it shows on the map, and it stays for the run. The
    island stops being ground and starts being somewhere. (medium)
-3. **Things he builds for the place, not for himself.** A cairn on the high
+2. **Things he builds for the place, not for himself.** A cairn on the high
    ground, a windbreak on the beach, a bench at a view, a marked trail back
    home. Not survival, and not a plan goal: things a man leaves when he has
    stopped only staying alive. They show he has begun to live there. (medium)
-4. **The island remembers the last man.** Each new run is a new island and it
+3. **The island remembers the last man.** Each new run is a new island and it
    knows nothing of the runs before. A lean-to fallen in, a worn line through
    the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
    on each new island, never explained, makes dropping him in again feel like a
    history and not a restart. (small)
-5. **The night sky has something in it.** Night is sleep and dark. A clear night
+4. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
-6. **The last word is still the same for every man.** The ending card already
+5. **The last word is still the same for every man.** The ending card already
    names what he kept. What is left is the closing paragraph, which says the
    same thing whether he built a boat, kept a garden or only ever walked. Give
    each of those lives its own last lines. (small)

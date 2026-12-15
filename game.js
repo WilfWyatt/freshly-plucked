@@ -40,6 +40,11 @@
   const ISLET = { x: 5400, y: 780, rx: 230, ry: 185 };
   const DAY = 300;          // seconds in a full day
   const ENDING_AT = 24;     // understandings needed for the stone to open
+  // The other sailor's count. His home post holds the days before he crossed,
+  // his far post the days after, and the count stops at the far post's grave.
+  const HOME_POST_DAYS = 23;   // four groups of five, and three
+  const FAR_POST_DAYS = 17;    // three groups of five, and two
+  const CAMP_COUNT = 3;        // old camps in a line from the landing to the crossing
 
   // ---------------------------------------------------------------- items
   const ITEMS = {
@@ -177,7 +182,8 @@
     { id: 'bones',     ch: 'island', title: 'Something enormous', text: 'A rib cage taller than he is, half out of the sand. He is not the first thing to live here.' },
     { id: 'wreck',     ch: 'island', title: 'Someone else',      text: 'A boat, broken and half-swallowed by sand. Whoever sailed it did not stay.' },
     { id: 'stones',    ch: 'island', title: 'A ring of stones',  text: 'Stones stood on their ends in a circle, by hands that were not his. The island has been thought about before.' },
-    { id: 'marks',     ch: 'island', title: 'Marks in the wood', text: 'A post on the far shore, cut with marks in groups of five. Someone counted his days here, and stopped. He is not the first to count days on this water.' },
+    { id: 'marks',     ch: 'island', title: 'Marks in the wood', text: 'Posts cut with marks in groups of five, one where the sea steps back from the home shore and one on the far shore. Someone counted his days here, and stopped. He is not the first to count days on this water.' },
+    { id: 'sailor',    ch: 'island', title: 'The other sailor',   text: 'Twenty-three days counted on the home shore, then seventeen on the far one. Beyond the second post is a low mound of stones. The man lasted forty days here, and the sea kept him.' },
     { id: 'sky',       ch: 'island', title: 'The sky',          text: 'The sky says what is coming before it happens. Cloud first, then wind, then rain.' },
   ];
 
@@ -230,6 +236,7 @@
     wreck: 'someone else was alone here too.',
     stones: 'the island has been thought about before.',
     marks: 'he counted his days here too.',
+    sailor: 'forty days. he counted every one of them.',
     sky: 'the sky says it first.',
   };
 
@@ -388,6 +395,9 @@
     wreck:    { insight: 'wreck',    label: 'the broken boat',   cue: 88, find: true },
     stones:   { insight: 'stones',   label: 'the standing stones', cue: 104, find: true },
     marks:    { insight: 'marks',    label: 'the cut post',       cue: 44, find: true },
+    hpost:    { insight: 'marks',    label: 'the post on the home shore', cue: 40, find: true },
+    camp:     { insight: null,       label: 'an old camp',        cue: 34, find: true },
+    grave:    { insight: null,       label: 'the grave',          cue: 44, find: true },
   };
 
   const RECIPES = [
@@ -487,6 +497,7 @@
     oneMore: false,
     stoneCd: 0,
     left: false,
+    storyAt: 0,
     fallDay: 0,
     fallTaken: 0,
     wrack: [],
@@ -784,6 +795,9 @@
       case 'wreck':    return Object.assign(base, { uses: 1, maxUses: 1, solid: 30, range: 104 });
       case 'stones':   return Object.assign(base, { uses: 999, maxUses: 999, solid: 30, range: 110 });
       case 'marks':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 20, range: 96 });
+      case 'hpost':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 20, range: 96 });
+      case 'camp':     return Object.assign(base, { uses: 999, maxUses: 999, range: 96 });
+      case 'grave':    return Object.assign(base, { uses: 999, maxUses: 999, solid: 24, range: 104 });
       default:         return base;
     }
   }
@@ -1140,6 +1154,9 @@
     // one thing was left on the far shore, and it was left by a man who is not
     // here now. It goes in after the scatter, so nothing grows on top of it.
     placeIsletMarks();
+    // and the rest of what that man left. Placed after everything else, so the
+    // nodes of a save from before him keep their places in the list.
+    placeSailorStory();
 
     // how much land there is to draw, so his map can say how far along it is
     G.landCells = 0;
@@ -1262,6 +1279,104 @@
     const s = fallback || { x: land.x + Math.cos(inward) * 105, y: land.y + Math.sin(inward) * 105 };
     G.nodes.push(makeNode('marks', s.x, s.y));
     return true;
+  }
+
+  // The rest of the other sailor's story lies on the ground, and nothing tells
+  // it but the things themselves. A line of cold camps runs from where the shore
+  // let him in to the place the sea steps back; a post there counts the days he
+  // waited to cross; a post on the far shore counts the days after; and the
+  // stones beyond it are where the count stopped. All of it always stands,
+  // whatever else this run's island happens to hold.
+  // what a thing left on the ground keeps clear of: anything with a body to it,
+  // and the few things put down on purpose. Grass, straw, shells and reeds grow
+  // beside it and through it.
+  function sailorKeeps(n) {
+    return n.type === 'bush' || n.type === 'pond' || n.type === 'spring' ||
+      n.type === 'wreck' || n.type === 'bones' || n.type === 'stones' || n.type === 'marks' ||
+      n.type === 'camp' || n.type === 'hpost' || n.type === 'grave' || n.type === 'obsidian';
+  }
+
+  function sailorOK(x, y, spacing, onIslet, minLanding) {
+    const t = terrainAt(x, y);
+    if (onIslet) {
+      if (!onIsletPos(x, y) || t !== 'grass') return false;
+    } else {
+      if (!insideIsland(x, y)) return false;
+      if (t !== 'grass' && t !== 'sand') return false;
+      if (pondClear(x, y) < 1.15) return false;
+      if (dist2(x, y, MONO.x, MONO.y) < 190 * 190) return false;
+      if (minLanding && dist2(x, y, G.landing.x, G.landing.y) < minLanding * minLanding) return false;
+      if (DRINK_SPOTS.some((d) => dist2(x, y, d.x, d.y) < 80 * 80)) return false;
+    }
+    // the island is already thick with grass, straw and shells, and a thing left
+    // on the ground only keeps clear of what has a body to it
+    if (G.nodes.some((n) => (n.solid > 0 || sailorKeeps(n)) && dist2(x, y, n.x, n.y) < spacing * spacing)) return false;
+    return true;
+  }
+
+  function sailorSpot(tx, ty, maxR, spacing, onIslet, minLanding) {
+    for (let i = 0; i < 600; i++) {
+      const a = wr(0, TAU);
+      const rr = Math.sqrt(wrng()) * maxR * Math.min(1, 0.3 + i / 90);
+      const x = clamp(tx + Math.cos(a) * rr, 40, WORLD_W - 40);
+      const y = clamp(ty + Math.sin(a) * rr, 40, WORLD_H - 40);
+      if (sailorOK(x, y, spacing, onIslet, minLanding)) return { x, y };
+    }
+    return null;
+  }
+
+  function placeSailorStory() {
+    // the post where he began to count, a short way along the shore from the
+    // landing, inside the first view a man has of the island
+    const L = G.landing;
+    let hp = null;
+    for (let i = 0; i < 500 && !hp; i++) {
+      const a = wr(0, TAU);
+      const rr = wr(125, 190);
+      const x = L.x + Math.cos(a) * rr;
+      const y = L.y + Math.sin(a) * rr;
+      if (Math.abs(x - L.x) > 128) continue;
+      if (sailorOK(x, y, 100, false, 120)) hp = { x, y };
+    }
+    if (!hp) hp = sailorSpot(L.x, L.y, 220, 100, false, 120);
+    if (hp) G.nodes.push(makeNode('hpost', hp.x, hp.y));
+
+    // a line of camps, from the landing to the crossing. When the landing is
+    // close to the crossing already, the line bows inland, so there is a walk
+    // in it for a man to leave camps along.
+    const a = G.landing, b = SANDBAR.home;
+    const lx = b.x - a.x, ly = b.y - a.y;
+    const span = Math.hypot(lx, ly) || 1;
+    const nx = -ly / span, ny = lx / span;
+    const side = ((CX - (a.x + b.x) / 2) * nx + (CY - (a.y + b.y) / 2) * ny) >= 0 ? 1 : -1;
+    const bow = clamp(340 - span * 0.35, 70, 330) * side;
+    const mx = (a.x + b.x) / 2 + nx * bow, my = (a.y + b.y) / 2 + ny * bow;
+    for (let i = 0; i < CAMP_COUNT; i++) {
+      const k = 0.16 + i * 0.30;
+      const u = 1 - k;
+      const tx = u * u * a.x + 2 * u * k * mx + k * k * b.x;
+      const ty = u * u * a.y + 2 * u * k * my + k * k * b.y;
+      const s = sailorSpot(tx, ty, 130, 110, false, 130) || sailorSpot(tx, ty, 220, 110, false, 130);
+      if (!s) continue;
+      const n = makeNode('camp', s.x, s.y);
+      n.variant = i;
+      G.nodes.push(n);
+    }
+
+    // the grave on the far shore: on the grass, in the same phone view as the
+    // landing, so a man who comes ashore at all comes upon it. The count and
+    // where it stopped are two things seen on one screen.
+    const land = isletLandSpot();
+    let gs = null;
+    for (let i = 0; i < 500 && !gs; i++) {
+      const x = land.x + wr(20, 122);
+      const y = land.y + wr(-270, 80);
+      if (!onIsletPos(x, y) || terrainAt(x, y) !== 'grass') continue;
+      if (G.nodes.some((n) => (n.solid > 0 || sailorKeeps(n)) && dist2(x, y, n.x, n.y) < 56 * 56)) continue;
+      gs = { x, y };
+    }
+    if (!gs) gs = sailorSpot(ISLET.x, ISLET.y, 110, 56, true, 0);
+    if (gs) G.nodes.push(makeNode('grave', gs.x, gs.y));
   }
 
   function inPond(x, y) {
@@ -5225,30 +5340,66 @@
     marks: {
       sit: 5.5, label: 'the cut post',
       title: 'Someone was counting.',
-      text: 'A driftwood post, stood up with two stones at its foot, cut down one side with marks in groups of five. The last group has two. Whoever made it counted his days here, and the counting stopped.',
+      text: 'A driftwood post, stood up with two stones at its foot, cut down one side with marks in groups of five. The last group has two. Whoever made it counted his days on this shore, and the counting stopped.',
       thought: 'he counted his days here too.',
+    },
+    hpost: {
+      sit: 5, label: 'the post on the home shore',
+      title: 'A post on the home shore.',
+      text: 'Driftwood stood on two stones, cut down one side with marks in groups of five: four groups and three more. Whoever made it counted his days on this island before he crossed.',
+      thought: 'he counted his days here too.',
+    },
+    camp: {
+      sit: 4, label: 'an old camp',
+      title: 'An old camp.',
+      text: 'A ring of stones with grey ash in the middle and a charred stick across it. Grass has grown up through the ring. Someone made camp here once, and never came back to it.',
+      thought: 'someone else made camp here.',
+    },
+    grave: {
+      sit: 7, label: 'the grave',
+      title: 'A grave.',
+      text: 'A low mound of stones in the grass, with a plain board of driftwood at its head and no cuts on it. The count on the post by the landing ended here.',
+      thought: 'he did not go back across.',
     },
   };
 
+  // what the other sailor left. Each one is met once, and none of it is held
+  // back by the two-day wait that spaces out the old wonders.
+  const STORY_FINDS = { hpost: 1, camp: 1, grave: 1 };
+
   function noticeFinds() {
     if (!G.started || G.overlay || G.action || G.sleepTimer) return;
-    // one at a time, and not again straight away. A second wonder on the heels of
-    // the first is only scenery.
-    if (G.time < G.findNext) return;
-    // he has only just landed. The first wonder waits until he has walked a
-    // little, and the rest of them follow at their own pace
-    if (G.time - G.startTime < 60) return;
-    for (const n of G.nodes) {
+    // one at a time. A new wonder on the heels of the first is only scenery.
+    for (let ni = 0; ni < G.nodes.length; ni++) {
+      const n = G.nodes[ni];
       const def = FINDS[n.type];
-      if (!def || G.met[n.type]) continue;
+      if (!def) continue;
+      // the camps are three marks and not one: each is met on its own
+      if (n.type === 'camp') { if ((G.met.camps || []).indexOf(ni) >= 0) continue; }
+      else if (G.met[n.type]) continue;
       if (!sameLand(n.x, n.y)) continue;
-      // the other sailor's post waits until he has stood on the new shore a
-      // moment. The first thing said there is that it is a new shore.
-      if (n.type === 'marks' && (!G.isletAwed || G.time < G.sitUntil)) continue;
+      // he has only just landed, and the first wonder waits until he has walked
+      // a little. The other sailor's post stands in the first view a man has of
+      // the island, so that one is already in front of him.
+      if (n.type !== 'hpost' && G.time - G.startTime < 60) continue;
+      // the old things keep the two-day wait between them. What the other sailor
+      // left keeps its own time: each mark of his is met once, and they lie far
+      // apart, so they cannot pile up.
+      if (!STORY_FINDS[n.type] && G.time < G.findNext) continue;
+      // the other sailor's post and his grave wait until he has stood on the
+      // new shore a moment. The first thing said there is that it is a new shore.
+      if ((n.type === 'marks' || n.type === 'grave') && (!G.isletAwed || G.time < G.sitUntil)) continue;
       // he only comes upon what is in front of him, and inside the frame. A
       // wonder he cannot see is not a meeting, it is a man stopping in an empty
       // field; one at the very edge is only half there.
       if (!inView(n.x, n.y, -60)) continue;
+      if (n.type === 'camp') {
+        const seen = G.met.camps || (G.met.camps = []);
+        seen.push(ni);
+        if (seen.length === 1) meetFind(n, def);
+        else meetNextCamp(n, seen.length);
+        return;
+      }
       G.met[n.type] = 1;
       meetFind(n, def);
       return;
@@ -5281,9 +5432,53 @@
     // which is what a find asks of a man.
     sitFor(def.sit, 'looking out at ' + def.label);
     think(def.thought);
-    // two days before another thing can stop him. One at a time, and rarely:
-    // four wonders in one afternoon is only scenery.
-    G.findNext = G.time + 600;
+    // two days before another old thing can stop him. One at a time, and rarely:
+    // four wonders in one afternoon is only scenery. The other sailor's marks
+    // keep their own time.
+    if (!STORY_FINDS[n.type]) G.findNext = G.time + 600;
+    // once the two posts and the grave have all been seen, the sum is done a
+    // little later, when he has finished looking at the last of them
+    if (storyReady() && !G.explained['sailor-story']) G.storyAt = G.time + def.sit + 9;
+    saveRunSoon();
+  }
+
+  // The second and third camps are the same cold ring further along the line.
+  function meetNextCamp(n, k) {
+    for (const o of els.stage.querySelectorAll('.toast.at-left, .toast.at-right, .toast.at-top, .toast.at-bottom')) o.remove();
+    G.findPlace = findPlace(n);
+    G.look = { x: n.x, y: n.y, until: G.time + 4.2 };
+    if (k === 2) {
+      explainOnce('camp-2', 'Another camp.',
+        'The same ring of cold stones and the same grey ash, a little further along. Two of them make a line.', 'another old camp');
+    } else {
+      explainOnce('camp-3', 'A third camp.',
+        'The last of the camps stands near the shore where the sea steps back at low water. The old camps run in a line from the beach to the crossing.', 'the last old camp');
+    }
+    sitFor(3, 'looking at an old camp');
+    feel('wonder', 6, 'the old camps');
+    saveRunSoon();
+  }
+
+  // all three of the other sailor's marks: the two posts and the grave
+  function storyReady() {
+    return !!(G.met.marks && G.met.hpost && G.met.grave);
+  }
+
+  // Nothing tells the other sailor's story. He sees the camps and the posts and
+  // the grave, and when he has all of it he adds it up for himself: what each
+  // post counted, and where the count stopped.
+  function noticeStory() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer) return;
+    if (!G.storyAt || G.time < G.storyAt || G.time < G.sitUntil) return;
+    G.storyAt = 0;
+    if (G.explained['sailor-story'] || !storyReady()) return;
+    G.findPlace = null;
+    explainOnce('sailor-story', 'The other sailor.',
+      'A post on the home shore counted twenty-three days, and a post on the far shore counted seventeen more. A low mound of stones lies beyond the second post, with a plain board at its head. He was here forty days, and the sea kept him.',
+      'the other sailor');
+    learn('sailor');
+    sitFor(6, 'thinking about the other sailor');
+    feel('wonder', 12, 'the other sailor');
     saveRunSoon();
   }
 
@@ -5902,6 +6097,7 @@
     updateWilds(dt);
     updateSail(dt);
     noticeFinds();
+    noticeStory();
     noticeWonders();
     updateOmens(dt);
     updateParticles(dt);
@@ -7563,6 +7759,9 @@
       case 'wreck': return drawWreck(n);
       case 'stones': return drawStones(n);
       case 'marks': return drawMarks(n);
+      case 'hpost': return drawMarks(n);
+      case 'camp': return drawCamp(n);
+      case 'grave': return drawGrave(n);
     }
   }
 
@@ -8082,10 +8281,13 @@
     ctx.restore();
   }
 
-  // the other sailor's calendar: a driftwood post on two stones, cuts in groups
-  // of five, a rag of sail at the top, and one pale cut of his own once he has
-  // made it.
+  // the other sailor's calendar: a driftwood post on two stones, cut down one
+  // side in groups of five, a rag of sail at the top. The home post counted the
+  // days before he crossed; the far one counted the days after. One pale cut of
+  // his own goes under the far post's groups once he has made it.
   function drawMarks(n) {
+    const far = n.type !== 'hpost';
+    const days = far ? FAR_POST_DAYS : HOME_POST_DAYS;
     const sway = Math.sin(G.time * 0.7 + n.seed) * 0.6;
     ctx.save();
     ctx.translate(n.x, n.y);
@@ -8108,27 +8310,32 @@
     ctx.strokeStyle = '#5d4d3a';
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
-    for (let g = 0; g < 4; g++) {
-      const y = -48 + g * 9;
-      for (let i = 0; i < 4; i++) {
+    // the count: five to a group, four strokes and a slash, and the last group
+    // stops where the count stopped
+    const top = -50, step = 8.5, tall = 5;
+    let rows = 0;
+    for (let left = days, y = top; left > 0; left -= 5, y += step, rows++) {
+      const k = Math.min(5, left);
+      for (let i = 0; i < Math.min(4, k); i++) {
         ctx.beginPath();
         ctx.moveTo(-2 + i * 2.2 + sway, y);
-        ctx.lineTo(-2 + i * 2.2 + sway, y + 5);
+        ctx.lineTo(-2 + i * 2.2 + sway, y + tall);
         ctx.stroke();
       }
-      if (g < 3) {
+      if (k === 5) {
         ctx.beginPath();
-        ctx.moveTo(-3 + sway, y + 5);
+        ctx.moveTo(-3 + sway, y + tall);
         ctx.lineTo(5 + sway, y);
         ctx.stroke();
       }
     }
-    if (G.isletMark) {
+    if (far && G.isletMark) {
+      const y = top + rows * step;
       ctx.strokeStyle = '#e8d9b6';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-3 + sway, -11);
-      ctx.lineTo(4 + sway, -6);
+      ctx.moveTo(-3 + sway, y + tall);
+      ctx.lineTo(5 + sway, y);
       ctx.stroke();
     }
     ctx.strokeStyle = '#b9a883';
@@ -8144,6 +8351,102 @@
     ctx.quadraticCurveTo(13, -47, 11, -50);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  // an old camp of the other sailor: a ring of cold stones, grey ash in the
+  // middle, a charred stick or two, young grass through the ring, and on the
+  // camps further along the fallen poles of a lean-to.
+  function drawCamp(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(40, 58, 44, 0.14)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 30, 10, 0, 0, TAU); ctx.fill();
+    if (n.variant > 0) {
+      // what the weather left of a lean-to
+      ctx.strokeStyle = '#8a7457';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-24, -15); ctx.lineTo(15, -29);
+      ctx.moveTo(25, -12); ctx.lineTo(-13, -31);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(60, 48, 34, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(122, 120, 112, 0.75)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 15, 5.5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(86, 84, 78, 0.6)';
+    ctx.beginPath(); ctx.ellipse(-3, -1, 8, 3, 0, 0, TAU); ctx.fill();
+    const ring = [[-19, 2, 6, 4], [-15, -7, 5.5, 4], [-6, -11, 5, 3.6], [5, -11, 5.5, 3.8], [14, -7, 5, 3.5], [19, 1, 6, 4], [12, 8, 5.5, 3.4], [0, 10, 6, 3.6], [-12, 8, 5, 3.4]];
+    for (let i = 0; i < ring.length; i++) {
+      const s = ring[i];
+      ctx.fillStyle = i % 2 ? '#8b918c' : '#9aa09a';
+      ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2], s[3], 0.1 * i, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = '#4e4238';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8, 2); ctx.lineTo(4, -4);
+    ctx.moveTo(-3, -5); ctx.lineTo(7, 3);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(110, 140, 90, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(3, 2); ctx.lineTo(4, -5);
+    ctx.moveTo(8, 1); ctx.lineTo(10, -4);
+    ctx.moveTo(-9, 4); ctx.lineTo(-11, -1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // the other sailor's grave, where the count stopped: a low mound of pale
+  // stones, grass at its foot, and a plain board at the head with no cuts on it.
+  function drawGrave(n) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.fillStyle = 'rgba(35, 52, 40, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 5, 38, 12, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#8d8470';
+    ctx.beginPath();
+    ctx.moveTo(-32, 3);
+    ctx.quadraticCurveTo(-22, -13, 0, -14);
+    ctx.quadraticCurveTo(22, -13, 32, 3);
+    ctx.quadraticCurveTo(0, 11, -32, 3);
+    ctx.closePath();
+    ctx.fill();
+    const st = [[-20, -2, 9, 5], [-9, -7, 9, 5.5], [3, -8, 9, 5], [14, -4, 8.5, 5], [-2, 0, 10, 5], [-14, 3, 8, 4.4], [10, 3, 9, 4.6], [22, 1, 6, 4]];
+    for (let i = 0; i < st.length; i++) {
+      const s = st[i];
+      ctx.fillStyle = i % 2 ? '#a8a89c' : '#b5b3a4';
+      ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2], s[3], 0.15 * ((i % 3) - 1), 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(70, 66, 56, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(104, 134, 84, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-30, 4); ctx.lineTo(-33, -3);
+    ctx.moveTo(-26, 5); ctx.lineTo(-26, -1);
+    ctx.moveTo(29, 5); ctx.lineTo(33, -1);
+    ctx.moveTo(25, 6); ctx.lineTo(26, 1);
+    ctx.stroke();
+    // a plain board at the head, leaning a little, with no cuts on it
+    ctx.fillStyle = '#8a7457';
+    ctx.beginPath();
+    ctx.moveTo(-2, -8);
+    ctx.lineTo(0, -44);
+    ctx.lineTo(6, -43);
+    ctx.lineTo(4, -7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60, 48, 34, 0.45)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -9691,6 +9994,9 @@
       ? { x: data.crabShell[0], y: data.crabShell[1], seed: data.crabShell[2] || 0 }
       : null;
 
+    // a run saved after the last of the other sailor's marks was seen still has
+    // the sum to do
+    if (storyReady() && !G.explained['sailor-story']) G.storyAt = G.time + 14;
     G.plan = null;
     G.action = null;
     G.overlay = null;
@@ -9743,6 +10049,7 @@
     G.explained = {};
     G.met = {};
     G.findNext = 0;
+    G.storyAt = 0;
     G.seasonId = null;
     G.look = null;
     G.findPlace = null;
