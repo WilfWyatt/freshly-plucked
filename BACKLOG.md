@@ -2,6 +2,18 @@
 
 ## Done in this pass
 
+- **The island remembers the last man.** Each run used to be a new island that
+  knew nothing of the runs before. Now one small ruin of a man who was here
+  earlier lies on every new island: a lean-to fallen in, a worn line through the
+  grass, a small leaning cross, or a fire ring gone cold. Which one it is comes
+  with the shape of the run, so no two islands carry the same thing twice. The
+  ruin stands on open grass a walk from where he wakes, clear of the pool's rim,
+  the drinking places, the stone and the old finds. Nobody explains it and no
+  card speaks of it: it is not a find, it is never a plan, it gives no lesson and
+  it does not stop him. He walks past it, or round it, or never sees it. Nothing
+  he builds or plants stands on it, so the ruin stays where it was left. It goes
+  into the save with the shape of the run, and a reloaded run finds its own ruin
+  in the same place; a save from before it gets one on its island.
 - **Things he builds for the place, not for himself.** Once a man has a roof, a
   full belly, water and a little spirit, the hour arrives when he is not only
   staying alive, and what he does with it is not for himself. Four things are
@@ -393,16 +405,11 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The island remembers the last man.** Each new run is a new island and it
-   knows nothing of the runs before. A lean-to fallen in, a worn line through
-   the grass, a cross, a fire ring gone cold: one small ruin from an earlier run
-   on each new island, never explained, makes dropping him in again feel like a
-   history and not a restart. (small)
-2. **The night sky has something in it.** Night is sleep and dark. A clear night
+1. **The night sky has something in it.** Night is sleep and dark. A clear night
    could show stars enough to notice, a moon that turns and carries the tide, a
    second star that moves, and the old falling star among them. No lesson and no
    use: just a sky a man looks up at. (small)
-3. **The last word is still the same for every man.** The ending card already
+2. **The last word is still the same for every man.** The ending card already
    names what he kept. What is left is the closing paragraph, which says the
    same thing whether he built a boat, kept a garden or only ever walked. Give
    each of those lives its own last lines. (small)

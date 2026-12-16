@@ -938,11 +938,46 @@
       const j = Math.floor(mr(0, i + 1));
       const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
     }
-    return { land, mono, finds: pool.slice(0, mr(0, 1) < 0.5 ? 2 : 3) };
+    return {
+      land, mono, finds: pool.slice(0, mr(0, 1) < 0.5 ? 2 : 3),
+      ruin: { kind: RUIN_KINDS[Math.floor(mr(0, RUIN_KINDS.length))] },
+    };
   }
 
   function shapeFinds(type) {
     return !!(G.shape && G.shape.finds.indexOf(type) >= 0);
+  }
+
+  // One small ruin from a man who was here before: a lean-to fallen in, an old
+  // worn line through the grass, a leaning cross, or a fire ring gone cold.
+  // Nobody says what it is or who left it. He never sets out for it, it is not
+  // on the map, and it never stops him. It is simply on the island.
+  const RUIN_KINDS = ['leanto', 'trail', 'cross', 'ring'];
+
+  function placeRuin() {
+    if (!G.shape) return;
+    const old = G.shape.ruin;
+    if (old && typeof old.x === 'number' && typeof old.y === 'number' && RUIN_KINDS.indexOf(old.kind) >= 0) return;
+    const kind = old && RUIN_KINDS.indexOf(old.kind) >= 0
+      ? old.kind : RUIN_KINDS[Math.floor(Math.random() * RUIN_KINDS.length)];
+    const opt = { pondMargin: 1.12, spawnClear: 260, drinkClear: 90 };
+    let s = sampleSpot('grass', 120, 0, null, null, { x: G.landing.x, y: G.landing.y, r: 1000 }, opt);
+    if (!s) s = sampleSpot('grass', 120, 0, null, null, null, opt);
+    if (!s) { G.shape.ruin = null; return; }
+    G.shape.ruin = {
+      kind, x: Math.round(s.x), y: Math.round(s.y),
+      seed: Math.round(Math.random() * 1000) / 10,
+      ang: Math.round((Math.random() * Math.PI - Math.PI / 2) * 100) / 100,
+      len: Math.round(mr(96, 150)),
+    };
+  }
+
+  // nothing he builds stands on the ruin
+  function ruinNear(x, y, pad) {
+    const r = G.shape && G.shape.ruin;
+    if (!r || typeof r.x !== 'number') return false;
+    const reach = pad + (r.kind === 'trail' ? (r.len || 120) * 0.45 : 42);
+    return dist2(x, y, r.x, r.y) < reach * reach;
   }
 
   function buildWorld() {
@@ -1165,6 +1200,8 @@
     // and the rest of what that man left. Placed after everything else, so the
     // nodes of a save from before him keep their places in the list.
     placeSailorStory();
+    // one ruin from an earlier run, rolled with the shape of this island
+    placeRuin();
 
     // how much land there is to draw, so his map can say how far along it is
     G.landCells = 0;
@@ -2307,6 +2344,7 @@
     if (G.structures.some((s) => s !== ignore && s.type !== 'fire' && dist2(s.x, s.y, x, y) < spacing * spacing)) return false;
     if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 46 * 46)) return false;
     if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 56 * 56)) return false;
+    if (ruinNear(x, y, 40)) return false;
     return true;
   }
 
@@ -2361,6 +2399,7 @@
     if (G.plots.some((q) => dist2(q.x, q.y, x, y) < 46 * 46)) return false;
     const room = leafRoom || 56;
     if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < room * room)) return false;
+    if (ruinNear(x, y, 40)) return false;
     return true;
   }
 
@@ -2396,6 +2435,7 @@
     // beds are not laid against a bush or a rock: the ground has to be clear.
     // Every prop counts here, not only the ones he can walk into.
     if (G.nodes.some((n) => dist2(n.x, n.y, slot.x, slot.y) < 72 * 72)) return false;
+    if (ruinNear(slot.x, slot.y, 40)) return false;
     return true;
   }
 
@@ -2569,6 +2609,7 @@
         if (terrainAt(x, y) === 'water' || inPond(x, y)) continue;
         if (G.structures.some((s) => dist2(s.x, s.y, x, y) < 120 * 120)) continue;
         if (G.nodes.some((n) => n.solid && dist2(n.x, n.y, x, y) < 60 * 60)) continue;
+        if (ruinNear(x, y, 40)) continue;
         // a signal wants to be seen, which here means inland and up
         const dx = (x - CX) / RX, dy = (y - CY) / RY;
         const high = -Math.hypot(dx, dy);
@@ -6316,6 +6357,7 @@
     drawTrail();
     drawDeco();
     drawGroundMarks();
+    drawRuinGround();
     drawPlots();
     drawEntities();
     drawOmens();
@@ -8017,6 +8059,10 @@
       if (!inView(s.x, s.y, 160)) continue;
       items.push({ y: s.y, draw: () => drawShelter(s) });
     }
+    const ru = G.shape && G.shape.ruin;
+    if (ru && typeof ru.x === 'number' && ru.kind !== 'trail' && inView(ru.x, ru.y, 140)) {
+      items.push({ y: ru.y, draw: () => drawRuin(ru) });
+    }
     if (G.crabShell && inView(G.crabShell.x, G.crabShell.y, 40)) items.push({ y: G.crabShell.y + 1, draw: drawKeptShell });
     if (G.crab && inView(G.crab.x, G.crab.y, 100)) items.push({ y: G.crab.y, draw: drawCrab });
     for (const w of G.wilds) {
@@ -8741,6 +8787,191 @@
     ctx.fill();
     ctx.strokeStyle = 'rgba(60, 48, 34, 0.45)';
     ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // One ruin from an earlier run: never named, never explained, never a plan.
+  // The worn line lies in the grass and the other three stand up in the world.
+  function drawRuinGround() {
+    const r = G.shape && G.shape.ruin;
+    if (!r || r.kind !== 'trail' || typeof r.x !== 'number' || !inView(r.x, r.y, 120)) return;
+    drawRuinTrail(r);
+  }
+
+  function drawRuin(r) {
+    if (r.kind === 'leanto') return drawRuinLeanTo(r);
+    if (r.kind === 'cross') return drawRuinCross(r);
+    if (r.kind === 'ring') return drawRuinRing(r);
+  }
+
+  // a line his feet wore through the grass a long time ago, half grown over,
+  // with nobody on it now
+  function drawRuinTrail(r) {
+    const L = r.len || 120;
+    const bend = (Math.floor(r.seed) % 2 ? 1 : -1) * 13;
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.ang || 0);
+    ctx.lineCap = 'round';
+    for (const pass of [0, 1]) {
+      const g = ctx.createLinearGradient(-L / 2, 0, L / 2, 0);
+      const col = pass ? '214, 196, 154' : '112, 90, 58';
+      const a = pass ? 0.34 : 0.3;
+      g.addColorStop(0, 'rgba(' + col + ', 0)');
+      g.addColorStop(0.22, 'rgba(' + col + ', ' + a + ')');
+      g.addColorStop(0.78, 'rgba(' + col + ', ' + a + ')');
+      g.addColorStop(1, 'rgba(' + col + ', 0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = pass ? 7.5 : 15;
+      ctx.beginPath();
+      ctx.moveTo(-L / 2, bend * 0.4);
+      ctx.quadraticCurveTo(0, -bend, L / 2, bend * 0.5);
+      ctx.stroke();
+    }
+    // grass standing back up through it, so it is only a line and not a road
+    ctx.strokeStyle = 'rgba(104, 132, 82, 0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const x = -L / 2 + (i + 0.5) * (L / 7);
+      const y = -bend * 0.28 + Math.sin((i + r.seed) * 1.9) * bend * 0.4;
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x + ((i % 2 ? 1 : -1) * 1.6), y - 5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // a lean-to the weather took down: poles on the ground, one end still up,
+  // strips of thatch gone grey, young grass through the frame
+  function drawRuinLeanTo(r) {
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.ang * 0.5);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 5, 44, 13, 0, 0, TAU); ctx.fill();
+    ctx.lineCap = 'round';
+    // the two standing ends, one leaning hard
+    ctx.strokeStyle = '#7f6a4e';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-30, 2); ctx.lineTo(-37, -31);
+    ctx.moveTo(27, 0); ctx.lineTo(31, -19);
+    ctx.stroke();
+    // the ridge pole down in the grass
+    ctx.strokeStyle = '#8a7457';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-34, -8); ctx.quadraticCurveTo(-4, 3, 30, -5);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(60, 48, 34, 0.4)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-32, -6); ctx.quadraticCurveTo(-4, 5, 28, -3);
+    ctx.stroke();
+    // rafters fallen across it at angles
+    ctx.strokeStyle = '#927b5b';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-28, -9); ctx.lineTo(-8, -27);
+    ctx.moveTo(-8, -3); ctx.lineTo(18, -16);
+    ctx.moveTo(5, -1); ctx.lineTo(26, 4);
+    ctx.stroke();
+    // ragged strips of old thatch caught on the frame
+    ctx.strokeStyle = 'rgba(186, 163, 104, 0.8)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const x = -22 + i * 10;
+      ctx.moveTo(x, -12 + Math.sin(i + r.seed) * 3);
+      ctx.lineTo(x + 3, -3 + Math.cos(i * 1.3 + r.seed) * 2);
+    }
+    ctx.stroke();
+    // grass through it
+    ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-18, 4); ctx.lineTo(-19, -3);
+    ctx.moveTo(-6, 6); ctx.lineTo(-5, -2);
+    ctx.moveTo(10, 5); ctx.lineTo(12, -2);
+    ctx.moveTo(22, 6); ctx.lineTo(21, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // a small cross of driftwood, leaning, bound with old cord, grass at its foot
+  function drawRuinCross(r) {
+    const lean = (Math.floor(r.seed) % 2 ? 1 : -1) * 0.1;
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 22, 7, 0, 0, TAU); ctx.fill();
+    ctx.rotate(lean);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#8d7860';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-2, -44); ctx.stroke();
+    ctx.strokeStyle = 'rgba(60, 48, 34, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(2, -1); ctx.lineTo(0, -43); ctx.stroke();
+    ctx.strokeStyle = '#85705a';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(-15, -30); ctx.lineTo(13, -33); ctx.stroke();
+    ctx.strokeStyle = 'rgba(58, 46, 34, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-14, -28.4); ctx.lineTo(12, -31.2); ctx.stroke();
+    // old cord where the two pieces cross
+    ctx.strokeStyle = '#b9a883';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-5, -34); ctx.lineTo(3, -27);
+    ctx.moveTo(3, -35); ctx.lineTo(-5, -28);
+    ctx.stroke();
+    // grass at the foot
+    ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-10, 2); ctx.lineTo(-12, -4);
+    ctx.moveTo(-4, 3); ctx.lineTo(-3, -3);
+    ctx.moveTo(7, 3); ctx.lineTo(9, -3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // a fire ring gone cold, one stone kicked out of the circle, grey ash and
+  // young grass where the fire was
+  function drawRuinRing(r) {
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.fillStyle = 'rgba(40, 58, 44, 0.14)';
+    ctx.beginPath(); ctx.ellipse(0, 3, 30, 10, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(122, 120, 112, 0.6)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 5.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(86, 84, 78, 0.5)';
+    ctx.beginPath(); ctx.ellipse(-3, -1, 7.4, 2.8, 0, 0, TAU); ctx.fill();
+    const ring = [[-19, 2, 6, 4], [-15, -7, 5.5, 4], [-6, -11, 5, 3.6], [5, -11, 5.5, 3.8], [14, -7, 5, 3.5], [19, 1, 6, 4], [4, 9, 5.4, 3.4], [-12, 8, 5, 3.4]];
+    for (let i = 0; i < ring.length; i++) {
+      const s = ring[i];
+      ctx.fillStyle = i % 2 ? '#7f8681' : '#8d938d';
+      ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2], s[3], 0.1 * i, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(50, 58, 52, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // the stone that was kicked away, lying off to one side
+    ctx.fillStyle = '#868c87';
+    ctx.beginPath(); ctx.ellipse(26, 8, 5.4, 3.4, 0.4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#4e4238';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-7, 2); ctx.lineTo(3, -3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(110, 140, 90, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(3, 2); ctx.lineTo(4, -5);
+    ctx.moveTo(-9, 4); ctx.lineTo(-11, -1);
+    ctx.moveTo(10, 2); ctx.lineTo(12, -3);
     ctx.stroke();
     ctx.restore();
   }
@@ -10254,7 +10485,7 @@
     const s = data.shape;
     if (s && typeof s.land === 'number' && s.mono && typeof s.mono.x === 'number' &&
         Array.isArray(s.finds)) return s;
-    return SHAPE_DEFAULT;
+    return Object.assign({}, SHAPE_DEFAULT);
   }
 
   function saveRun() {
