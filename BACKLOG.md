@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **The last word is his own.** The ending card used to close with the same
+  paragraph for every man, whether he had built a boat, kept a garden or only
+  ever walked. The opening is still the same — the warm stone, the door, and
+  the look back at what he kept — but the closing paragraph now comes from the
+  life he made. A man with a boat and a sail leaves it tied at the dock, a way
+  off the island already built for whoever comes next. A man with beds leaves a
+  garden that will go on without him. A man with a roof and a hearth leaves a
+  home, and the door he made himself stays open. A man who raised a cairn, set a
+  bench, built a windbreak or marked the way home leaves small things for the
+  place itself. A man with none of these only ever walked, and the island
+  closes over his paths. Each closing has its own last line, and it is picked
+  from what stands on the island, never from a roll; an old ended save shows
+  the right one when it loads.
 - **The night sky has something in it.** Night used to be sleep and dark: a
   closed room. On a clear night the open dark now carries a sky. A hundred and
   fifty stars show where the sea lies beyond the island, with a paler river of
@@ -418,7 +431,4 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The last word is still the same for every man.** The ending card already
-   names what he kept. What is left is the closing paragraph, which says the
-   same thing whether he built a boat, kept a garden or only ever walked. Give
-   each of those lives its own last lines. (small)
+Nothing is ranked now.

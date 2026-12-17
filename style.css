@@ -561,6 +561,11 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 }
 .startcard h1 em { font-style: italic; color: var(--moss); }
 .lede { margin: 0 0 22px; font-size: 14.5px; line-height: 1.62; color: #47564c; }
+.lastword {
+  margin-top: -10px;
+  font: italic 15px/1.6 var(--serif);
+  color: var(--ink);
+}
 .creed {
   margin: 0 0 26px;
   padding-top: 14px;

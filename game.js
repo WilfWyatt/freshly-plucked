@@ -585,7 +585,7 @@
     mapNote: $('mapNote'), soundBtn: $('soundBtn'), omenBtns: Array.from(document.querySelectorAll('.omenbtn')),
     start: $('start'), startBtn: $('startBtn'),
     ending: $('ending'), endingEyebrow: $('endingEyebrow'), endingTitle: $('endingTitle'),
-    endingBody: $('endingBody'), endActions: $('endActions'),
+    endingBody: $('endingBody'), endingLast: $('endingLast'), endActions: $('endActions'),
     fade: $('fade'),
   };
 
@@ -10565,6 +10565,26 @@
     });
   }
 
+  // The last words belong to the life he made. A man who built a way off the
+  // island, a man who kept a garden, a man who made a home, a man who left
+  // things for the place itself, and a man who only ever walked do not end in
+  // the same place, so they do not get the same closing paragraph.
+  const ENDING_CLOSE = {
+    boat: 'He built a boat and rigged a sail, and the sea stopped being the edge of the world. He could have taken it anywhere, and he is not taking it. The boat stays tied at the dock, lifting and settling on the water, a way off the island already made. Someone who comes after him will find it and never know who built it. He steps through, and the door closes gently behind him; behind him, the little boat knocks once against the dock.',
+    garden: 'He turned the bare grass into beds, and the beds do not need him to go on growing. The grain has gone to seed, the fence leans a little in the wind, and in a few days the weeds will start back through the rows. He did not come here to leave; he came here to eat from ground he had turned himself, and he did, for a while. The garden will keep on without him. He steps through, and the door closes gently behind him; the seed heads in the beds go on nodding in the wind.',
+    home: 'He made a roof that kept out the weather and a fire that did not go out. The hut stays as he left it, the hearth still warm under the ash, the bed still bearing the shape of his sleep. He was not made for this island, and the island was not made for him, but for a while the two of them made a home. He steps through, and the door of the stone closes gently behind him. The door he made himself, of cut planks, stays open to the weather.',
+    place: 'He did not only stay alive on the island; he made a few things for the place itself, and asked for nothing back. Small things set down in quiet hours, of no use to his dinner or his roof. They will outlast him by a season or a hundred, and whoever finds them later will never know whose hands set them down. He steps through, and the door closes gently behind him; the things he left for the island go on standing in the sun.',
+    walk: 'He never built a boat, never turned a bed out of grass, never set a roof on a frame. The island was not a thing he kept; it was a place he walked. He wore paths through its grass and learned its weather by heart, and that was a life too: enough to know the place, and not so much that the place cannot close over it. The paths he wore are already fading back into the grass. He steps through, and the door closes gently behind him; there is nothing here to show that he was, but the ground that remembers his feet.',
+  };
+
+  function endingLife() {
+    if (hasBuild('sail') || hasBuild('boat')) return 'boat';
+    if (hasBuild('plot')) return 'garden';
+    if (hasBuild('hut') || hasBuild('hearth')) return 'home';
+    if (hasBuild('cairn') || hasBuild('windbreak') || hasBuild('bench') || hasBuild('trailmark')) return 'place';
+    return 'walk';
+  }
+
   function openEnding() {
     G.overlay = 'ending';
     G.plan = null;
@@ -10585,7 +10605,8 @@
     const look = kept.length === 0 ? 'the small life he has made here'
       : kept.length === 1 ? kept[0]
       : kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1];
-    els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He looks back once at ' + look + '. Nothing here is half done, and nothing on the island is still asking for him. He steps through, and the door closes gently behind him. The island goes on without him, a little more lived in than it was.';
+    els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He looks back once at ' + look + '. Nothing here is half done, and nothing on the island is still asking for him.';
+    els.endingLast.textContent = ENDING_CLOSE[endingLife()];
     els.endActions.innerHTML = '<button id="againBtn" class="primary" type="button">Start a new pluck</button>';
     $('againBtn').addEventListener('click', restartRun);
     els.ending.classList.remove('hidden');
