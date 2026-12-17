@@ -3613,7 +3613,13 @@
       case 'wheat':
         harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
           learn('grain');
-          if ((G.inv.seed || 0) < seedLarder()) give('seed', 1);
+          if ((G.inv.seed || 0) < seedLarder()) {
+            // seed for the next bed is the reason he came. If his hands are
+            // full he sets down what he is not using, so the seed is not left
+            // behind in the ear and the next bed is not walked to for ever.
+            makeRoom('seed');
+            give('seed', 1);
+          }
         });
         break;
 
@@ -4232,6 +4238,10 @@
     // a find is not a curiosity he can chase: no plan ever names one. He comes
     // on it, or he does not.
     if (info.find) return false;
+    // a tree stops being a question the day he has an edge to cut it with.
+    // Without one he goes to find out about the trunk with his hands; with one
+    // he already knows what it is for, so wondering is no longer a walk.
+    if (n.type === 'tree' && (G.tools.axe || 0) > 0) return false;
     return !G.learned.has(info.insight);
   }
 
@@ -9472,6 +9482,7 @@
   const GUY_SKINS = ['husk', 'acorn', 'rootling', 'mossback'];
   const GUY_INK = '#3a4740';
   const GUY_CREAM = '#f7f2e4';
+  const GUY_LIMB = '#eadfc8';
   const GUY_ACT = ['chopping', 'prying', 'spearing', 'gathering', 'picking'];
 
   function pickSkin() {
@@ -9484,29 +9495,82 @@
     ctx.fill();
   }
 
-  function guyLegs(ctx, s, spread) {
-    ctx.strokeStyle = GUY_INK;
-    ctx.lineWidth = 3.2;
+  // a limb is a shape and not a line: dark ink under a pale fill, with a joint
+  // in the middle so an arm bends and a leg steps. He reads as a body from
+  // across the island, not as a face with sticks under it.
+  function guyLimb(ctx, pts, w, fill) {
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass === 0 ? GUY_INK : fill;
+      ctx.lineWidth = pass === 0 ? w + 2.4 : w;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+  }
+
+  // a foot: a small rounded shoe that points the way he faces, so a walking
+  // man reads as walking even at the edge of the screen.
+  function guyFoot(ctx, x, y, dir, fill) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.ellipse(dir * 1.8, 1.0, 4.7, 2.8, dir * -0.12, 0, TAU);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = GUY_INK;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function guyLegs(ctx, s, spread) {
+    const dir = s.facing < 0 ? -1 : 1;
     if (s.sit) {
       // folded in front of him, the way a body rests on the ground
-      ctx.beginPath();
-      ctx.moveTo(-4, -7); ctx.lineTo(-spread - 3.6, -2); ctx.lineTo(-1.4, -0.9);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(4, -7); ctx.lineTo(spread + 3.6, -2); ctx.lineTo(1.4, -0.9);
-      ctx.stroke();
+      for (const side of [-1, 1]) {
+        const kneeX = side * (spread + 3.8), kneeY = -4.6;
+        const footX = side * 4.0, footY = -1.8;
+        guyLimb(ctx, [[side * 3.4, -7], [kneeX, kneeY], [footX, footY]], 3.5, GUY_LIMB);
+        guyFoot(ctx, footX, footY, dir, GUY_CREAM);
+      }
       return;
     }
-    ctx.beginPath(); ctx.moveTo(-spread, -7); ctx.lineTo(-spread - 1 + s.swing * 3, 0); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(spread, -7); ctx.lineTo(spread + 1 - s.swing * 3, 0); ctx.stroke();
+    // one leg swings forward as the other goes back, and the leading foot
+    // comes a little off the ground. The shin shows under the body, so the two
+    // legs read as legs and not as a pair of shoes.
+    for (const side of [-1, 1]) {
+      const stride = -side * s.swing;
+      const hipX = side * spread * 0.66, hipY = -7.6;
+      const footX = side * (spread + 0.5) + stride * 3.4;
+      const footY = -0.6 - Math.max(0, stride) * 1.8;
+      const kneeX = (hipX + footX) / 2 + side * 1.1;
+      const kneeY = (hipY + footY) / 2 - 0.2;
+      guyLimb(ctx, [[hipX, hipY], [kneeX, kneeY], [footX, footY]], 3.5, GUY_LIMB);
+      guyFoot(ctx, footX, footY + 0.6, dir, GUY_CREAM);
+    }
   }
 
   function guyArm(ctx, sx, sy, hand, w) {
+    // shoulder to a bent elbow to the hand. The elbow sits out on his own side,
+    // so a hand raised to work reads as an arm and not a stick.
+    const dx = hand.x - sx, dy = hand.y - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    const out = sx < 0 ? 1 : -1;
+    const bend = Math.min(4.4, len * 0.32);
+    const ex = sx + dx * 0.5 + (-dy / len) * bend * out;
+    const ey = sy + dy * 0.5 + (dx / len) * bend * out;
+    guyLimb(ctx, [[sx, sy], [ex, ey], [hand.x, hand.y]], w, GUY_LIMB);
+    // the hand: a small cream mitt with an outline, the same on every body
+    ctx.beginPath();
+    ctx.arc(hand.x, hand.y, 3.3, 0, TAU);
+    ctx.fillStyle = GUY_CREAM;
+    ctx.fill();
     ctx.strokeStyle = GUY_INK;
-    ctx.lineWidth = w;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hand.x, hand.y); ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
 
   // one face for every body, so a feeling always reads the same way
@@ -9731,12 +9795,6 @@
 
     guyArm(ctx, -11, -19, s.handL, 2.7);
     guyArm(ctx, 11, -19, s.handR, 2.7);
-    ctx.fillStyle = GUY_CREAM;
-    guyDot(ctx, s.handL.x, s.handL.y, 2.5, 2.4);
-    guyDot(ctx, s.handR.x, s.handR.y, 2.5, 2.4);
-    ctx.strokeStyle = GUY_INK; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(s.handL.x, s.handL.y, 2.5, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.arc(s.handR.x, s.handR.y, 2.5, 0, TAU); ctx.stroke();
     ctx.restore();
   }
 
