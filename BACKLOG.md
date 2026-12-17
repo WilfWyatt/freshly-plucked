@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **The night sky has something in it.** Night used to be sleep and dark: a
+  closed room. On a clear night the open dark now carries a sky. A hundred and
+  fifty stars show where the sea lies beyond the island, with a paler river of
+  fine ones across them; cloud thins them and rain and fog put them out. A moon
+  keeps the same turn of the day that moves the water: it climbs as the tide
+  comes in, hangs highest at high water, and is gone when the water is low. Its
+  face turns through the shapes over twelve days, and its light falls on the
+  water below it. One star is warm and wanders: it slips along the sky during
+  the night and comes up somewhere else the next night. And on some clear
+  nights an old star falls by itself, as it does when the watcher asks. He is
+  not told any of it, nothing is learned or built from it, and the sky is not
+  saved: it follows the hour, the weather and the day, so an old save wakes to
+  the right one.
 - **The island remembers the last man.** Each run used to be a new island that
   knew nothing of the runs before. Now one small ruin of a man who was here
   earlier lies on every new island: a lean-to fallen in, a worn line through the
@@ -405,11 +418,7 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The night sky has something in it.** Night is sleep and dark. A clear night
-   could show stars enough to notice, a moon that turns and carries the tide, a
-   second star that moves, and the old falling star among them. No lesson and no
-   use: just a sky a man looks up at. (small)
-2. **The last word is still the same for every man.** The ending card already
+1. **The last word is still the same for every man.** The ending card already
    names what he kept. What is left is the closing paragraph, which says the
    same thing whether he built a boat, kept a garden or only ever walked. Give
    each of those lives its own last lines. (small)

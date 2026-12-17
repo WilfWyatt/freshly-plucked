@@ -560,6 +560,7 @@
     omens: [],
     omenCool: { breeze: 0, leaf: 0, star: 0 },
     starSeen: 0,
+    skyStarAt: 0,
     soundOn: true,
     sail: null,
     sailDay: 0,
@@ -6014,6 +6015,15 @@
   }
 
   function updateOmens(dt) {
+    // once in a while on a clear night an old star falls by itself
+    if (G.started && !G.overlay && G.time >= G.skyStarAt &&
+        nightAmount(G.dayFrac) > 0.5 && skyClarity() > 0.8) {
+      G.skyStarAt = G.time + mr(140, 420);
+      if (Math.random() < 0.55) {
+        G.omens.push({ kind: 'star', t: 0, life: 2.1, x: mr(0.15, 0.8), y: mr(0.08, 0.3) });
+        G.starSeen = G.time;
+      }
+    }
     for (let i = G.omens.length - 1; i >= 0; i--) {
       const o = G.omens[i];
       o.t += dt;
@@ -6346,7 +6356,6 @@
     bg.addColorStop(1, cols[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, VW, VH);
-    drawStars();
 
     ctx.save();
     ctx.translate(VW / 2 - G.cam.x, VH / 2 - G.cam.y);
@@ -6372,25 +6381,223 @@
     drawBirds();
     drawRegionAir();
     drawGustLines();
-    drawStarFall();
     drawLighting();
+    drawNightSky();
+    drawStarFall();
     drawRain();
   }
 
+  // ---------------------------------------------------------------- night sky
+  // The open dark round the island is the night, and on a clear night it has
+  // something in it: stars, a moon, one star that wanders, and now and then an
+  // old star that falls. The moon keeps the same turn of the day that moves the
+  // water: it climbs as the tide comes in, hangs highest at high water, and is
+  // gone when the water is low. None of this is a lesson or a plan. It is only
+  // a sky.
+  function skyClarity() {
+    if (fogNow()) return 0;
+    const w = G.weather.kind;
+    if (w === 'clear') return 1;
+    if (w === 'cloud') return 0.32;
+    if (w === 'rain') return 0.1;
+    return 0.04;
+  }
+
+  function skyColAt(cols, y) {
+    const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const a = rgb(cols[0]), b = rgb(cols[1]), c = rgb(cols[2]);
+    const t = clamp(y / VH, 0, 1);
+    let out;
+    if (t <= 0.55) {
+      const k = t / 0.55;
+      out = a.map((v, i) => v + (b[i] - v) * k);
+    } else {
+      const k = (t - 0.55) / 0.45;
+      out = b.map((v, i) => v + (c[i] - v) * k);
+    }
+    // the night has already been laid over the sky by the time this is drawn
+    const n = nightAmount(G.dayFrac) * 0.7;
+    const f = G.dayFrac;
+    const dark = f > 0.64 && f < 0.88 ? [34, 28, 58] : f > 0.14 && f < 0.34 ? [30, 34, 62] : [12, 22, 48];
+    return out.map((v, i) => Math.round(v * (1 - n) + dark[i] * n));
+  }
+
+  // stars and moon are only drawn where the island is not, so they cannot
+  // shine through the ground
+  function clipOpenSky() {
+    ctx.beginPath();
+    ctx.rect(0, 0, VW, VH);
+    const ox = VW / 2 - G.cam.x, oy = VH / 2 - G.cam.y;
+    for (const path of [G.outline, G.isletPath]) {
+      if (!path || path.length < 3) continue;
+      ctx.moveTo(path[0][0] + ox, path[0][1] + oy);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0] + ox, path[i][1] + oy);
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
+  }
+
+  function starHash(i, k) {
+    const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+
   function drawStars() {
-    const n = nightAmount(G.dayFrac);
-    if (n < 0.3) return;
+    const vis = nightAmount(G.dayFrac) * skyClarity();
+    if (vis < 0.02) return;
     ctx.save();
-    for (let i = 0; i < 90; i++) {
-      const x = (i * 173.3) % VW;
-      const y = (i * 97.7) % (VH * 0.62);
-      const tw = 0.5 + 0.5 * Math.sin(G.time * 1.3 + i);
-      ctx.globalAlpha = n * (0.2 + tw * 0.55) * (i % 5 === 0 ? 1 : 0.55);
-      ctx.fillStyle = '#eef6ff';
+    for (let i = 0; i < 150; i++) {
+      const h1 = starHash(i, 1.7), h2 = starHash(i, 5.3);
+      if (vis < 0.4 && i % 3 !== 0) continue;
+      const x = h1 * VW;
+      const y = h2 * VH * 0.66;
+      const tw = 0.5 + 0.5 * Math.sin(G.time * (0.6 + h1 * 1.3) + i * 1.9);
+      const big = i % 17 === 0;
+      const a = vis * (0.26 + 0.68 * tw) * (big ? 1 : 0.62);
+      ctx.fillStyle = 'rgba(238, 246, 255, ' + Math.min(1, a).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(x, y, i % 7 === 0 ? 1.4 : 0.9, 0, TAU);
+      ctx.arc(x, y, big ? 1.7 : 0.85 + h2 * 0.5, 0, TAU);
+      ctx.fill();
+      if (big) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, 5.5);
+        g.addColorStop(0, 'rgba(210, 228, 255, ' + (a * 0.26).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(210, 228, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, 5.5, 0, TAU);
+        ctx.fill();
+      }
+    }
+    // a pale river of fine stars across the rest
+    for (let i = 0; i < 90; i++) {
+      const h1 = starHash(i + 300, 2.3), h2 = starHash(i + 300, 8.1);
+      const x = h1 * VW;
+      const y = VH * (0.06 + 0.42 * (x / VW)) + (h2 - 0.5) * VH * 0.16;
+      if (y < 0 || y > VH * 0.64) continue;
+      const tw = 0.5 + 0.5 * Math.sin(G.time * 1.1 + i * 0.7);
+      const a = vis * (0.08 + 0.18 * tw);
+      ctx.fillStyle = 'rgba(200, 220, 246, ' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(x, y, 0.8, 0, TAU);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // the moon's place is the tide's own turn: high water at midnight, and the
+  // moon hangs highest then. It turns through its shapes over twelve days.
+  function moonAt() {
+    const n = nightAmount(G.dayFrac);
+    const tide = tideAt();
+    const nt = (G.dayFrac - 0.70 + 1) % 1; // 0 at dusk, 0.30 at midnight, 0.60 at dawn
+    const up = clamp((tide - 0.42) / 0.16, 0, 1) * clamp(n * 1.4, 0, 1);
+    return {
+      x: VW * (0.15 + 0.7 * clamp(nt / 0.60, 0, 1)),
+      y: VH * (0.46 - 0.34 * clamp((tide - 0.42) / 0.58, 0, 1)),
+      r: clamp(Math.min(VW, VH) * 0.024, 10, 16),
+      phase: ((G.day - 1 + G.dayFrac) / 12) % 1,
+      a: up,
+    };
+  }
+
+  function drawMoonRoad(m, a) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(228, 236, 232, ' + (0.11 * a).toFixed(3) + ')';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    const top = m.y + m.r * 2.2;
+    const step = Math.max(8, (VH * 0.96 - top) / 14);
+    for (let i = 0; i < 14; i++) {
+      const yy = top + i * step;
+      if (yy > VH * 0.96) break;
+      const w = m.r * (0.9 + i * 0.16);
+      const sway = Math.sin(G.time * 0.9 + i * 1.6) * m.r * 0.7;
+      ctx.strokeStyle = 'rgba(228, 236, 232, ' + (0.13 * a * (1 - i / 20)).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(m.x + sway - w, yy);
+      ctx.lineTo(m.x + sway + w, yy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawMoon(cols, m, a) {
+    const { x, y, r, phase } = m;
+    const lit = (1 - Math.cos(TAU * phase)) / 2;
+    ctx.save();
+    const halo = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 4.2);
+    halo.addColorStop(0, 'rgba(214, 226, 240, ' + (0.24 * a * (0.3 + 0.7 * lit)).toFixed(3) + ')');
+    halo.addColorStop(1, 'rgba(214, 226, 240, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(x, y, r * 4.2, 0, TAU); ctx.fill();
+
+    // the lit face, clipped to the disc
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+    ctx.fillStyle = 'rgba(240, 236, 208, ' + a.toFixed(3) + ')';
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    // everything not lit is the colour of the sky behind it
+    if (phase > 0.005 && phase < 0.995) {
+      const sh = skyColAt(cols, y);
+      ctx.fillStyle = 'rgb(' + sh[0] + ',' + sh[1] + ',' + sh[2] + ')';
+      const c = Math.cos(TAU * phase);
+      const rx = Math.max(0.001, r * Math.abs(c));
+      const waxing = phase < 0.5;
+      ctx.beginPath();
+      if (waxing) {
+        ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, true);
+        ctx.ellipse(x, y, rx, r, 0, Math.PI / 2, -Math.PI / 2, c > 0);
+      } else {
+        ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, false);
+        ctx.ellipse(x, y, rx, r, 0, Math.PI / 2, -Math.PI / 2, c < 0);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // one star that is not fixed: it slips along the sky through the night and
+  // comes up in another place the next night
+  function drawWanderStar(vis) {
+    if (vis < 0.02) return;
+    const fx = ((G.day * 0.29 + G.dayFrac) % 1 + 1) % 1;
+    const fy = 0.13 + 0.15 * (0.5 + 0.5 * Math.sin(G.day * 2.1 + 0.4));
+    const x = VW * (0.1 + 0.8 * fx);
+    const y = VH * fy;
+    const a = vis * (0.78 + 0.22 * Math.sin(G.time * 0.8));
+    ctx.save();
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 9);
+    glow.addColorStop(0, 'rgba(255, 238, 196, ' + (0.24 * a).toFixed(3) + ')');
+    glow.addColorStop(1, 'rgba(255, 238, 196, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 244, 214, ' + Math.min(1, a).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x, y, 1.9, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 238, 196, ' + (0.5 * a).toFixed(3) + ')';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y);
+    ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNightSky() {
+    const n = nightAmount(G.dayFrac);
+    if (n < 0.04 || !G.outline) return;
+    const cols = skyColors();
+    const cl = skyClarity();
+    if (cl <= 0.001) return;
+    ctx.save();
+    clipOpenSky();
+    drawStars();
+    const m = moonAt();
+    const a = m.a * cl;
+    if (a > 0.03) {
+      drawMoonRoad(m, a);
+      drawMoon(cols, m, a);
+    }
+    drawWanderStar(n * cl);
     ctx.restore();
   }
 
@@ -10783,6 +10990,7 @@
     G.fishWary = false;
     G.gustUntil = 0;
     G.omenCool = { breeze: 0, leaf: 0, star: 0 };
+    G.skyStarAt = 0;
     G.probes = {};
     G.ground = '';
     G.learnQueue = [];
