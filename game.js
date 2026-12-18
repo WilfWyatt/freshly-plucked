@@ -2995,6 +2995,24 @@
     return false;
   }
 
+  // a dry night by a lit fire, with a roof over him or a seat beside him. He
+  // does not go straight to bed in that case: he stays up a while.
+  function nightFireStayOk(fire) {
+    if (!fire || fire.fuel <= 0) return false;
+    if (G.onIslet) return false;
+    if (G.cold || G.spooked) return false;
+    if (G.hunger < 50 || G.thirst < 50 || G.spirit < 60) return false;
+    const dry = G.weather.kind !== 'rain' && G.weather.kind !== 'storm';
+    if (!dry) return false;
+    const roof = roofOver(G.player.x, G.player.y);
+    const bench = buildAt('bench');
+    const seat = !!(bench && dist2(G.player.x, G.player.y, bench.x, bench.y) < 180 * 180);
+    if (!roof && !seat) return false;
+    // night is not over yet, but it will be soon
+    if (G.dayFrac > 0.88) return false;
+    return true;
+  }
+
   function seaCraft() {
     return buildAt('sail') || buildAt('boat') || buildAt('raft') || null;
   }
@@ -4935,6 +4953,22 @@
 
     // and rest, in the best bed he has
     if (night) {
+      // a dry night by a lit fire, with a roof or a seat, is worth staying up
+      // for: he feeds the fire, looks up at the sky, thinks back on the day.
+      // The crab stays as long as he does. He goes to bed when the fire gets
+      // low or the night gets late.
+      if (fire && dist2(fire.x, fire.y, p.x, p.y) < 210 * 210 && nightFireStayOk(fire)) {
+        if (fire.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
+        if (fire.fuel < 60) {
+          say('lying down by the fire');
+          sleep();
+          G.autoPause = 1.2;
+          return;
+        }
+        G.sitUntil = G.time + mr(7, 11);
+        say(pickOne(['sitting by the fire', 'looking up at the sky', 'thinking by the fire']));
+        return reflect();
+      }
       const bed = buildAt('bed');
       const shelter = nearestShelter();
       if (bed && !G.onIslet && (G.spirit < 80 || G.dayFrac > 0.87)) { say('bed, and sleep'); return goToStructure(bed, 'structure'); }
