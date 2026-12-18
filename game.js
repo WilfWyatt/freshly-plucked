@@ -3016,7 +3016,7 @@
       });
       return;
     }
-    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() + 3) {
+    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() - 2 && G.hunger >= 45) {
       note('garden-keeps', 'The grain can wait.', 'There is more in his hands than he will eat before the next crop. It stands in the field, gold and patient, and that is a kind of keeping too.', '', 16);
       return;
     }
@@ -4242,8 +4242,24 @@
     // Without one he goes to find out about the trunk with his hands; with one
     // he already knows what it is for, so wondering is no longer a walk.
     if (n.type === 'tree' && (G.tools.axe || 0) > 0) return false;
+    // a lesson already waiting its turn has landed in all but name. Without
+    // this the question stays open while the rest settle, and he walks back to
+    // the same bush or bank over and over, stacking up what he does not need.
+    if (G.learnQueue.indexOf(info.insight) >= 0) return false;
+    // curiosity is not a reason to gather a pile. A bush he already has
+    // berries from is no longer a question, and neither is grain he will eat or
+    // seed he will plant. He does not keep going back for more.
+    if (n.type === 'bush' && (G.inv.berry || 0) >= berryLarder()) return false;
+    if (n.type === 'wheat' && ((G.inv.grain || 0) + 2 > grainLarder()) &&
+        (G.inv.seed || 0) >= seedLarder()) return false;
+    if (CURIOUS_ITEM[n.type] && (G.inv[CURIOUS_ITEM[n.type]] || 0) >= CURIOUS_KEEP[CURIOUS_ITEM[n.type]]) return false;
     return !G.learned.has(info.insight);
   }
+
+  // what curiosity will carry home of each thing before it stops being a
+  // question. A recipe can ask for more; wondering cannot.
+  const CURIOUS_ITEM = { rock: 'stone', tuft: 'fiber', dry: 'tinder', flint: 'flint', clay: 'clay', cactus: 'fig', mushroom: 'mushroom', obsidian: 'obsidian', fish: 'fish' };
+  const CURIOUS_KEEP = { stone: 4, fiber: 4, tinder: 4, flint: 2, clay: 4, fig: 4, mushroom: 2, obsidian: 2, fish: 2 };
 
   function shortLabel(n) {
     const info = NOVELTY[n.type];
@@ -4327,12 +4343,44 @@
   function grainLarder() {
     return buildAt('oven') ? 6 : 3;
   }
+  // berries he will pick before he has enough. A recipe can ask for more; the
+  // wild only gives up what he will eat.
+  function berryLarder() { return 4; }
+  // Carried past this, and not asked for by the thing he is making, is more
+  // than he needs. He says so once, and the wild stops being a larder he has
+  // to keep walking to.
+  const KEEP_LARDER = {
+    berry: 4, fig: 4, grain: 6, veg: 4, fish: 2, cooked: 2, dried: 2, bread: 2, stew: 1,
+    seed: 4, log: 6, stick: 6, fiber: 8, stone: 8, flint: 2, tinder: 2, clay: 4, reed: 2,
+    shell: 2, obsidian: 2, mushroom: 2, rope: 4, plank: 6,
+  };
+  function overStock() {
+    const want = wantedKinds();
+    let extra = 0;
+    for (const k in G.inv) {
+      const n = G.inv[k] || 0;
+      if (n <= 0 || want.has(k)) continue;
+      const keep = KEEP_LARDER[k];
+      if (keep != null && n > keep) extra += n - keep;
+    }
+    return extra;
+  }
+  // the first food he is willing to eat. Raw fish is only for real hunger once
+  // his belly has turned on it, so the berries already in his hands are not
+  // skipped over while he goes out for more.
+  function anyFood() {
+    for (const k of ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fig', 'fish', 'berry']) {
+      if ((G.inv[k] || 0) <= 0) continue;
+      if (k === 'fish' && G.fishWary && G.hunger > 22) continue;
+      return k;
+    }
+    return null;
+  }
   // seed is for the next bed, not for a purse. One bed takes two; he keeps that
   // much and the rest stays in the ear where it came from.
   function seedLarder() {
     return Math.max(2, G.plots.length * 2);
   }
-  const anyFood = () => ['stew', 'bread', 'cooked', 'dried', 'veg', 'grain', 'fig', 'fish', 'berry'].find((k) => (G.inv[k] || 0) > 0) || null;
 
   // what he wants next, if it is still worth wanting
   function ambitionValid(r) {
@@ -4624,8 +4672,6 @@
     }
 
     let food = anyFood();
-    // the bad belly stays with him. Raw fish is for real hunger now, not habit.
-    if (food === 'fish' && G.fishWary && G.hunger > 22) food = null;
 
     if (G.hunger < 70 && (G.inv.fish || 0) > 0 && fire) {
       const hearth = buildAt('hearth');
@@ -4644,12 +4690,29 @@
       return goToStructure(buildAt('oven'), 'structure');
     }
     if (G.hunger < 48 && !food) {
-      if ((G.tools.spear || 0) > 0 || (G.tools.rod || 0) > 0) {
+      // raw fish is not food to a wary belly, and pulling more of it out of the
+      // water only makes a pile. He goes for something he will actually eat.
+      const willFish = !G.fishWary || G.hunger <= 22;
+      if (willFish && (G.inv.fish || 0) < 2 &&
+          ((G.tools.spear || 0) > 0 || (G.tools.rod || 0) > 0)) {
         const spot = nearestNodeOfType('fish', 5000);
         if (spot) { say('the shallows have fish in them'); return goToNode(spot); }
       }
-      const bush = nearestNodeOfType('bush', 5000) || nearestNodeOfType('wheat', 5000);
-      if (bush) { say('looking for something to eat'); return goToNode(bush); }
+      // nothing wild is picked past what he can eat or plant. Corn and berries
+      // are not a hoard.
+      const bush = (G.inv.berry || 0) < berryLarder() ? nearestNodeOfType('bush', 5000) : null;
+      const wheat = ((G.inv.grain || 0) < grainLarder() - 2 || (G.inv.seed || 0) < seedLarder())
+        ? nearestNodeOfType('wheat', 5000) : null;
+      const wild = bush || wheat;
+      if (wild) { say('looking for something to eat'); return goToNode(wild); }
+    }
+
+    // more than he can use, and no recipe asking for it: he notices the weight
+    // and says so, rather than walking out to gather a pile he does not need.
+    if (overStock() > 0 && !G.onIslet && G.time > (G.tooMuchAt || 0)) {
+      G.tooMuchAt = G.time + DAY;
+      think("I've collected too much! Maybe I can store this for future?");
+      note('too-much', 'Too much.', 'His hands hold more than his plans ask for. A man can only eat so much corn and burn so much wood. The rest can stay where it grows until it is wanted.', '', 40);
     }
 
     // his hands are full and the island keeps offering him things. That is the
@@ -4665,7 +4728,7 @@
       // grain in the field keeps. He only brings in a crop he will eat before
       // the next one is ready, which is the whole difference between a garden
       // and a habit.
-      if (ripe && ((G.inv.grain || 0) < grainLarder() || G.hunger < 55)) {
+      if (ripe && ((G.inv.grain || 0) < grainLarder() - 2 || G.hunger < 45)) {
         say('the garden has come in'); return goToPlot(ripe);
       }
       const dead = G.plots.find((pl) => pl.failed);
@@ -11067,6 +11130,7 @@
     G.sick = 0;
     G.sickSaid = 0;
     G.fishWary = false;
+    G.tooMuchAt = 0;
     G.gustUntil = 0;
     G.omenCool = { breeze: 0, leaf: 0, star: 0 };
     G.skyStarAt = 0;
@@ -11162,6 +11226,7 @@
 
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
+    rainG: null, rainF: null, roofG: null,
     on: true, last: 0, birdAt: 0, cricketAt: 0, noiseBuf: null, stepLast: 0,
     init() {
       if (this.ac) {
@@ -11216,6 +11281,34 @@
       this.fireG.gain.value = 0;
       noise().connect(fireF).connect(this.fireG).connect(this.master);
 
+      // rain is a bright hiss on leaves and open ground, and a low drum when
+      // it falls on a roof. Both stay under the wind and the sea.
+      const rainF = ac.createBiquadFilter();
+      rainF.type = 'bandpass';
+      rainF.frequency.value = 3200;
+      rainF.Q.value = 0.45;
+      this.rainF = rainF;
+      this.rainG = ac.createGain();
+      this.rainG.gain.value = 0;
+      noise().connect(rainF).connect(this.rainG).connect(this.master);
+
+      const roofF = ac.createBiquadFilter();
+      roofF.type = 'lowpass';
+      roofF.frequency.value = 230;
+      roofF.Q.value = 0.8;
+      const roofMod = ac.createGain();
+      roofMod.gain.value = 0.7;
+      const roofLfo = ac.createOscillator();
+      roofLfo.type = 'sine';
+      roofLfo.frequency.value = 5.4;
+      const roofDepth = ac.createGain();
+      roofDepth.gain.value = 0.3;
+      roofLfo.connect(roofDepth).connect(roofMod.gain);
+      roofLfo.start();
+      this.roofG = ac.createGain();
+      this.roofG.gain.value = 0;
+      noise().connect(roofF).connect(roofMod).connect(this.roofG).connect(this.master);
+
       this.last = performance.now();
       this.birdAt = G.time + mr(2, 7);
       this.cricketAt = G.time;
@@ -11268,6 +11361,29 @@
       }
       const crackle = near ? 0.035 + Math.random() * 0.03 : 0;
       this.fireG.gain.setTargetAtTime(crackle, t, 0.18);
+
+      // rain: a soft hiss on leaves and open ground, harder in a squall, and a
+      // low drum on the planks when he is under a roof. A roof muffles the hiss
+      // and a hut muffles it further. Always under the wind and the sea.
+      const kind = G.weather.kind;
+      const rainAmt = kind === 'storm' ? 1.75 : kind === 'rain' ? 1 : 0;
+      const roof = rainAmt > 0 && roofOver(p.x, p.y);
+      let inside = false;
+      if (roof) {
+        for (const s of G.structures) {
+          if (s.type !== 'hut') continue;
+          const meta = BUILDS[s.type];
+          if (dist2(p.x, p.y, s.x, s.y) < meta.r * meta.r) { inside = true; break; }
+        }
+      }
+      let openF = terrainAt(p.x, p.y) === 'sand' ? 2900 : 3200;
+      const bio = biomeAt(p.x, p.y);
+      if (bio === 'forest') openF = 2450;
+      else if (bio === 'crags') openF = 4000;
+      else if (bio === 'marsh') openF = 2400;
+      this.rainG.gain.setTargetAtTime(rainAmt * (inside ? 0.0035 : roof ? 0.008 : 0.026), t, 0.8);
+      this.rainF.frequency.setTargetAtTime(inside ? 1000 : roof ? 1500 : openF, t, 0.8);
+      this.roofG.gain.setTargetAtTime(rainAmt * (roof ? (inside ? 0.021 : 0.026) : 0), t, 0.8);
 
       if (!wet && night < 0.32 && G.time > this.birdAt) {
         this.birdAt = G.time + mr(5, 12);
