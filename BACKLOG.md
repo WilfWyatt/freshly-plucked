@@ -2,6 +2,36 @@
 
 ## Done in this pass
 
+- **The year shows on the ground.** The green, the dry and the wet changed what
+  the island gave him and how he felt, but the land looked the same in all
+  three. Now the season is in the drawing. The grass and the sand change colour.
+  In the dry the leaves, bushes and grass blades go dull and olive, flecks of
+  dust drift low over the grass, the flowers fade, and the pool pulls back off
+  its rim so the cracked bank shows. In the wet the ground goes dark and wet
+  with darker damp patches under the grass, the leaves and blades are deep and
+  full, and the pool stands full to its rim. When the year turns back to the
+  green, the new growth is pale for a day or so before it settles. The change
+  is not a step: over the first hours of a new season the old colours are still
+  in it and give way slowly. Nothing is saved. The season already follows the
+  day count, so an old save opens on the right ground.
+- **He weighs what he has against what it cost.** The last pass stopped him
+  gathering a pile with limits: a small keep on what curiosity would carry, and
+  no more wild berries or corn once he had enough. Those limits are gone. He
+  may gather as much as he likes. Instead, in a quiet hour he looks at what he
+  has and makes up his own mind about it. If he has more than his plans ask for
+  and it is food and goods, a full pack with a roof and a fire, he thinks, "look
+  at all this. i am not poor any more." and is glad; the panel he sees once
+  says it is good to have enough, and only not good to take more than enough
+  from a place that has to live here after him. If the excess is wood and he
+  has cut trees for it, he thinks of the stumps: "all this wood, and all those
+  stumps. what did i take them for?" He is low for a while and his spirit
+  drops a little. He is never stopped from gathering or cutting: the thought is
+  his own, and by the fire he weighs one side against the other in his own
+  words. Each side is said fully once in a panel, the trees he has cut are
+  counted in the save, and an older save starts the count from zero. The two
+  things from the last pass that were faults and not limits stay: a lesson
+  waiting its turn ends the question at once, and he eats the food he has
+  instead of refusing it for raw fish.
 - **Rain can be heard, and a roof is heard over it.** Wind, sea and fire had a
   sound and rain had none, though he already hears it on the planks of his
   roof. Now rain is a hiss on leaves and open ground, soft on grass and sand,
@@ -12,23 +42,19 @@
   wood. Inside a hut the hiss drops further and the drum stays. Standing near a
   hearth does not count as a roof. The sound button and the hidden-tab pause
   turn all of it with the rest, and nothing new is saved.
-- **He stops when he has enough.** A run could still end up with a pocket full
-  of berries, dry grass, clay or figs, and there were two ways it happened.
-  When his belly had turned on raw fish, he refused the fish but went on
-  picking berries because the fish was still his first choice, so the berries
-  he already held were never eaten. He now eats the first food he is willing
-  to eat, raw fish skipped until he is really hungry, so the berries go into
-  him and not into a pile. And when a lesson was ready but waiting its turn to
-  settle, the thing that taught it still looked like a question, so he walked
-  back to the same bush, straw, clay bank or cactus over and over with nothing
-  hungry or needing it. A queued lesson now ends the question at once, and
-  curiosity carries home only a small keep of each thing (four stones, four
-  cord, four dry grass, four clay, four figs, two flint, two mushrooms, two
-  black glass, two fish). Wild berries stop at four, wild grain and seed stop at
-  what he will eat or plant, and a ripe bed is only brought in when the larder
-  is short. When he carries more of a thing than his plans ask for, he notices
-  the weight and thinks, "I've collected too much! Maybe I can store this for
-  future?", and the wild stops asking him to come back for more.
+- **He does not gather a pile by accident.** A run could still end up with a
+  pocket full of berries, dry grass, clay or figs, and there were two ways it
+  happened. When his belly had turned on raw fish, he refused the fish but went
+  on picking berries because the fish was still his first choice, so the
+  berries he already held were never eaten. He now eats the first food he is
+  willing to eat, raw fish skipped until he is really hungry, so the berries go
+  into him and not into a pile. And when a lesson was ready but waiting its
+  turn to settle, the thing that taught it still looked like a question, so he
+  walked back to the same bush, straw, clay bank or cactus over and over with
+  nothing hungry or needing it. A queued lesson now ends the question at once.
+  (The limits on what he might carry home or gather that came with this fix
+  were taken out again in the next pass; he weighs excess himself instead of
+  being stopped by it.)
 - **The run that never reached the door now ends.** Testing had left one run
   that walked on and on with the door shut, and it had two causes, both inside
   the run. The first was the garden. A man who meant to break ground for a bed
@@ -482,37 +508,32 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The year shows on the ground.** The green, the dry and the wet change what
-   the island gives him and how he feels, but the land looks the same in all
-   three. Let the season show in the drawing: dull leaves and dust in the dry,
-   dark wet earth and a full pool in the wet, new pale green when it turns back.
-   Nothing saved, because the season already follows the day. (medium)
-2. **The journal tells the days.** The journal holds what he knows, believes,
+1. **The journal tells the days.** The journal holds what he knows, believes,
    built, named and walked, but not what happened. Add one short entry each
    evening in his own hand: the day, the weather, and the one thing that
    mattered, taken from what he really did that day (a first fire, a fish, a
    roof against the rain, a walk to a view). Kept in the save. It makes a run
    read as a story and gives the ending card something behind it. (medium)
-3. **An hour by the fire at night.** Night is still mostly a fade to sleep. Let
+2. **An hour by the fire at night.** Night is still mostly a fade to sleep. Let
    a man with a lit fire and a roof or a seat stay up a while on a dry night:
    sit close, feed the fire, look up at the sky, think back on the day. He goes
    to bed when the fire gets low or the night gets late, and the crab stays as
    long as he does. Ties the fire, the night sky and his own thoughts together.
    (medium)
-4. **Wild things that live their own day.** Gulls, hares, lizards and frogs each
+3. **Wild things that live their own day.** Gulls, hares, lizards and frogs each
    say one line and then only sit there. Give each small habits that follow the
    weather and the hour: gulls stand inland and go quiet before a squall, hares
    go to ground at dusk, lizards bask on warm stone in the sun and vanish in
    rain, frogs call after rain. Let some leave small marks that fade: a form in
    the grass, tracks on the sand. He still meets them by chance and no plan ever
    names one. (medium)
-5. **A stone for the other sailor.** He works out the forty days and the sea
+4. **A stone for the other sailor.** He works out the forty days and the sea
    that kept the man, and then the grave is only a thing he passes. After he
    knows the sum, when he is on the far shore with nothing pressing and a small
    thing to spare (a shell, a pale stone), let him walk to the grave and set it
    at the foot of the board. It is never a plan and never a find, it is said
    once in his own words, and the save keeps it there. (small)
-6. **The sound of his own work.** Understanding has a chime and walking has its
+5. **The sound of his own work.** Understanding has a chime and walking has its
    ground, but his hands are quiet: no axe in the wood, no hammer on a plank, no
    flint struck, no water drawn from the well. Give the main kinds of work one
    short sound each, low in the mix, mixed under the wind and the sea. (small)

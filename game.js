@@ -1498,6 +1498,67 @@
     return SEASONS[i];
   }
 
+  // The year shows on the ground. The season already follows the day count, so
+  // none of this is saved: the drawing asks the day what season it is, and the
+  // colour settles into the new season over the first hours of it.
+  const SEASON_TURN = 0.45;   // days to settle into a new season
+  const SEASON_TONES = {
+    // columns: the green, the dry, the wet
+    grassA:  [[147, 176, 107], [181, 172, 112], [110, 148, 87]],
+    grassB:  [[137, 167, 99],  [170, 161, 104], [101, 139, 81]],
+    grassC:  [[120, 148, 90],  [154, 147, 95],  [87, 124, 73]],
+    sandA:   [[227, 207, 162], [235, 216, 168], [212, 191, 146]],
+    sandB:   [[216, 193, 144], [224, 203, 152], [198, 177, 130]],
+    pondA:   [[76, 142, 153],  [92, 143, 148],  [62, 129, 143]],
+    pondB:   [[67, 129, 141],  [84, 132, 138],  [55, 119, 135]],
+    // leaves and blades: dull and dusty in the dry, deep and full in the wet,
+    // new and pale when the green comes back (see FRESH_TONES)
+    leafDark:  [[95, 138, 82],  [136, 136, 78], [63, 107, 69]],
+    leafMid:   [[103, 146, 90], [146, 139, 86], [74, 122, 76]],
+    leafLight: [[120, 164, 104], [162, 151, 94], [90, 136, 84]],
+    leafMid2:  [[111, 154, 94], [150, 143, 88], [78, 126, 78]],
+    leafGlint: [[214, 234, 170], [236, 222, 168], [186, 220, 176]],
+    bushA:     [[93, 131, 81],  [128, 124, 73], [64, 104, 68]],
+    bushB:     [[108, 149, 92], [140, 134, 83], [76, 118, 78]],
+    bushC:     [[123, 167, 104], [154, 146, 92], [90, 134, 86]],
+  };
+  const FRESH_TONES = {
+    grassA: 1, grassB: 1, grassC: 1,
+    leafDark: 1, leafMid: 1, leafLight: 1, leafMid2: 1, leafGlint: 1,
+    bushA: 1, bushB: 1, bushC: 1,
+  };
+
+  function seasonMix() {
+    const f = Math.max(0, (G.day || 1) - 1) + (G.dayFrac || 0);
+    const i = Math.floor(f / SEASON_DAYS) % SEASONS.length;
+    const p = f / SEASON_DAYS - Math.floor(f / SEASON_DAYS);
+    // the run starts in the green: there is no season before day one
+    const k = G.day <= 1 ? 1 : smooth((p * SEASON_DAYS) / SEASON_TURN);
+    const prev = (i + SEASONS.length - 1) % SEASONS.length;
+    const m = { green: 0, dry: 0, wet: 0, fresh: 0 };
+    m[SEASONS[i].id] = k;
+    m[SEASONS[prev].id] += 1 - k;
+    if (SEASONS[i].id === 'green') {
+      // new growth is palest at the turn back and settles into the green
+      m.fresh = k * (1 - smooth((p * SEASON_DAYS - 0.2) / 1.6));
+    }
+    return m;
+  }
+
+  function seasonTone(name, alpha) {
+    const m = seasonMix();
+    const t = SEASON_TONES[name];
+    let r = t[0][0] * m.green + t[1][0] * m.dry + t[2][0] * m.wet;
+    let g = t[0][1] * m.green + t[1][1] * m.dry + t[2][1] * m.wet;
+    let b = t[0][2] * m.green + t[1][2] * m.dry + t[2][2] * m.wet;
+    if (m.fresh > 0 && FRESH_TONES[name]) {
+      const f = m.fresh * 0.5;
+      r += (190 - r) * f; g += (218 - g) * f; b += (132 - b) * f;
+    }
+    r = Math.round(r); g = Math.round(g); b = Math.round(b);
+    return alpha == null ? 'rgb(' + r + ',' + g + ',' + b + ')' : 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
   // when a picked-out node will carry again. In a dry spell a bush waits a long
   // time for its berries, and the soft green things take longer to come back.
   function regrowIn(n) {
@@ -3016,7 +3077,7 @@
       });
       return;
     }
-    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() - 2 && G.hunger >= 45) {
+    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() + 3) {
       note('garden-keeps', 'The grain can wait.', 'There is more in his hands than he will eat before the next crop. It stands in the field, gold and patient, and that is a kind of keeping too.', '', 16);
       return;
     }
@@ -3549,6 +3610,8 @@
             burst(n.x, n.y - 22, '#c49a6c', 11, 80);
             n.uses -= 1;
             if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + regrowIn(n); }
+            G.treesCut = (G.treesCut || 0) + 1;
+            saveRunSoon();
           });
         } else {
           learn('hands');
@@ -4246,20 +4309,8 @@
     // this the question stays open while the rest settle, and he walks back to
     // the same bush or bank over and over, stacking up what he does not need.
     if (G.learnQueue.indexOf(info.insight) >= 0) return false;
-    // curiosity is not a reason to gather a pile. A bush he already has
-    // berries from is no longer a question, and neither is grain he will eat or
-    // seed he will plant. He does not keep going back for more.
-    if (n.type === 'bush' && (G.inv.berry || 0) >= berryLarder()) return false;
-    if (n.type === 'wheat' && ((G.inv.grain || 0) + 2 > grainLarder()) &&
-        (G.inv.seed || 0) >= seedLarder()) return false;
-    if (CURIOUS_ITEM[n.type] && (G.inv[CURIOUS_ITEM[n.type]] || 0) >= CURIOUS_KEEP[CURIOUS_ITEM[n.type]]) return false;
     return !G.learned.has(info.insight);
   }
-
-  // what curiosity will carry home of each thing before it stops being a
-  // question. A recipe can ask for more; wondering cannot.
-  const CURIOUS_ITEM = { rock: 'stone', tuft: 'fiber', dry: 'tinder', flint: 'flint', clay: 'clay', cactus: 'fig', mushroom: 'mushroom', obsidian: 'obsidian', fish: 'fish' };
-  const CURIOUS_KEEP = { stone: 4, fiber: 4, tinder: 4, flint: 2, clay: 4, fig: 4, mushroom: 2, obsidian: 2, fish: 2 };
 
   function shortLabel(n) {
     const info = NOVELTY[n.type];
@@ -4343,27 +4394,74 @@
   function grainLarder() {
     return buildAt('oven') ? 6 : 3;
   }
-  // berries he will pick before he has enough. A recipe can ask for more; the
-  // wild only gives up what he will eat.
-  function berryLarder() { return 4; }
-  // Carried past this, and not asked for by the thing he is making, is more
-  // than he needs. He says so once, and the wild stops being a larder he has
-  // to keep walking to.
-  const KEEP_LARDER = {
+  // What he carries past what his plans ask for. This is a measure, not a lid:
+  // nothing stops him from gathering more. It is only how he weighs what he
+  // has against what the island gave up for it.
+  const PLENTY = {
     berry: 4, fig: 4, grain: 6, veg: 4, fish: 2, cooked: 2, dried: 2, bread: 2, stew: 1,
-    seed: 4, log: 6, stick: 6, fiber: 8, stone: 8, flint: 2, tinder: 2, clay: 4, reed: 2,
-    shell: 2, obsidian: 2, mushroom: 2, rope: 4, plank: 6,
+    seed: 4, log: 4, stick: 4, fiber: 6, stone: 6, flint: 2, tinder: 2, clay: 4, reed: 2,
+    shell: 2, obsidian: 2, mushroom: 2, rope: 3, plank: 3,
   };
-  function overStock() {
+  function hoard() {
     const want = wantedKinds();
-    let extra = 0;
+    const out = { wood: 0, food: 0, goods: 0, kinds: 0, held: 0, heldKinds: 0 };
     for (const k in G.inv) {
       const n = G.inv[k] || 0;
-      if (n <= 0 || want.has(k)) continue;
-      const keep = KEEP_LARDER[k];
-      if (keep != null && n > keep) extra += n - keep;
+      if (n <= 0) continue;
+      out.held += n;
+      out.heldKinds++;
+      if (want.has(k)) continue;
+      const keep = PLENTY[k];
+      if (keep == null || n <= keep) continue;
+      const x = n - keep;
+      out.kinds++;
+      if (k === 'log' || k === 'stick' || k === 'plank' || k === 'rope') out.wood += x;
+      else if (FOOD_KINDS.has(k)) out.food += x;
+      else out.goods += x;
     }
-    return extra;
+    return out;
+  }
+
+  // In a quiet hour he weighs what he has against what it took. A full store is
+  // a good thing, and a man dropped with nothing may look at it and be proud.
+  // But wood was trees once, and the stumps are still out there. He is not
+  // stopped from gathering. He only sees the price.
+  function reckonHoard() {
+    if (G.onIslet || G.time < (G.moralAt || 0)) return;
+    if (G.hunger < 45 || G.thirst < 40 || G.spirit < 35) return;
+    const h = hoard();
+    if (!h.kinds) return;
+    G.moralAt = G.time + DAY;
+    const cut = G.treesCut || 0;
+    if ((h.wood > 0 && cut >= 2) || (cut >= 4 && h.held >= 10)) {
+      if (!G.explained['n-too-much']) {
+        note('too-much', 'Look at the stumps.',
+          'His arms are full, and behind him the stumps stand in the grass where a stand of trees used to be. A fire and a roof are small things to want. He did not count the trees while he was cutting them. He is counting them now. There is such a thing as enough, and he means to know where it is.', '', 40);
+        think(pickOne([
+          'all this wood, and all those stumps. what did i take them for?',
+          'look at the trees i cut down. was it worth this pile?',
+        ]));
+        feel('sad', 10, 'the trees he cut');
+        G.spirit = clamp(G.spirit - 4, 0, 100);
+      } else {
+        think(pickOne([
+          'more wood than he can burn, and the stumps to show for it.',
+          'he has enough. he does not need another tree.',
+        ]));
+      }
+      return;
+    }
+    if (h.food + h.goods >= 4 || h.kinds >= 3 || (G.bag && h.heldKinds >= 6 && h.held >= 12)) {
+      if (!G.explained['n-rich']) {
+        note('rich', 'Look at all this.',
+          'A full pack, a home, a fire. He was dropped on a shore with nothing, and now there is more here than one man needs for a week. There is a pride in that, and a kind of peace: a full store is a wall between him and a bad day. It is good to have enough. It is only not good to take more than enough from a place that has to live here after him.', '', 40);
+        think(pickOne(['look at all this. i am not poor any more.', 'enough here for a bad day. that is worth something.']));
+        feel('joy', 8, 'what he has');
+        G.spirit = clamp(G.spirit + 3, 0, 100);
+      } else {
+        think(pickOne(['he has more than he needs. good.', 'a full pack is a good feeling.']));
+      }
+    }
   }
   // the first food he is willing to eat. Raw fish is only for real hunger once
   // his belly has turned on it, so the berries already in his hands are not
@@ -4611,12 +4709,25 @@
     const amb = G.ambition || nextAmbition();
     const lines = [];
     if (amb) lines.push('he still wants to ' + amb.name.toLowerCase() + '.');
-    lines.push(pickOne([
-      'it all fits together, somewhere.',
-      'tomorrow he will need more wood.',
-      'the island is not angry. it is only indifferent.',
-      'he is getting better at being alive.',
-    ]));
+    const h = hoard();
+    if ((G.treesCut || 0) >= 2 && h.wood > 0) {
+      lines.push(pickOne([
+        'he cut those trees, and here is the wood. he should remember the stumps.',
+        'it is good to have enough. he is not sure this is only enough.',
+      ]));
+    } else if (h.kinds || h.food + h.goods >= 4) {
+      lines.push(pickOne([
+        'look at all this. he is not poor any more.',
+        'a full pack and a fire. it is good to have enough for a bad day.',
+      ]));
+    } else {
+      lines.push(pickOne([
+        'it all fits together, somewhere.',
+        'tomorrow he will need more wood.',
+        'the island is not angry. it is only indifferent.',
+        'he is getting better at being alive.',
+      ]));
+    }
     think(pickOne(lines));
   }
 
@@ -4690,30 +4801,20 @@
       return goToStructure(buildAt('oven'), 'structure');
     }
     if (G.hunger < 48 && !food) {
-      // raw fish is not food to a wary belly, and pulling more of it out of the
-      // water only makes a pile. He goes for something he will actually eat.
+      // raw fish is not food to a wary belly. He fishes only when he will eat
+      // what he catches, and otherwise looks for something wild he will eat.
       const willFish = !G.fishWary || G.hunger <= 22;
-      if (willFish && (G.inv.fish || 0) < 2 &&
-          ((G.tools.spear || 0) > 0 || (G.tools.rod || 0) > 0)) {
+      if (willFish && ((G.tools.spear || 0) > 0 || (G.tools.rod || 0) > 0)) {
         const spot = nearestNodeOfType('fish', 5000);
         if (spot) { say('the shallows have fish in them'); return goToNode(spot); }
       }
-      // nothing wild is picked past what he can eat or plant. Corn and berries
-      // are not a hoard.
-      const bush = (G.inv.berry || 0) < berryLarder() ? nearestNodeOfType('bush', 5000) : null;
-      const wheat = ((G.inv.grain || 0) < grainLarder() - 2 || (G.inv.seed || 0) < seedLarder())
-        ? nearestNodeOfType('wheat', 5000) : null;
-      const wild = bush || wheat;
-      if (wild) { say('looking for something to eat'); return goToNode(wild); }
+      const bush = nearestNodeOfType('bush', 5000) || nearestNodeOfType('wheat', 5000);
+      if (bush) { say('looking for something to eat'); return goToNode(bush); }
     }
 
-    // more than he can use, and no recipe asking for it: he notices the weight
-    // and says so, rather than walking out to gather a pile he does not need.
-    if (overStock() > 0 && !G.onIslet && G.time > (G.tooMuchAt || 0)) {
-      G.tooMuchAt = G.time + DAY;
-      think("I've collected too much! Maybe I can store this for future?");
-      note('too-much', 'Too much.', 'His hands hold more than his plans ask for. A man can only eat so much corn and burn so much wood. The rest can stay where it grows until it is wanted.', '', 40);
-    }
+    // nothing keeps him from what he gathers. In a quiet hour he looks at what
+    // he has and weighs it against what the island gave up for it.
+    reckonHoard();
 
     // his hands are full and the island keeps offering him things. That is the
     // moment the bag stops being an idea.
@@ -4728,7 +4829,7 @@
       // grain in the field keeps. He only brings in a crop he will eat before
       // the next one is ready, which is the whole difference between a garden
       // and a habit.
-      if (ripe && ((G.inv.grain || 0) < grainLarder() - 2 || G.hunger < 45)) {
+      if (ripe && ((G.inv.grain || 0) < grainLarder() || G.hunger < 55)) {
         say('the garden has come in'); return goToPlot(ripe);
       }
       const dead = G.plots.find((pl) => pl.failed);
@@ -6749,6 +6850,50 @@
     ctx.restore();
   }
 
+  // The season laid over the grass: dust and a dried-out tint in the dry, dark
+  // wet earth in the wet, and a pale new green when the year turns back.
+  function drawSeasonGround() {
+    const m = seasonMix();
+    if (m.dry < 0.01 && m.wet < 0.01 && m.fresh < 0.01) return;
+    const x0 = G.cam.x - VW / 2 - 40, y0 = G.cam.y - VH / 2 - 40;
+    const w = VW + 80, h = VH + 80;
+    ctx.save();
+    pathFromPoints(ctx, G.outlineGrass);
+    ctx.clip();
+    if (m.dry > 0.01) {
+      ctx.fillStyle = 'rgba(214, 190, 122, ' + (0.22 * m.dry) + ')';
+      ctx.fillRect(x0, y0, w, h);
+      // dust flecks carried low on the wind
+      const drift = (G.time * 22) % 120;
+      ctx.fillStyle = 'rgba(238, 224, 178, ' + (0.42 * m.dry) + ')';
+      for (let i = 0; i < 110; i++) {
+        const px = x0 + ((i * 173.1 + drift * (1 + (i % 3) * 0.2)) % w);
+        const py = y0 + ((i * 97.7 + Math.sin(i * 1.3) * 26 + w * 0.37) % h);
+        ctx.beginPath();
+        ctx.arc(px, py, 1 + (i % 3) * 0.45, 0, TAU);
+        ctx.fill();
+      }
+    }
+    if (m.wet > 0.01) {
+      // dark wet earth, with darker damp patches under the grass
+      ctx.fillStyle = 'rgba(32, 52, 38, ' + (0.23 * m.wet) + ')';
+      ctx.fillRect(x0, y0, w, h);
+      ctx.fillStyle = 'rgba(26, 44, 34, ' + (0.24 * m.wet) + ')';
+      for (let i = 0; i < 90; i++) {
+        const px = x0 + ((i * 211.3 + 37) % w);
+        const py = y0 + ((i * 131.9 + 53) % h);
+        ctx.beginPath();
+        ctx.ellipse(px, py, 5 + (i % 4) * 2, 2.4 + (i % 3), i * 0.7, 0, TAU);
+        ctx.fill();
+      }
+    }
+    if (m.fresh > 0.01) {
+      ctx.fillStyle = 'rgba(196, 228, 146, ' + (0.18 * m.fresh) + ')';
+      ctx.fillRect(x0, y0, w, h);
+    }
+    ctx.restore();
+  }
+
   function drawBirds() {
     if (nightAmount(G.dayFrac) > 0.45) return;
     ctx.save();
@@ -7390,7 +7535,7 @@
 
       ctx.save();
       pathFromPoints(ctx, G.isletGrass);
-      ctx.fillStyle = '#87a566';
+      ctx.fillStyle = seasonTone('grassB');
       ctx.fill();
       ctx.strokeStyle = 'rgba(92, 122, 70, 0.3)';
       ctx.lineWidth = 2.4;
@@ -7400,8 +7545,8 @@
 
     ctx.save();
     const wet = ctx.createRadialGradient(CX, CY, RX * 0.86, CX, CY, RX * 1.02);
-    wet.addColorStop(0, '#e3cfa2');
-    wet.addColorStop(1, '#d8c190');
+    wet.addColorStop(0, seasonTone('sandA'));
+    wet.addColorStop(1, seasonTone('sandB'));
     pathFromPoints(ctx, G.outline);
     ctx.fillStyle = wet;
     ctx.fill();
@@ -7419,9 +7564,9 @@
     ctx.save();
     pathFromPoints(ctx, G.outlineGrass);
     const grass = ctx.createRadialGradient(CX - RX * 0.2, CY - RY * 0.3, 60, CX, CY, RX);
-    grass.addColorStop(0, '#93b06b');
-    grass.addColorStop(0.62, '#89a763');
-    grass.addColorStop(1, '#78945a');
+    grass.addColorStop(0, seasonTone('grassA'));
+    grass.addColorStop(0.62, seasonTone('grassB'));
+    grass.addColorStop(1, seasonTone('grassC'));
     ctx.fillStyle = grass;
     ctx.fill();
     ctx.strokeStyle = 'rgba(74, 102, 58, 0.34)';
@@ -7439,6 +7584,7 @@
 
     drawBiomes();
     drawGrassTexture();
+    drawSeasonGround();
 
     // a warm rim along the sunward shore
     ctx.save();
@@ -7546,12 +7692,12 @@
     ctx.scale(lv, lv);
     ctx.translate(-POND.x, -POND.y);
     pathFromPoints(ctx, G.pondPath);
-    ctx.fillStyle = '#4c8e99';
+    ctx.fillStyle = seasonTone('pondA');
     ctx.fill();
 
     ctx.beginPath();
     ctx.ellipse(POND.x, POND.y, POND.rx * 0.6, POND.ry * 0.58, 0, 0, TAU);
-    ctx.fillStyle = '#43818d';
+    ctx.fillStyle = seasonTone('pondB');
     ctx.fill();
 
     for (let i = 0; i < 3; i++) {
@@ -7680,9 +7826,9 @@
       const s = d.scale;
       switch (d.type) {
         case 'blade': {
-          if (d.biome === 'forest') ctx.strokeStyle = d.tint > 0.5 ? '#6f8f5c' : '#5d7f50';
-          else if (d.biome === 'marsh') ctx.strokeStyle = d.tint > 0.5 ? '#8fa870' : '#7d975f';
-          else ctx.strokeStyle = d.tint > 0.66 ? '#a4bf7c' : d.tint > 0.33 ? '#8ba867' : '#7a9a5b';
+          if (d.biome === 'forest') ctx.strokeStyle = d.tint > 0.5 ? seasonTone('leafMid') : seasonTone('leafDark');
+          else if (d.biome === 'marsh') ctx.strokeStyle = d.tint > 0.5 ? seasonTone('leafLight') : seasonTone('leafMid');
+          else ctx.strokeStyle = d.tint > 0.66 ? seasonTone('leafLight') : d.tint > 0.33 ? seasonTone('leafMid') : seasonTone('leafMid2');
           const tall = (d.biome === 'marsh' ? 15 : 12) * s;
           ctx.lineWidth = 1.6 * s;
           ctx.lineCap = 'round';
@@ -7705,8 +7851,10 @@
           ctx.beginPath(); ctx.ellipse(0, -3 * s, 3.4 * s, 2 * s, 0, Math.PI, TAU); ctx.fill();
           break;
         case 'flower': {
-          ctx.strokeStyle = '#7d9a5f'; ctx.lineWidth = 1.4;
+          ctx.strokeStyle = seasonTone('leafMid'); ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -9 * s); ctx.stroke();
+          // flowers fade away in the dry
+          ctx.globalAlpha = 1 - seasonMix().dry * 0.85;
           ctx.fillStyle = d.tint > 0.5 ? '#f0d384' : '#eab6c4';
           for (let i = 0; i < 4; i++) {
             const a = (i / 4) * TAU;
@@ -8399,11 +8547,11 @@
       ctx.fillStyle = 'rgba(35, 60, 45, 0.16)';
       ctx.beginPath(); ctx.ellipse(6 * s, 3, 46 * s, 7 * s, 0, 0, TAU); ctx.fill();
       // the crown, still green, lying on its side
-      ctx.fillStyle = '#5f8a52';
+      ctx.fillStyle = seasonTone('leafDark');
       ctx.beginPath(); ctx.ellipse(42 * s, -2, 22 * s, 15 * s, 0.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#78a468';
+      ctx.fillStyle = seasonTone('leafLight');
       ctx.beginPath(); ctx.ellipse(48 * s, -8, 17 * s, 12 * s, -0.1, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#67925a';
+      ctx.fillStyle = seasonTone('leafMid');
       ctx.beginPath(); ctx.ellipse(34 * s, -11, 16 * s, 11 * s, 0.3, 0, TAU); ctx.fill();
       // the trunk
       ctx.fillStyle = '#8a6042';
@@ -8458,18 +8606,18 @@
     ctx.stroke();
 
     const blobs = [
-      [sway - 14 * s, -84 * s, 26 * s, 20 * s, '#5f8a52'],
-      [sway + 15 * s, -80 * s, 25 * s, 19 * s, '#67925a'],
-      [sway, -98 * s, 30 * s, 22 * s, '#78a468'],
-      [sway - 2 * s, -78 * s, 30 * s, 20 * s, '#6f9a5e'],
+      [sway - 14 * s, -84 * s, 26 * s, 20 * s, 'leafDark'],
+      [sway + 15 * s, -80 * s, 25 * s, 19 * s, 'leafMid'],
+      [sway, -98 * s, 30 * s, 22 * s, 'leafLight'],
+      [sway - 2 * s, -78 * s, 30 * s, 20 * s, 'leafMid2'],
     ];
     for (const b of blobs) {
       ctx.beginPath();
       ctx.ellipse(b[0], b[1], b[2], b[3], 0, 0, TAU);
-      ctx.fillStyle = b[4];
+      ctx.fillStyle = seasonTone(b[4]);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(214, 234, 170, 0.28)';
+    ctx.fillStyle = seasonTone('leafGlint', 0.28);
     ctx.beginPath(); ctx.ellipse(sway - 8 * s, -102 * s, 14 * s, 9 * s, -0.3, 0, TAU); ctx.fill();
     ctx.restore();
   }
@@ -8534,11 +8682,11 @@
       return;
     }
 
-    ctx.fillStyle = '#5d8351';
+    ctx.fillStyle = seasonTone('bushA');
     ctx.beginPath(); ctx.ellipse(-7, -10, 14, 11, -0.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#6c955c';
+    ctx.fillStyle = seasonTone('bushB');
     ctx.beginPath(); ctx.ellipse(7, -12, 14, 11, 0.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#7ba768';
+    ctx.fillStyle = seasonTone('bushC');
     ctx.beginPath(); ctx.ellipse(0, -17, 13, 10, 0, 0, TAU); ctx.fill();
 
     ctx.fillStyle = '#bf4a63';
@@ -8559,7 +8707,7 @@
     ctx.translate(n.x, n.y);
     ctx.lineCap = 'round';
     ctx.lineWidth = 2;
-    const col = dry ? (n.seed > 500 ? '#c9b374' : '#bda76a') : (n.seed > 500 ? '#7f9f5f' : '#8fae6c');
+    const col = dry ? (n.seed > 500 ? '#c9b374' : '#bda76a') : (n.seed > 500 ? seasonTone('leafMid') : seasonTone('leafLight'));
     ctx.strokeStyle = col;
     const h = 16 + (n.seed % 7);
     for (let i = 0; i < 5; i++) {
@@ -8755,7 +8903,7 @@
       const len = (34 + (i % 2) * 8) * s;
       const ex = top.x + Math.cos(a) * len;
       const ey = top.y + Math.sin(a) * len * 0.55;
-      ctx.strokeStyle = i % 2 ? '#6f9a5e' : '#7fae63';
+      ctx.strokeStyle = i % 2 ? seasonTone('leafMid') : seasonTone('leafLight');
       ctx.lineWidth = 5.4 * s;
       ctx.beginPath();
       ctx.moveTo(top.x, top.y);
@@ -10900,6 +11048,7 @@
           Math.round(q.ang * 100) / 100, Math.round(q.seed), Math.round(q.wet * 100),
         ]),
         walked: G.walked || 0,
+        treesCut: G.treesCut || 0,
         badBeds: G.badBeds || [],
       }));
     } catch (e) {}
@@ -11047,6 +11196,7 @@
     })).filter((q) => q.wet > 0.04);
     G.puddleAt = 6;
     G.walked = data.walked || 0;
+    G.treesCut = data.treesCut || 0;
     G.badBeds = data.badBeds || [];
     G.comfort = comfortScore();
     if (G.crab) G.crab.friend = !!data.crabFriend;
@@ -11130,7 +11280,8 @@
     G.sick = 0;
     G.sickSaid = 0;
     G.fishWary = false;
-    G.tooMuchAt = 0;
+    G.moralAt = 0;
+    G.treesCut = 0;
     G.gustUntil = 0;
     G.omenCool = { breeze: 0, leaf: 0, star: 0 };
     G.skyStarAt = 0;
