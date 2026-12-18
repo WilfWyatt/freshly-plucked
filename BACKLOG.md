@@ -2,6 +2,22 @@
 
 ## Done in this pass
 
+- **The journal tells the days.** The journal held what he knows, believes,
+  built, named and walked, but not what happened. Now every evening it gains one
+  short entry in his own hand: the day, the season, the sky the day had, and the
+  one thing that mattered, taken from what he really did. A fire made, a roof
+  raised, a hut finished, a well dug, a garden turned, a boat or a raft built, a
+  fish speared, a meal cooked, a find met, a name given, a bench set at a view,
+  a thing understood: the day keeps the heaviest of them. A day where nothing
+  stood out still gets a quiet line about the walking and the weather. The
+  weather in the line is what the day really had, so a day that was clear and
+  then rained says so. The entries sit at the top of the journal, newest first,
+  under "the days" and above what he knows. They go into the save, up to sixty
+  of them, and a reloaded run keeps its own days; a day already written is not
+  written twice, and a run that ends at the stone closes its last day first. An
+  older save starts its journal from the day it loads.
+
+## Done in the last pass
 - **The year shows on the ground.** The green, the dry and the wet changed what
   the island gave him and how he felt, but the land looked the same in all
   three. Now the season is in the drawing. The grass and the sand change colour.
@@ -508,32 +524,26 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The journal tells the days.** The journal holds what he knows, believes,
-   built, named and walked, but not what happened. Add one short entry each
-   evening in his own hand: the day, the weather, and the one thing that
-   mattered, taken from what he really did that day (a first fire, a fish, a
-   roof against the rain, a walk to a view). Kept in the save. It makes a run
-   read as a story and gives the ending card something behind it. (medium)
-2. **An hour by the fire at night.** Night is still mostly a fade to sleep. Let
+1. **An hour by the fire at night.** Night is still mostly a fade to sleep. Let
    a man with a lit fire and a roof or a seat stay up a while on a dry night:
    sit close, feed the fire, look up at the sky, think back on the day. He goes
    to bed when the fire gets low or the night gets late, and the crab stays as
    long as he does. Ties the fire, the night sky and his own thoughts together.
    (medium)
-3. **Wild things that live their own day.** Gulls, hares, lizards and frogs each
+2. **Wild things that live their own day.** Gulls, hares, lizards and frogs each
    say one line and then only sit there. Give each small habits that follow the
    weather and the hour: gulls stand inland and go quiet before a squall, hares
    go to ground at dusk, lizards bask on warm stone in the sun and vanish in
    rain, frogs call after rain. Let some leave small marks that fade: a form in
    the grass, tracks on the sand. He still meets them by chance and no plan ever
    names one. (medium)
-4. **A stone for the other sailor.** He works out the forty days and the sea
+3. **A stone for the other sailor.** He works out the forty days and the sea
    that kept the man, and then the grave is only a thing he passes. After he
    knows the sum, when he is on the far shore with nothing pressing and a small
    thing to spare (a shell, a pale stone), let him walk to the grave and set it
    at the foot of the board. It is never a plan and never a find, it is said
    once in his own words, and the save keeps it there. (small)
-5. **The sound of his own work.** Understanding has a chime and walking has its
+4. **The sound of his own work.** Understanding has a chime and walking has its
    ground, but his hands are quiet: no axe in the wood, no hammer on a plank, no
    flint struck, no water drawn from the well. Give the main kinds of work one
    short sound each, low in the mix, mixed under the wind and the sea. (small)

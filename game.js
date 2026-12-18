@@ -504,6 +504,11 @@
     left: false,
     storyAt: 0,
     names: {},
+    journal: [],
+    journalDay: 0,
+    dayMarks: {},
+    daySeq: 0,
+    dayWeather: [],
     fallDay: 0,
     fallTaken: 0,
     wrack: [],
@@ -1895,6 +1900,7 @@
       }
     }
     toast('Understanding · ' + ins.title, ins.text, 'insight');
+    markDay('insight:' + id, 6, 'i worked something out today about ' + ins.title.toLowerCase() + '.');
     sfx.chime();
     feel('joy', 7, 'understanding');
     burst(G.player.x, G.player.y - 22, '#f2dd9a', 16, 90);
@@ -2796,6 +2802,23 @@
 
     if (type !== 'plot' && type !== 'fire') G.structures.push(s);
     if (type === 'fire') G.structures.push(s);
+    // what he made today, in his own words, for the evening's line
+    const dayLine = {
+      fire: [8, 'i made a fire. it is small and it is mine.'],
+      hearth: [6, 'i built a hearth. the fire has a home.'],
+      beacon: [5, 'i built a signal fire on the hill.'],
+      shelter: [9, 'i put a roof over my head.'],
+      hut: [10, 'i built a hut. walls, and a door i can shut.'],
+      plot: [8, 'i turned a bed of soil for a garden.'],
+      well: [8, 'i dug a well. water where i live.'],
+      bed: [5, 'i made a bed to sleep off the ground.'],
+      dock: [7, 'i built a dock out over the water.'],
+      raft: [8, 'i made a raft. it floats.'],
+      boat: [9, 'i built a boat that sits in the water like it belongs there.'],
+      sail: [8, 'i made a sail. the wind takes an interest in me.'],
+    };
+    if (dayLine[type]) markDay('build:' + type, dayLine[type][0], dayLine[type][1]);
+    else markDay('build:' + type, 4, 'i built a ' + ((BUILDS[type] || {}).label || type).toLowerCase() + '.');
 
     // things he notices only once they exist
     if (hasBuild('hut') && hasBuild('bed') && hasBuild('hearth') && !G.learned.has('home')) learn('home');
@@ -2843,6 +2866,13 @@
 
   function finishGift(type, site, title, text, label) {
     G.structures.push({ type, x: site.x, y: site.y, seed: Math.random() * 10, born: G.time });
+    const giftLine = {
+      bench: 'i set a bench at ' + (G.names && G.names.view ? G.names.view.n.toLowerCase() : 'the view') + '.',
+      cairn: 'i piled a cairn on the high ground.',
+      windbreak: 'i set a windbreak on the beach.',
+      trailmark: 'i marked the way home with stakes.',
+    };
+    markDay('gift:' + type, 7, giftLine[type] || 'i left something for the place.');
     burst(site.x, site.y - 6, type === 'bench' ? '#c9a875' : '#a6a99e', 12, 60);
     explainOnce('gift-' + type, title, text, label);
     feel('joy', 6, label);
@@ -3331,6 +3361,7 @@
       w.kind = roll < odds[0] ? 'clear'
         : roll < odds[0] + odds[1] ? 'cloud'
         : roll < odds[0] + odds[1] + odds[2] ? 'rain' : 'storm';
+      markSky();
       // he remembers the grey. A rain that came sooner than a day after a grey
       // sky still came from that sky, and not out of the ground.
       if (w.kind === 'cloud') w.greyAt = G.time;
@@ -3789,6 +3820,8 @@
                   think('it was the reach.');
                 }
               }
+              markDay('fish', G.learned.has('fish') ? 4 : 7,
+                G.learned.has('fish') ? 'i speared a fish for my supper.' : 'i speared my first fish. it was the reach, not the speed.');
               learn('fish');
               burst(n.x, n.y, '#bfe6ea', 12, 70);
               n.uses -= 1;
@@ -3831,6 +3864,7 @@
     startAction(1.4, 'cutting a mark of his own', () => {
       G.isletMark = true;
       G.met.marks = 2;
+      markDay('mark', 6, 'i cut a line of my own under the other man\u2019s count.');
       explainOnce('marks-own', 'His own mark.', 'He cuts one line under the other sailor\'s groups. Whatever the man was counting, the count has him in it now.', 'his own mark');
       think('someone counted here. so will he.');
       feel('wonder', 8, 'his own mark');
@@ -3860,6 +3894,8 @@
       startAction(1.15, 'cooking', () => {
         takeItem('fish', 1);
         addItem('cooked', 1);
+        markDay('cook', G.learned.has('cook') ? 3 : 6,
+          G.learned.has('cook') ? 'i cooked a fish on the fire.' : 'i cooked my first fish on the fire.');
         learn('cook');
         burst(f.x, f.y - 12, '#f0b46a', 10, 60);
         note('cooked', 'Cooked.', 'The fire makes the fish into something gentler.', '', 8);
@@ -3980,6 +4016,7 @@
     G.sleepTimer = true;
     els.fade.classList.add('on');
     setTimeout(() => {
+      closeDay();
       G.dayFrac = 0.24;
       G.day += 1;
       G.spirit = clamp(G.spirit + (inBed ? 74 : 58) + G.comfort * 1.1, 0, 100);
@@ -4019,6 +4056,7 @@
     G.hunger = 54;
     G.thirst = 58;
     G.action = null;
+    closeDay();
     G.dayFrac = 0.26;
     G.day += 1;
     p.x = G.spawn.x;
@@ -4052,7 +4090,7 @@
 
   function advanceTime(dt) {
     G.dayFrac += dt / DAY;
-    if (G.dayFrac >= 1) { G.dayFrac -= 1; G.day += 1; }
+    if (G.dayFrac >= 1) { G.dayFrac -= 1; closeDay(); G.day += 1; }
   }
 
   // The year turns under him. He has no calendar: he sees the ground change,
@@ -5098,7 +5136,10 @@
     else if (kind === 'trail') think('it knows the way home now.');
     else if (kind === 'view') {
       const view = G.names && G.names.view;
-      if (view) sitFor(mr(5.5, 8), 'sitting at ' + view.n.toLowerCase());
+      if (view) {
+        sitFor(mr(5.5, 8), 'sitting at ' + view.n.toLowerCase());
+        markDay('view', 4, 'i walked out to ' + view.n.toLowerCase() + ' and sat a while.');
+      }
     }
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
     else if (kind === 'look') {
@@ -5791,6 +5832,7 @@
     // covers the thing it was about. A meeting starts on a clear screen.
     for (const o of els.stage.querySelectorAll('.toast.at-left, .toast.at-right, .toast.at-top, .toast.at-bottom')) o.remove();
     G.findPlace = findPlace(n);
+    markDay('find', 7, 'i came upon ' + (def.label || 'something old') + '.');
     explainOnce('find-' + n.type, def.title, def.text, def.label);
     // the camera leans toward the thing while he looks, so the view is not
     // wasted on the ground in front of his feet
@@ -6458,6 +6500,7 @@
     }
 
     advanceTime(dt);
+    if (G.dayFrac >= 0.80 && G.dayFrac < 1 && G.journalDay !== G.day) closeDay();
     updateSeason();
     updatePlayer(dt);
     updateWear(dt);
@@ -10370,6 +10413,72 @@
     }
   }
 
+  // ---------------------------------------------------------------- the days
+  // One short entry each evening, in his own hand: the day, the sky, and the
+  // one thing that mattered, taken from what he really did. Marks are left
+  // during the day by the things themselves; the evening keeps the heaviest.
+  const DAY_WEATHER_WORD = { clear: 'clear', cloud: 'cloud', rain: 'rain', storm: 'squall' };
+
+  function markDay(key, rank, line) {
+    if (!G.started) return;
+    if (!G.dayMarks) G.dayMarks = {};
+    const old = G.dayMarks[key];
+    if (!old) G.dayMarks[key] = { rank: rank, line: line, seq: ++G.daySeq };
+    else if (rank > old.rank) { old.rank = rank; old.line = line; }
+  }
+
+  function markSky() {
+    if (!G.dayWeather) G.dayWeather = [];
+    const k = G.weather && G.weather.kind;
+    if (k && G.dayWeather.indexOf(k) < 0) G.dayWeather.push(k);
+  }
+
+  function daySkyWords() {
+    const kinds = (G.dayWeather || []).filter((k) => DAY_WEATHER_WORD[k]);
+    if (!kinds.length) return 'clear';
+    const words = kinds.map((k) => DAY_WEATHER_WORD[k]);
+    if (words.length === 1) return words[0];
+    return words[0] + ', then ' + words[words.length - 1];
+  }
+
+  // quiet days are still days
+  function quietDayLine() {
+    const sid = seasonNow().id;
+    const lines = sid === 'dry'
+      ? ['i walked. the ground is dry and the dust follows me.', 'a quiet day. i looked for food and found the sun.']
+      : sid === 'wet'
+        ? ['i kept under what cover i have and listened to the rain.', 'a wet day. i walked between the showers.']
+        : ['i walked the island and looked at things.', 'a quiet day. the island and i got used to each other.'];
+    return lines[G.day % lines.length];
+  }
+
+  // The evening closes the day: it keeps the heaviest mark, or a quiet line if
+  // nothing in the day stood out. The entry is kept with the run.
+  function closeDay() {
+    if (!G.started) return;
+    if (!G.journal) G.journal = [];
+    if (G.journalDay === G.day) return;
+    G.journalDay = G.day;
+    let best = null;
+    for (const k in (G.dayMarks || {})) {
+      const m = G.dayMarks[k];
+      if (!best || m.rank > best.rank || (m.rank === best.rank && m.seq < best.seq)) best = m;
+    }
+    G.journal.push({
+      d: G.day,
+      s: seasonNow().note,
+      w: daySkyWords(),
+      t: best ? best.line : quietDayLine(),
+    });
+    if (G.journal.length > 60) G.journal.splice(0, G.journal.length - 60);
+    G.dayMarks = {};
+    G.daySeq = 0;
+    G.dayWeather = [];
+    markSky();
+    refreshJournal();
+    saveRunSoon();
+  }
+
   // ---------------------------------------------------------------- journal + endings
   function refreshJournal() {
     if (!els.journalList) return;
@@ -10398,6 +10507,17 @@
       ['a life', INSIGHTS.filter((i) => i.ch === 'a life')],
     ];
     let html = '';
+    // the days, newest first: one short line each evening in his own hand
+    const days = (G.journal || []).slice().reverse();
+    if (days.length) {
+      html += '<li class="chap"><h4>the days</h4></li>';
+      for (const e of days) {
+        html += '<li class="dayentry"><div>' +
+          '<span class="dayhead">day ' + e.d + ' · ' + esc(e.s || '') + ' · ' + esc(e.w || '') + '</span>' +
+          '<p>' + esc(e.t) + '</p></div></li>';
+      }
+      html += '<li class="chap"><h4>what he knows</h4></li>';
+    }
     for (const pair of chapters) {
       const title = pair[0], list = pair[1];
       if (!list.length) continue;
@@ -10517,6 +10637,13 @@
     else if (key === 'pool') toast('A name for the water.', 'The pool he first drank from is ' + name + '. He will know where he is when he comes back to it.');
     else if (key === 'stone') toast('A name for the stone.', 'The humming stone on the hill is ' + name + ' now, in his own head.');
     else toast('A name for the view.', 'The place he sat and looked from is ' + name + '. It is his, the way a name is.');
+    const nameLine = {
+      land: 'i gave the shore a name: ' + name + '.',
+      pool: 'i gave the pool a name: ' + name + '.',
+      stone: 'i gave the hill stone a name: ' + name + '.',
+      view: 'i sat at a place and gave it a name: ' + name + '.',
+    };
+    markDay('name:' + key, 5, nameLine[key] || ('i gave a place a name: ' + name + '.'));
     saveRunSoon();
     return true;
   }
@@ -10855,6 +10982,7 @@
   }
 
   function openEnding() {
+    closeDay();
     G.overlay = 'ending';
     G.plan = null;
     els.endingEyebrow.textContent = 'the humming stone';
@@ -11002,6 +11130,7 @@
         explained: G.explained,
         met: G.met,
         names: G.names || {},
+        journal: (G.journal || []).slice(-60),
         visited: G.visited,
         chart: G.charted,
         beliefs: G.beliefs,
@@ -11185,6 +11314,13 @@
     G.seenIslet = !!data.seenIslet;
     G.isletMark = !!data.isletMark;
     G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
+    // the days he has written down come back with the run; a day already
+    // written is not written twice
+    G.journal = Array.isArray(data.journal) ? data.journal : [];
+    G.journalDay = G.journal.length && G.journal[G.journal.length - 1].d === G.day ? G.day : 0;
+    G.dayMarks = {};
+    G.daySeq = 0;
+    G.dayWeather = [G.weather.kind];
     // the last rain is still on the ground when he comes back to it
     G.puddles = (data.puddles || []).map((q) => ({
       x: q[0], y: q[1], r: q[2] || 12, wet: (q[3] || 0) / 100,
@@ -11263,6 +11399,11 @@
     G.findNext = 0;
     G.storyAt = 0;
     G.names = {};
+    G.journal = [];
+    G.journalDay = 0;
+    G.dayMarks = {};
+    G.daySeq = 0;
+    G.dayWeather = [];
     G.seasonId = null;
     G.look = null;
     G.findPlace = null;
@@ -11352,6 +11493,7 @@
     sfx.init();
     sfx.setOn(G.soundOn);
     G.startTime = G.time;
+    G.dayWeather = [G.weather.kind];
     G.plan = null;
     G.autoPause = 1.4;
     say('looking around');
