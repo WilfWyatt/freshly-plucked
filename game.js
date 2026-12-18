@@ -557,6 +557,7 @@
     badBeds: [],
     skin: 'husk',
     wilds: [],
+    wildMarks: [],
     charted: {},
     landCells: 0,
     wet: 0,
@@ -1253,9 +1254,20 @@
         s = sampleSpot(def.near, 40, 0.5, null, def.biome);
       }
       if (!s) continue;
+      // the gulls have an inland spot as well as their sand, a short walk up
+      // from the shore: the sky sends them there before bad weather
+      let ix = null, iy = null;
+      if (kind === 'gull') {
+        const dx = CX - s.x, dy = CY - s.y, dd = Math.hypot(dx, dy) || 1;
+        for (let d = 100; d <= 460; d += 30) {
+          const x = s.x + (dx / dd) * d, y = s.y + (dy / dd) * d;
+          if (terrainAt(x, y) === 'grass' && !inPond(x, y) && insideIsland(x, y)) { ix = x; iy = y; break; }
+        }
+      }
       G.wilds.push({
         kind, x: s.x, y: s.y, hx: s.x, hy: s.y, vx: 0, vy: 0,
         t: mr(0, 3), face: 1, walk: 0, gone: 0, fled: 0, lift: 0, peck: mr(0.5, 2.5),
+        ix, iy, hidden: false, bask: false, call: false, inland: false, track: 0, formDay: 0,
       });
     }
   }
@@ -3560,6 +3572,15 @@
       if (rainy) s.grit = Math.max(0, s.grit - dt / 60);
       else s.grit = Math.min(1, s.grit + Math.max(0, w.wind - 0.3) * dt * 0.06 * seasonNow().dry);
     }
+
+    // small marks the wild things leave: a hare's form in the grass and gull
+    // tracks on the sand. They fade, and rain washes the tracks out faster.
+    if (!G.wildMarks) G.wildMarks = [];
+    for (const q of G.wildMarks) {
+      const life = q.kind === 'form' ? 820 : (rainy ? 130 : 560);
+      q.fade -= dt / life;
+    }
+    if (G.wildMarks.length) G.wildMarks = G.wildMarks.filter((q) => q.fade > 0.04);
 
     // the first time he stands close to water the weather left behind
     if (!G.explained['puddle-wet'] && !rainy) {
@@ -6044,19 +6065,95 @@
   }
 
   // ---------------------------------------------------------------- wild things
+  // The weather and the hour run these small lives, and none of it is told to
+  // him. Each kind keeps its own habits, and what it leaves on the ground fades.
+  function wildRainy() {
+    const k = G.weather.kind;
+    return k === 'rain' || k === 'storm';
+  }
+  function wildGrey() {
+    const k = G.weather.kind;
+    return k === 'cloud' || k === 'rain' || k === 'storm';
+  }
+  function wildSunny() {
+    return G.weather.kind === 'clear' && nightAmount(G.dayFrac) < 0.15;
+  }
+  function wildAfterRain() {
+    if (wildRainy()) return false;
+    return (G.puddles || []).some((q) => q.wet > 0.12);
+  }
+
+  function addWildMark(kind, x, y, ang) {
+    if (!G.wildMarks) G.wildMarks = [];
+    if (kind === 'form') {
+      const old = G.wildMarks.find((q) => q.kind === 'form' && dist2(q.x, q.y, x, y) < 18 * 18);
+      if (old) { old.fade = 1; return; }
+    }
+    G.wildMarks.push({ kind, x, y, fade: 1, seed: ang == null ? mr(0, TAU) : ang });
+    while (G.wildMarks.length > 90) G.wildMarks.shift();
+  }
+
+  function leaveForm(c) {
+    if (c.formDay === G.day) return;
+    c.formDay = G.day;
+    addWildMark('form', c.hx, c.hy);
+  }
+
   function updateWilds(dt) {
     const p = G.player;
+    const rainy = wildRainy();
+    const grey = wildGrey();
+    const sunny = wildSunny();
+    const dusk = nightAmount(G.dayFrac) > 0.25;
+    const afterRain = wildAfterRain();
     for (const c of G.wilds) {
       if (c.gone > 0) {
         c.gone -= dt;
         if (c.gone <= 0) {
           c.x = c.hx; c.y = c.hy; c.vx = c.vy = 0;
-          c.fled = 0; c.lift = 0;
+          c.fled = 0; c.lift = 0; c.hidden = false;
         }
         continue;
       }
       const def = WILDS[c.kind];
       const d = Math.hypot(p.x - c.x, p.y - c.y);
+
+      // the lizard has no love for rain: it is gone until the rain stops
+      if (c.kind === 'lizard' && rainy) {
+        if (!c.hidden) {
+          c.hidden = true; c.bask = false; c.lift = 0;
+          c.x = c.hx; c.y = c.hy; c.vx = c.vy = 0;
+        }
+        continue;
+      }
+      if (c.kind === 'lizard' && c.hidden) c.hidden = false;
+
+      // the hare goes to ground at dusk and lies in a form in the grass until
+      // the light comes back
+      if (c.kind === 'hare') {
+        if (dusk) {
+          if (c.hidden) continue;
+          c.fled = 0;
+          const dh = Math.hypot(c.hx - c.x, c.hy - c.y);
+          if (dh < 10) {
+            c.hidden = true; c.vx = c.vy = 0;
+            c.x = c.hx; c.y = c.hy;
+            leaveForm(c);
+          } else {
+            const sp = def.rate;
+            c.vx = ((c.hx - c.x) / dh) * sp;
+            c.vy = ((c.hy - c.y) / dh) * sp;
+            c.face = c.vx < 0 ? -1 : 1;
+            c.x += c.vx * dt; c.y += c.vy * dt;
+            if (terrainAt(c.x, c.y) === 'water') { c.x = c.hx; c.y = c.hy; }
+            c.walk += dt;
+          }
+          continue;
+        } else if (c.hidden) {
+          c.hidden = false;
+          c.x = c.hx; c.y = c.hy; c.vx = c.vy = 0;
+        }
+      }
 
       if (c.fled > 0) {
         // it leaves the way its kind leaves: the gull goes up, the rest go along
@@ -6075,29 +6172,67 @@
         c.face = c.vx < 0 ? -1 : 1;
         c.fled = c.kind === 'gull' ? 2.6 : 1.1;
         c.peck = 0;
+        c.bask = false;
+        c.inland = false;
         continue;
       }
 
-      // the everyday business of an animal: a little walking, a lot of doing
-      // nothing, always around the same quiet corner of its ground
-      c.t -= dt;
-      if (c.t <= 0) {
-        c.t = mr(1.8, 4.6);
-        if (Math.random() < 0.5) {
-          c.vx = 0; c.vy = 0;
-        } else {
-          const a = mr(0, TAU), rr = mr(18, 150);
-          const tx = c.hx + Math.cos(a) * rr, ty = c.hy + Math.sin(a) * rr;
-          if (terrainAt(tx, ty) !== 'water') {
-            const dd = Math.hypot(tx - c.x, ty - c.y) || 1;
-            c.vx = ((tx - c.x) / dd) * def.rate;
-            c.vy = ((ty - c.y) / dd) * def.rate;
+      // what each kind does with the hour and the sky
+      let still = false;
+      if (c.kind === 'gull') {
+        if (grey) c.inland = true;
+        else if (c.inland && Math.hypot(c.x - c.hx, c.y - c.hy) < 12) {
+          c.inland = false; c.vx = 0; c.vy = 0;
+        }
+        if (c.inland) {
+          // stand inland off the wet sand while the sky is grey, and keep still
+          // and quiet. A squall does not come out of a clear sky.
+          const tx = grey && c.ix != null ? c.ix : c.hx;
+          const ty = grey && c.iy != null ? c.iy : c.hy;
+          const dh = Math.hypot(tx - c.x, ty - c.y);
+          if (dh > 7) {
+            const sp = def.rate * 0.85;
+            c.vx = ((tx - c.x) / dh) * sp;
+            c.vy = ((ty - c.y) / dh) * sp;
+            c.peck = 0;
+          } else {
+            c.vx = 0; c.vy = 0; c.peck = 1;
+            still = true;
           }
         }
+      } else if (c.kind === 'lizard' && sunny) {
+        // out on a warm stone with the sun on its back
+        c.vx = 0; c.vy = 0; c.bask = true; c.peck = 1;
+        still = true;
+      } else if (c.kind === 'lizard') {
+        c.bask = false;
+      } else if (c.kind === 'frog') {
+        c.call = afterRain;
       }
-      c.peck -= dt;
-      if (c.peck < -1.6) c.peck = mr(1.2, 3.6);
 
+      if (!still) {
+        // the everyday business of an animal: a little walking, a lot of doing
+        // nothing, always around the same quiet corner of its ground
+        c.t -= dt;
+        if (c.t <= 0) {
+          c.t = mr(1.8, 4.6);
+          if (Math.random() < 0.5) {
+            c.vx = 0; c.vy = 0;
+          } else {
+            const a = mr(0, TAU), rr = mr(18, 150);
+            const tx = c.hx + Math.cos(a) * rr, ty = c.hy + Math.sin(a) * rr;
+            if (terrainAt(tx, ty) !== 'water') {
+              const dd = Math.hypot(tx - c.x, ty - c.y) || 1;
+              c.vx = ((tx - c.x) / dd) * def.rate;
+              c.vy = ((ty - c.y) / dd) * def.rate;
+            }
+          }
+        }
+        c.peck -= dt;
+        if (c.peck < -1.6) c.peck = mr(1.2, 3.6);
+      }
+
+      const ox = c.x, oy = c.y;
       const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
       if (terrainAt(nx, c.y) !== 'water') c.x = nx; else c.vx *= -1;
       if (terrainAt(c.x, ny) !== 'water') c.y = ny; else c.vy *= -1;
@@ -6105,10 +6240,18 @@
         c.face = c.vx < 0 ? -1 : 1;
         c.walk += dt;
       }
+      // a gull on the sand leaves webbed tracks behind it
+      if (c.kind === 'gull' && !rainy && terrainAt(c.x, c.y) === 'sand') {
+        c.track = (c.track || 0) + Math.hypot(c.x - ox, c.y - oy);
+        if (c.track >= 16) {
+          c.track = 0;
+          addWildMark('tracks', c.x, c.y + 1, Math.atan2(c.vy, c.vx || c.face || 1));
+        }
+      }
 
       // seeing one is luck. The first time it is worth a sentence; after that it
       // is only itself, which is the point.
-      if (inView(c.x, c.y, 120) && d < 330 && !G.explained['wild-' + c.kind]) {
+      if (!c.hidden && inView(c.x, c.y, 120) && d < 330 && !G.explained['wild-' + c.kind]) {
         explainOnce('wild-' + c.kind, def.title, def.text);
         feel(def.mood, 7, def.label);
         G.spirit = clamp(G.spirit + 2, 0, 100);
@@ -6174,6 +6317,15 @@
       ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-3 + wob * 0.4, 0); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(3, -2); ctx.lineTo(4 - wob * 0.4, 0); ctx.stroke();
     } else if (c.kind === 'lizard') {
+      // a flat warm stone under it when it is out basking in the sun
+      if (c.bask) {
+        ctx.fillStyle = 'rgba(40, 46, 36, 0.14)';
+        ctx.beginPath(); ctx.ellipse(0, 2, 16, 6.4, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#b8ac90';
+        ctx.beginPath(); ctx.ellipse(0, -0.5, 13.5, 5.4, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(236, 222, 180, 0.55)';
+        ctx.beginPath(); ctx.ellipse(-2, -2, 9, 2.6, 0, 0, TAU); ctx.fill();
+      }
       // warm enough to sit apart from the grass, with a pale edge so the stone
       // country does not swallow it
       ctx.fillStyle = '#a6a86a';
@@ -6210,6 +6362,12 @@
       ctx.fillStyle = '#2c3a33';
       ctx.beginPath(); ctx.arc(-3.4, -9.6, 1, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.arc(3.4, -9.6, 1, 0, TAU); ctx.fill();
+      // after rain it calls: the pale throat swells and falls
+      if (c.call) {
+        const pulse = 0.5 + 0.5 * Math.sin(G.time * 7 + c.hx);
+        ctx.fillStyle = 'rgba(206, 232, 168, 0.75)';
+        ctx.beginPath(); ctx.arc(0, -2.2, 2 + pulse * 2.3, 0, TAU); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -7792,6 +7950,47 @@
   // What the last few days did to the ground, drawn where it happened: water
   // shrinking in the low places, and grit piled on the quiet side of a roof.
   function drawGroundMarks() {
+    // what the wild things left: a pressed-down form in the grass, webbed
+    // tracks on the sand. Both fade back into the ground.
+    for (const q of G.wildMarks || []) {
+      if (q.fade < 0.05 || !inView(q.x, q.y, 50)) continue;
+      const a = Math.min(1, q.fade * 1.4);
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      if (q.kind === 'form') {
+        ctx.rotate(q.seed);
+        ctx.fillStyle = 'rgba(126, 132, 82, ' + (a * 0.42).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0, 0, 15, 8, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(168, 174, 112, ' + (a * 0.5).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0, -1, 10, 5, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(92, 104, 66, ' + (a * 0.55).toFixed(3) + ')';
+        ctx.lineWidth = 1;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 7; i++) {
+          const ang = (i - 3) * 0.34;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 8, Math.sin(ang) * 4.5);
+          ctx.quadraticCurveTo(Math.cos(ang) * 15, Math.sin(ang) * 7 - 2, Math.cos(ang) * 20, Math.sin(ang) * 8 + 1);
+          ctx.stroke();
+        }
+      } else {
+        ctx.rotate(q.seed);
+        ctx.strokeStyle = 'rgba(112, 96, 66, ' + (a * 0.5).toFixed(3) + ')';
+        ctx.lineWidth = 1.1;
+        ctx.lineCap = 'round';
+        for (const sx of [-3.2, 3.2]) {
+          const oy = sx < 0 ? -1.5 : 1.5;
+          for (const da of [-0.5, 0, 0.5]) {
+            ctx.beginPath();
+            ctx.moveTo(sx, oy);
+            ctx.lineTo(sx + Math.sin(da) * 5.5, oy + 3 + Math.cos(da) * 3.2);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     for (const q of G.wrack || []) {
       if (q.wet < 0.05 || !inView(q.x, q.y, 40)) continue;
       const a = Math.min(1, q.wet * 1.3);
@@ -8571,7 +8770,7 @@
     if (G.crabShell && inView(G.crabShell.x, G.crabShell.y, 40)) items.push({ y: G.crabShell.y + 1, draw: drawKeptShell });
     if (G.crab && inView(G.crab.x, G.crab.y, 100)) items.push({ y: G.crab.y, draw: drawCrab });
     for (const w of G.wilds) {
-      if (w.gone > 0) continue;
+      if (w.gone > 0 || w.hidden) continue;
       if (!inView(w.x, w.y, 90)) continue;
       items.push({ y: w.y, draw: () => drawWild(w) });
     }
@@ -11206,6 +11405,10 @@
           Math.round(q.x), Math.round(q.y), Math.round(q.r),
           Math.round(q.wet * 100), Math.round((q.seed || 0) * 100) / 100,
         ]),
+        wildMarks: (G.wildMarks || []).map((q) => [
+          q.kind === 'form' ? 1 : 0, Math.round(q.x), Math.round(q.y),
+          Math.round(q.fade * 100), Math.round((q.seed || 0) * 100) / 100,
+        ]),
         wrack: (G.wrack || []).map((q) => [
           Math.round(q.x), Math.round(q.y), Math.round(q.len * 10) / 10,
           Math.round(q.ang * 100) / 100, Math.round(q.seed), Math.round(q.wet * 100),
@@ -11360,6 +11563,11 @@
       x: q[0], y: q[1], r: q[2] || 12, wet: (q[3] || 0) / 100,
       seed: q[4] || 0, sand: terrainAt(q[0], q[1]) === 'sand',
     })).filter((q) => q.wet > 0.04);
+    // the marks the wild things left stay where they were, still fading
+    G.wildMarks = (data.wildMarks || []).map((q) => ({
+      kind: q[0] ? 'form' : 'tracks', x: q[1], y: q[2],
+      fade: (q[3] || 0) / 100, seed: q[4] || 0,
+    })).filter((q) => q.fade > 0.04);
     G.wrack = (data.wrack || []).map((q) => ({
       x: q[0], y: q[1], len: q[2] || 20, ang: q[3] || 0,
       seed: q[4] || 0, wet: (q[5] || 0) / 100,
@@ -11449,6 +11657,7 @@
     G.wet = 0;
     G.puddles = [];
     G.puddleAt = 0;
+    G.wildMarks = [];
     G.wrack = [];
     G.fallDay = 0;
     G.fallTaken = 0;
@@ -11554,7 +11763,7 @@
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
     rainG: null, rainF: null, roofG: null,
-    on: true, last: 0, birdAt: 0, cricketAt: 0, noiseBuf: null, stepLast: 0,
+    on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0,
     init() {
       if (this.ac) {
         if (this.ac.state === 'suspended') this.ac.resume();
@@ -11639,6 +11848,8 @@
       this.last = performance.now();
       this.birdAt = G.time + mr(2, 7);
       this.cricketAt = G.time;
+      this.gullAt = G.time + mr(5, 12);
+      this.frogAt = G.time + mr(1, 3);
     },
     setOn(v) {
       this.on = !!v;
@@ -11720,6 +11931,38 @@
       if (!wet && night > 0.6 && G.time > this.cricketAt) {
         this.cricketAt = G.time + mr(0.4, 1.5);
         this.tone(mr(3800, 4300), mr(3400, 3800), 0.045, 0.018, 'triangle');
+      }
+      // gulls cry over the shore while the sky is clear; under a grey sky they
+      // go quiet, and the quiet is the sign of the weather that follows
+      if (!wildGrey() && night < 0.35 && G.time > this.gullAt) {
+        let near = null;
+        for (const c of G.wilds) {
+          if (c.kind !== 'gull' || c.gone > 0 || c.hidden) continue;
+          if (!inView(c.x, c.y, 160) || dist2(c.x, c.y, p.x, p.y) > 420 * 420) continue;
+          near = c; break;
+        }
+        if (near) {
+          this.gullAt = G.time + mr(9, 22);
+          const f = mr(1250, 1650);
+          this.tone(f, f * 0.72, 0.22, 0.03, 'triangle');
+          if (Math.random() < 0.5) setTimeout(() => this.tone(f * 1.06, f * 0.76, 0.18, 0.022, 'triangle'), 220);
+        }
+      }
+      // frogs call after rain, from the pool, until the ground dries
+      if (wildAfterRain() && G.time > this.frogAt) {
+        let near = null;
+        for (const c of G.wilds) {
+          if (c.kind !== 'frog' || c.gone > 0 || c.hidden) continue;
+          if (dist2(c.x, c.y, p.x, p.y) > 340 * 340) continue;
+          near = c; break;
+        }
+        if (near) {
+          this.frogAt = G.time + mr(1.6, 4.5);
+          const base = mr(165, 215);
+          this.tone(base, base * 1.18, 0.11, 0.028, 'triangle');
+          setTimeout(() => this.tone(base * 1.05, base * 1.22, 0.12, 0.022, 'triangle'), 140);
+          if (Math.random() < 0.45) setTimeout(() => this.tone(base * 0.96, base * 1.12, 0.13, 0.02, 'triangle'), 310);
+        }
       }
     },
     // one step. The shape of it is the ground: a hiss on sand, a soft low thud

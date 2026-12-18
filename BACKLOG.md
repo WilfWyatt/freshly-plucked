@@ -2,14 +2,29 @@
 
 ## Done in this pass
 
+- **Wild things that live their own day.** Gulls, hares, lizards and frogs each
+  said one line and then only sat there. Now each keeps a small life of its own,
+  run by the hour and the weather, and none of it is told to him. Gulls walk up
+  off the wet sand onto the grass when the sky turns grey and stand there still
+  and silent, and their cry falls quiet before a squall; when the sky clears
+  they go back down to the shore. Hares go to ground at dusk and lie hidden in a
+  form in the grass until the light comes back. Lizards bask flat on a warm
+  stone while the sun is clear and are gone while it rains. Frogs swell their
+  throats and call from the pool after rain, until the ground dries. A hare
+  leaves its pressed-down form in the grass; a gull leaves small webbed tracks
+  on the sand. Both fade over a day or so, and rain washes the tracks out
+  faster. The marks go into the save with the run, and an older save starts on
+  clean ground. He still meets each kind only by chance, and no plan names any
+  of them.
+
+## Done in the last pass
+
 - **An hour by the fire at night.** Night used to be mostly a fade to sleep.
   Now, on a dry night, a man with a lit fire and a roof or a seat stays up a
   while: he sits close, feeds the fire when it gets low, looks up at the sky,
   and thinks back on the day. The crab stays as long as he does. He goes to bed
   when the fire gets low or the night gets late. Ties the fire, the night sky
   and his own thoughts together.
-
-## Done in the last pass
 
 - **The journal tells the days.** The journal held what he knows, believes,
   built, named and walked, but not what happened. Now every evening it gains one
@@ -532,20 +547,13 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **Wild things that live their own day.** Gulls, hares, lizards and frogs each
-   say one line and then only sit there. Give each small habits that follow the
-   weather and the hour: gulls stand inland and go quiet before a squall, hares
-   go to ground at dusk, lizards bask on warm stone in the sun and vanish in
-   rain, frogs call after rain. Let some leave small marks that fade: a form in
-   the grass, tracks on the sand. He still meets them by chance and no plan ever
-   names one. (medium)
-2. **A stone for the other sailor.** He works out the forty days and the sea
+1. **A stone for the other sailor.** He works out the forty days and the sea
    that kept the man, and then the grave is only a thing he passes. After he
    knows the sum, when he is on the far shore with nothing pressing and a small
    thing to spare (a shell, a pale stone), let him walk to the grave and set it
    at the foot of the board. It is never a plan and never a find, it is said
    once in his own words, and the save keeps it there. (small)
-3. **The sound of his own work.** Understanding has a chime and walking has its
+2. **The sound of his own work.** Understanding has a chime and walking has its
    ground, but his hands are quiet: no axe in the wood, no hammer on a plank, no
    flint struck, no water drawn from the well. Give the main kinds of work one
    short sound each, low in the mix, mixed under the wind and the sea. (small)
