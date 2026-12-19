@@ -11302,6 +11302,7 @@
       G.plan = null;
       G.left = true;
       feel('wonder', 12, 'the door');
+      sfx.humOpen();
       saveRun();
       openEnding();
     });
@@ -11880,6 +11881,7 @@
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
     rainG: null, rainF: null, roofG: null,
+    humG: null, humMod: null, humLfo: null, humHiG: null,
     on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0, workLast: 0,
     init() {
       if (this.ac) {
@@ -11962,6 +11964,41 @@
       this.roofG.gain.value = 0;
       noise().connect(roofF).connect(roofMod).connect(this.roofG).connect(this.master);
 
+      // the stone on the hill hums. Close low sines beat slowly against each
+      // other, a slow swell lifts and drops them, and the whole stays under
+      // the wind and the sea until he is close enough to hear it.
+      const humMod = ac.createGain();
+      humMod.gain.value = 0.7;
+      const humLfo = ac.createOscillator();
+      humLfo.type = 'sine';
+      humLfo.frequency.value = 0.22;
+      const humDepth = ac.createGain();
+      humDepth.gain.value = 0.3;
+      humLfo.connect(humDepth).connect(humMod.gain);
+      humLfo.start();
+      this.humMod = humMod;
+      this.humLfo = humLfo;
+      this.humHiG = ac.createGain();
+      this.humHiG.gain.value = 0.3;
+      this.humG = ac.createGain();
+      this.humG.gain.value = 0;
+      const humVoice = (freq, type, vol, hi) => {
+        const o = ac.createOscillator();
+        o.type = type;
+        o.frequency.value = freq;
+        const g = ac.createGain();
+        g.gain.value = vol;
+        if (hi) o.connect(g).connect(this.humHiG);
+        else o.connect(g).connect(humMod);
+        o.start();
+      };
+      humVoice(55, 'sine', 1, false);
+      humVoice(55.5, 'sine', 0.55, false);
+      humVoice(82.4, 'sine', 0.42, true);
+      humVoice(110, 'triangle', 0.14, true);
+      this.humHiG.connect(humMod);
+      humMod.connect(this.humG).connect(this.master);
+
       this.last = performance.now();
       this.birdAt = G.time + mr(2, 7);
       this.cricketAt = G.time;
@@ -12039,6 +12076,23 @@
       this.rainG.gain.setTargetAtTime(rainAmt * (inside ? 0.0035 : roof ? 0.008 : 0.026), t, 0.8);
       this.rainF.frequency.setTargetAtTime(inside ? 1000 : roof ? 1500 : openF, t, 0.8);
       this.roofG.gain.setTargetAtTime(rainAmt * (roof ? (inside ? 0.021 : 0.026) : 0), t, 0.8);
+
+      // the stone hums. It is faint at the foot of the hill and plain beside
+      // the stone, and gone once he walks away. The slow swell quickens a
+      // little as his count fills; when nothing is left to do the hum turns
+      // soft, the way a friend hums. Always under the wind and the sea.
+      const stone = G.nodes.find((n) => n.type === 'monolith');
+      if (stone && !G.left) {
+        const stoneD = Math.hypot(p.x - stone.x, p.y - stone.y);
+        const nearStone = clamp(1 - (stoneD - 110) / 380, 0, 1);
+        const frac = clamp(countLearned() / ENDING_AT, 0, 1);
+        const atRest = countLearned() >= ENDING_AT && unfinishedBusiness().length === 0;
+        this.humLfo.frequency.setTargetAtTime(atRest ? 0.14 : 0.22 + 0.42 * frac, t, 1.2);
+        this.humHiG.gain.setTargetAtTime(atRest ? 0.1 : 0.3, t, 1.0);
+        this.humG.gain.setTargetAtTime(0.026 * nearStone * nearStone * (atRest ? 0.82 : 1), t, 0.9);
+      } else {
+        this.humG.gain.setTargetAtTime(0, t, 0.5);
+      }
 
       if (!wet && night < 0.32 && G.time > this.birdAt) {
         this.birdAt = G.time + mr(5, 12);
@@ -12166,6 +12220,34 @@
       const a = notes[Math.floor(Math.random() * notes.length)];
       this.tone(a, a, 1.1, 0.06, 'sine');
       setTimeout(() => this.tone(a * 1.5, a * 1.5, 1.0, 0.038, 'sine'), 150);
+    },
+    // the door. The hum stops being a hum and opens out once into a warm held
+    // tone that rises out of the same low note and fades slowly behind the end.
+    humOpen() {
+      const ac = this.ac;
+      if (!ac) return;
+      const t0 = ac.currentTime;
+      if (this.humG) this.humG.gain.setTargetAtTime(0, t0, 0.3);
+      if (!this.on) return;
+      const t = t0 + 0.35;
+      const hold = (freq, vol, delay) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq * 0.96, t + delay);
+        o.frequency.linearRampToValueAtTime(freq, t + delay + 1.3);
+        g.gain.setValueAtTime(0.0001, t + delay);
+        g.gain.linearRampToValueAtTime(vol, t + delay + 1.1);
+        g.gain.setValueAtTime(vol, t + delay + 2.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 5.4);
+        o.connect(g).connect(this.master);
+        o.start(t + delay);
+        o.stop(t + delay + 5.6);
+      };
+      hold(110, 0.028, 0);
+      hold(164.81, 0.024, 0.15);
+      hold(220, 0.02, 0.3);
+      hold(277.18, 0.014, 0.5);
+      hold(329.63, 0.012, 0.7);
     },
   };
 

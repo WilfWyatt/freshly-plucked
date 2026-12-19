@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **The stone hums in his ears.** The island called it the humming stone, and
+  the ending said the hum opened into a door, but the stone had never made a
+  sound. Now a low hum comes from the hill: faint at the foot of it, plain
+  beside the stone, and gone when he walks away. Three close low voices beat
+  slowly against each other and a slow swell lifts and drops them. The swell
+  quickens a little as his count fills. When nothing is left to do the hum
+  turns soft, the way a friend hums. At the door it opens out once into a held
+  warm tone that fades behind the ending. It always sits under the wind and
+  the sea, the sound button turns it off with the rest, and nothing new is
+  saved.
+
+## Done in the last pass
+
 - **The sound of his own work.** Understanding had a chime and walking had its
   ground, but his hands worked in silence. Now the main kinds of work each make
   one short sound: the axe bites into wood with a low knock, the hammer taps a
@@ -9,8 +22,6 @@
   well with a soft slosh. The sounds are quiet and sit under the wind and the
   sea, two sounds in one moment do not stack, the sound button turns them off
   with the rest, and nothing new is saved.
-
-## Done in the last pass
 
 - **A stone for the other sailor.** He works out the forty days and the sea
   that kept the man, and then the grave is only a thing he passes. Now, once he
@@ -567,18 +578,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **The stone hums in his ears.** The island calls it the humming stone, and the
-  ending says the hum opens into a door, but the stone has never made a sound.
-  Now a low hum comes from the hill: faint at the foot of it, plain beside the
-  stone, and gone when he walks away. It sits under the wind and the sea, rises
-  and falls slowly, and quickens a little as his count fills. When nothing is
-  left to do the hum turns soft, the way a friend hums. At the door it opens
-  out once into a held warm tone. The sound button turns it off with the rest.
-  Nothing new is saved.
-  Why: it closes the widest gap between what the island says and what it sounds
-  like. The one goal he has becomes something he can hear from far off, and no
-  card has to explain it.
 
 - **What his hands make wears out, and he mends it.** An axe, a spear, a knife
   and a hoe are made once and then last for ever. Now each one dulls as he uses
