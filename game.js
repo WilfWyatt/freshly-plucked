@@ -1195,7 +1195,7 @@
     G.crab = {
       x: 0, y: 0, home: { x: 0, y: 0 }, roam: null, lx: 0, ly: 0, still: 0, offer: 0,
       vx: 0, vy: 0, timer: 0, friend: false, walk: 0, facing: 1,
-      giftAt: 0, carrying: 0, fetch: null, pick: 0,
+      giftAt: 0, carrying: 0, fetch: null, pick: 0, doze: false,
     };
     // it lives on the beach he lands on, not on the far side of the island. He
     // will never look for it; it is simply there, doing its own small business.
@@ -5935,11 +5935,90 @@
     }
   }
 
+  // The crab keeps out of the weather with him. These places come from the
+  // friendship it already has and are never saved: in under his roof out of the
+  // rain, the foot of the hill while he climbs to the stone, and beside the
+  // hearth in the evening.
+  function crabPost() {
+    if (!G.crab || !G.crab.friend) return null;
+    const p = G.player;
+    const wet = G.weather.kind === 'rain' || G.weather.kind === 'storm';
+    // out of the weather, under the nearest roof, close to a fire if one burns
+    if (wet && !G.onIslet) {
+      let roof = null, rd = 900 * 900;
+      for (const s of G.shelters) {
+        if (!sameLand(s.x, s.y)) continue;
+        const d = dist2(s.x, s.y, p.x, p.y);
+        if (d < rd) { rd = d; roof = s; }
+      }
+      if (roof) {
+        const meta = roof.hut ? BUILDS.hut : BUILDS.shelter;
+        let fire = null, fd = 300 * 300;
+        for (const f of G.fires) {
+          if (f.beacon || f.fuel <= 0 || !sameLand(f.x, f.y)) continue;
+          const d = dist2(f.x, f.y, roof.x, roof.y);
+          if (d < fd) { fd = d; fire = f; }
+        }
+        let x = roof.x, y = roof.y + 6;
+        if (fire) {
+          const dx = fire.x - roof.x, dy = fire.y - roof.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 30) {
+            const k = Math.max(18, Math.min(d, meta.r * 0.72) - 26);
+            x = roof.x + (dx / d) * k;
+            y = roof.y + (dy / d) * k;
+          } else {
+            x = roof.x + 26; y = roof.y + 10;
+          }
+        }
+        if (terrainAt(x, y) === 'water' || inPond(x, y) || !sameLand(x, y)) { x = roof.x; y = roof.y + 6; }
+        if (terrainAt(x, y) !== 'water' && !inPond(x, y)) {
+          return { kind: 'roof', x, y, speed: 112, near: 12, doze: false };
+        }
+      }
+    }
+    // the foot of the hill while he climbs to the stone
+    const mono = G.nodes.find((n) => n.type === 'monolith');
+    if (mono && sameLand(mono.x, mono.y) && dist2(p.x, p.y, mono.x, mono.y) < 480 * 480) {
+      const h = (G.home && G.home.x != null) ? G.home : { x: CX, y: CY };
+      let dx = h.x - mono.x, dy = h.y - mono.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 10) {
+        dx /= d; dy /= d;
+        for (let r = 210; r <= 430; r += 28) {
+          const x = mono.x + dx * r, y = mono.y + dy * r;
+          if (terrainAt(x, y) !== 'water' && !inPond(x, y) && sameLand(x, y)) {
+            return { kind: 'foot', x, y, speed: 108, near: 14, doze: false };
+          }
+        }
+      }
+    }
+    // in the evening, beside the hearth
+    const evening = G.dayFrac >= 0.70 || G.dayFrac < 0.16;
+    if (evening && !G.onIslet) {
+      let hearth = null, hd = 480 * 480;
+      for (const f of G.fires) {
+        if (!f.hearth || !sameLand(f.x, f.y)) continue;
+        const d = dist2(f.x, f.y, p.x, p.y);
+        if (d < hd) { hd = d; hearth = f; }
+      }
+      if (hearth) {
+        let x = hearth.x + 28, y = hearth.y + 8;
+        if (terrainAt(x, y) === 'water' || inPond(x, y) || !sameLand(x, y)) { x = hearth.x - 28; y = hearth.y + 8; }
+        if (terrainAt(x, y) !== 'water' && !inPond(x, y)) {
+          return { kind: 'hearth', x, y, speed: 62, near: 10, doze: true };
+        }
+      }
+    }
+    return null;
+  }
+
   function updateCrab(dt) {
     const c = G.crab;
     if (!c) return;
     const p = G.player;
     c.timer -= dt;
+    c.doze = false;
 
     // how long has he stood still? a sitting man is not a threat, and a crab is
     // a curious thing. He never goes to it. It comes to him, or it does not.
@@ -5952,9 +6031,22 @@
     if (c.friend) {
       // a friend keeps close. With a shell in its claws it comes all the way, and
       // while he is sitting down it stays at his side and not at the edge of it.
+      // Weather, the hill and the evening can call it to a place of its own.
+      const post = c.carrying ? null : crabPost();
       const near = c.carrying ? 26 : (G.sitUntil > G.time ? 42 : 110);
       const d2 = dist2(c.x, c.y, p.x, p.y);
-      if (c.fetch) {
+      if (post) {
+        const tx = post.x - c.x, ty = post.y - c.y;
+        const td = Math.hypot(tx, ty);
+        if (td > post.near) {
+          c.vx = (tx / td) * post.speed;
+          c.vy = (ty / td) * post.speed;
+        } else {
+          c.vx = lerp(c.vx, 0, 0.18);
+          c.vy = lerp(c.vy, 0, 0.18);
+        }
+        if (td <= post.near + 6) c.doze = !!post.doze;
+      } else if (c.fetch) {
         // off along its own shore to look for a shell
         const fx = c.fetch.x - c.x, fy = c.fetch.y - c.y, fd = Math.hypot(fx, fy) || 1;
         if (fd < 10) {
@@ -10294,9 +10386,9 @@
   function drawCrab() {
     const c = G.crab;
     if (!c) return;
-    const wob = Math.sin(c.walk * 18) * 1.4;
+    const wob = c.doze ? 0 : Math.sin(c.walk * 18) * 1.4;
     ctx.save();
-    ctx.translate(c.x, c.y);
+    ctx.translate(c.x, c.y + (c.doze ? Math.sin(G.time * 1.4) * 0.45 : 0));
     ctx.fillStyle = 'rgba(30, 45, 40, 0.18)';
     ctx.beginPath(); ctx.ellipse(0, 2, 11, 4, 0, 0, TAU); ctx.fill();
 
@@ -10324,9 +10416,17 @@
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.moveTo(-3, -9); ctx.lineTo(-4, -14); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(3, -9); ctx.lineTo(4, -14); ctx.stroke();
-    ctx.fillStyle = '#2c3a33';
-    ctx.beginPath(); ctx.arc(-4, -14, 1.4, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(4, -14, 1.4, 0, TAU); ctx.fill();
+    if (c.doze) {
+      // eyes closed, drawn in
+      ctx.strokeStyle = '#2c3a33';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-5.6, -13.4); ctx.lineTo(-2.6, -13.4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(2.6, -13.4); ctx.lineTo(5.6, -13.4); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#2c3a33';
+      ctx.beginPath(); ctx.arc(-4, -14, 1.4, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(4, -14, 1.4, 0, TAU); ctx.fill();
+    }
 
     // the shell it went to fetch, held up in front of it like something precious
     if (c.carrying) {
@@ -12667,6 +12767,7 @@
       window.__pluckedName = { give: nameSelf };
       window.__pluckedTally = { cut: cutTally, post: homePost };
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
+      window.__pluckedCrab = { post: crabPost };
     }
     G.shape = shapeForBoot();
     resize();

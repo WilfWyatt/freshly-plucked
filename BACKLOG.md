@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **The crab keeps out of the weather with him.** The crab followed him and sat
+  beside him at a view, but rain and squalls did not touch it. Now, when the
+  sky turns to rain or a squall and its friend is near, it scuttles in under
+  the nearest roof and settles close to a fire if one burns there, and stays
+  until the weather passes. When he climbs the hill to the stone, it waits at
+  the foot of the rise, the way he came up. In the evening, when he is home,
+  it walks to the hearth and dozes beside it, eyes closed, until morning or
+  until he walks away. Nothing here is a plan, a find or a goal; it is only
+  what a friend does. None of it is saved beyond the friendship the crab
+  already keeps, and an older save with a friendly crab gets all of it.
+
+## Done in the last pass
+
 - **A day of rest he chooses.** A worn man or a man whose belly has turned used
   to get up anyway and look for work. Now, when his spirit is low or his belly
   has turned, and he has a roof, he gives himself the day. He goes in under his
@@ -13,8 +26,6 @@
   never stops a run that needs him. It is never a recipe, a find or a goal, and
   it changes no choice at the door. The day of the rest goes into the save with
   the run, and an older save opens with no rest taken.
-
-## Done in the last pass
 
 - **He keeps count of his own days.** The other sailor cut forty days into two
   posts. He cut none. Now, once he has a roof or a hearth, each evening closes
@@ -624,15 +635,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **The crab keeps out of the weather with him.** The crab follows him and sits
-  beside him at a view, but rain and squalls do not touch it. Now, when the sky
-  turns and his friend is near, it scuttles in under the same roof and stays
-  close to the fire until the weather passes. When he climbs the hill to the
-  stone it waits at the foot of it. In the evening it dozes by the hearth.
-  None of it is saved beyond the friendship it already has.
-  Why: the one friendship on the island is the warmest thing in it, and it
-  costs no new system to let weather happen to it.
 
 - **His spirit has a sound.** The work sounds are the same on a glad day and a
   low one. Now, when he is glad while he works or walks, a quiet low hum comes
