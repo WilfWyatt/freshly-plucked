@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **A stone for the other sailor.** He works out the forty days and the sea
+  that kept the man, and then the grave is only a thing he passes. Now, once he
+  knows the sum, a quiet hour on the far shore with nothing pressing is enough
+  for him to walk over to the grave and leave something at the foot of the
+  board. It is a shell he carries, or a pale stone he does not need for his
+  plans; if his pockets hold neither, he picks a shell from the far shore's own
+  sand and carries it back. He sets it down in the grass by the board and sits
+  with it a moment. One line, said once, in his own words. It is never a plan,
+  never a recipe and never a find, it is not on the door's list and it does not
+  change his choice there. A shell or a pale stone is drawn at the foot of the
+  board and stays there, and the save keeps it with the run; a save from before
+  it finds the grave bare.
+
+## Done in the last pass
+
 - **Wild things that live their own day.** Gulls, hares, lizards and frogs each
   said one line and then only sat there. Now each keeps a small life of its own,
   run by the hour and the weather, and none of it is told to him. Gulls walk up
@@ -16,8 +31,6 @@
   faster. The marks go into the save with the run, and an older save starts on
   clean ground. He still meets each kind only by chance, and no plan names any
   of them.
-
-## Done in the last pass
 
 - **An hour by the fire at night.** Night used to be mostly a fade to sleep.
   Now, on a dry night, a man with a lit fire and a roof or a seat stays up a
@@ -547,13 +560,7 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **A stone for the other sailor.** He works out the forty days and the sea
-   that kept the man, and then the grave is only a thing he passes. After he
-   knows the sum, when he is on the far shore with nothing pressing and a small
-   thing to spare (a shell, a pale stone), let him walk to the grave and set it
-   at the foot of the board. It is never a plan and never a find, it is said
-   once in his own words, and the save keeps it there. (small)
-2. **The sound of his own work.** Understanding has a chime and walking has its
+1. **The sound of his own work.** Understanding has a chime and walking has its
    ground, but his hands are quiet: no axe in the wood, no hammer on a plank, no
    flint struck, no water drawn from the well. Give the main kinds of work one
    short sound each, low in the mix, mixed under the wind and the sea. (small)

@@ -470,6 +470,8 @@
     monoAwed: false,
     isletAwed: false,
     isletMark: false,
+    graveGift: null,
+    graveAt: 0,
     fearSaid: 0,
     nodes: [],
     fires: [],
@@ -3913,6 +3915,68 @@
     return true;
   }
 
+  // A small thing for the other sailor. Once he knows the sum, the grave is only
+  // a thing he passes, and on a quiet hour on that shore he leaves something at
+  // the foot of the board. It is never a find, never a recipe and never on the
+  // door's list: he does not set out for it, he is already there.
+  function graveGiftReady() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
+    if (!G.onIslet || G.graveGift) return false;
+    if (!G.explained['sailor-story'] || !storyReady()) return false;
+    if (G.hunger < 50 || G.thirst < 45 || G.cold || G.fear > 0.5) return false;
+    if (nightAmount(G.dayFrac) > 0.42) return false;
+    if (G.weather.kind === 'rain' || G.weather.kind === 'storm') return false;
+    return true;
+  }
+
+  // a shell, or a pale stone he does not need for his plans. If his pockets hold
+  // neither, the far shore's own sand has shells, and he goes to take one.
+  function graveOffering() {
+    if (!graveGiftReady()) return false;
+    const grave = nearestNodeOfType('grave', 4000);
+    if (!grave) return false;
+    let thing = null;
+    if ((G.inv.shell || 0) > 0) thing = 'shell';
+    else if ((G.inv.stone || 0) > 0 && !wantedKinds().has('stone')) thing = 'stone';
+    if (thing) {
+      say('the other sailor\u2019s grave');
+      goToGrave(grave);
+      return true;
+    }
+    if (G.time < (G.graveAt || 0) || G.time < (G.carryFullUntil || 0)) return false;
+    const shell = nearestNodeOfType('shell', 4000);
+    if (!shell) return false;
+    G.graveAt = G.time + 30;
+    say('a shell from this shore');
+    goToShell(shell);
+    return true;
+  }
+
+  // He sets it down at the foot of the board and stays a moment. One line, once.
+  function setGraveGift(n) {
+    if (G.graveGift) return;
+    let thing = null;
+    if ((G.inv.shell || 0) > 0) thing = 'shell';
+    else if ((G.inv.stone || 0) > 0 && !wantedKinds().has('stone')) thing = 'stone';
+    if (!thing) return;
+    startAction(1.5, 'setting it at the foot of the board', () => {
+      takeItem(thing, 1);
+      G.graveGift = thing;
+      const shell = thing === 'shell';
+      markDay('grave-gift', 7, shell
+        ? 'i left a shell at the foot of the other sailor\u2019s board.'
+        : 'i left a pale stone at the foot of the other sailor\u2019s board.');
+      explainOnce('grave-gift', shell ? 'A shell for the other sailor.' : 'A stone for the other sailor.',
+        'He sets ' + (shell ? 'the pale shell' : 'the pale stone') + ' down at the foot of the board, in the grass, where a thing left for a man can be seen. Forty days the other sailor counted, and the sea kept him. Someone came after him and read the count, and left a small thing where the count stopped.',
+        'a thing left at the other sailor\u2019s grave');
+      think('someone should know he was here.');
+      feel('wonder', 6, 'the other sailor');
+      burst(n.x, n.y - 8, shell ? '#ecd6c0' : '#cdc9b8', 9, 44);
+      sitFor(4, 'sitting by the other sailor\u2019s grave');
+      saveRunSoon();
+    });
+  }
+
   function interactFire(f) {
     if (f.fuel <= 0) {
       // the ashes are still his fire. A stick puts it back.
@@ -4668,6 +4732,14 @@
     G.plan = { kind: 'marks', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
   }
 
+  function goToGrave(n) {
+    G.plan = { kind: 'grave', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
+  }
+
+  function goToShell(n) {
+    G.plan = { kind: 'shell', target: n, arrive: nodeArrive(n), t: 0, bestD: Infinity, stuck: 0 };
+  }
+
   // the bar has two ends, and one of them is on the far shore. He walks to the
   // near end first, because the sea on either side is still the sea.
   function goToBar(end, cross) {
@@ -5078,6 +5150,10 @@
       if (night) { sleep(); G.autoPause = 1.2; return; }
     }
 
+    // the other sailor's grave is only a thing he passes, until the sum is known
+    // and he has a small thing to leave. Not a plan, and not a find.
+    if (graveOffering()) return;
+
     // the crab is not on any list. If it is nearby and he is still, it may
     // wander over; if he walks at it, it leaves. That is the whole arrangement.
 
@@ -5173,6 +5249,8 @@
     G.autoPause = mr(0.5, 1.1);
     if (kind === 'node') interactNode(target);
     else if (kind === 'marks') cutOwnMark(target);
+    else if (kind === 'grave') setGraveGift(target);
+    else if (kind === 'shell') harvestNode(target, 'shell', 1, 0.35, 'collecting');
     else if (kind === 'fire') interactFire(target);
     else if (kind === 'feed') feedFire(target);
     else if (kind === 'shelter') sleep();
@@ -9492,6 +9570,32 @@
     ctx.strokeStyle = 'rgba(60, 48, 34, 0.45)';
     ctx.lineWidth = 1.1;
     ctx.stroke();
+    // a small thing left at the foot of the board, once he has read the count
+    if (G.graveGift === 'shell') {
+      ctx.fillStyle = '#ecd6c0';
+      ctx.strokeStyle = 'rgba(70, 62, 52, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-4, -3);
+      ctx.quadraticCurveTo(0, -10, 6, -6);
+      ctx.quadraticCurveTo(5, -1, -4, -3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(170, 128, 104, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(-2.5, -4); ctx.lineTo(-1, -7);
+      ctx.moveTo(0, -4); ctx.lineTo(1.5, -7.2);
+      ctx.moveTo(2.4, -3.6); ctx.lineTo(3.6, -6);
+      ctx.stroke();
+    } else if (G.graveGift === 'stone') {
+      ctx.fillStyle = '#cdc9b8';
+      ctx.strokeStyle = 'rgba(70, 64, 54, 0.42)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(1, -4, 5.4, 3.8, 0.18, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 252, 238, 0.5)';
+      ctx.beginPath(); ctx.ellipse(0, -5.2, 2.1, 1.1, -0.25, 0, TAU); ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -11400,6 +11504,7 @@
         onIslet: G.onIslet,
         seenIslet: G.seenIslet,
         isletMark: G.isletMark ? 1 : 0,
+        graveGift: G.graveGift || null,
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
         puddles: (G.puddles || []).map((q) => [
           Math.round(q.x), Math.round(q.y), Math.round(q.r),
@@ -11550,6 +11655,7 @@
     G.onIslet = !!data.onIslet;
     G.seenIslet = !!data.seenIslet;
     G.isletMark = !!data.isletMark;
+    G.graveGift = data.graveGift === 'shell' || data.graveGift === 'stone' ? data.graveGift : null;
     G.weather = Object.assign({ kind: 'clear', t: 0, next: 90, wind: 0.4 }, data.weather || {});
     // the days he has written down come back with the run; a day already
     // written is not written twice
@@ -11680,6 +11786,8 @@
     G.monoAwed = false;
     G.isletAwed = false;
     G.isletMark = false;
+    G.graveGift = null;
+    G.graveAt = 0;
     G.fearSaid = 0;
     G.spooked = false;
     G.huddleUntil = 0;
