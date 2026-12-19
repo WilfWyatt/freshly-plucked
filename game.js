@@ -577,6 +577,7 @@
     landCells: 0,
     wet: 0,
     sick: 0,
+    rest: null,
     gustUntil: 0,
     omens: [],
     omenCool: { breeze: 0, leaf: 0, star: 0 },
@@ -3128,6 +3129,107 @@
     return true;
   }
 
+  // A day of rest he chooses. A worn man or a man whose belly has turned, with
+  // a roof to stay under, gives himself the day: he goes in, feeds the fire,
+  // hones what he carries and watches the rain. He takes nothing up until the
+  // next dawn, and the rest ends at once if hunger or thirst grows.
+  const REST_SPIRIT = 35;
+  const REST_NEED = 40;
+  const REST_FIRE_LOW = 90;
+
+  function restingNow() {
+    return !!(G.rest && G.rest.day === G.day && !G.rest.ended);
+  }
+
+  function hasRoof() {
+    return (G.shelters || []).length > 0 ||
+      (G.structures || []).some((s) => s.type === 'hut' || s.type === 'shelter');
+  }
+
+  // the moment the day is his to give: low spirit or a turned belly, with a
+  // roof, in daylight, and no urgent need in the way
+  function restWanted() {
+    if (!G.started || G.overlay || G.sleepTimer || G.action || G.onIslet) return false;
+    if (!hasRoof()) return false;
+    if (G.rest && G.rest.day === G.day) return false;
+    if (G.cold || G.fear > 0.5) return false;
+    if (G.hunger < REST_NEED || G.thirst < REST_NEED) return false;
+    if (!(G.spirit < REST_SPIRIT || G.sick > G.time)) return false;
+    if (nightAmount(G.dayFrac) > 0.5 || G.dayFrac >= 0.80) return false;
+    return true;
+  }
+
+  function beginRest() {
+    G.rest = { day: G.day, ended: false };
+    G.plan = null;
+    G.autoPause = 0.8;
+    say('giving himself the day');
+    G.thoughtCd = 0;
+    think('today i give myself the day.');
+    markDay('rest', 6, 'i gave myself the day.');
+    saveRunSoon();
+  }
+
+  // it ends at once if hunger or thirst grows
+  function restOver() {
+    if (!restingNow()) return false;
+    return G.hunger < REST_NEED || G.thirst < REST_NEED;
+  }
+
+  function endRest() {
+    if (!G.rest) return;
+    G.rest.ended = true;
+    G.plan = null;
+    G.autoPause = 0.2;
+    saveRunSoon();
+  }
+
+  // the fire of his own roof, not the beacon on the hill
+  function restFire() {
+    const p = G.player;
+    let best = null, bd = 320 * 320;
+    for (const f of G.fires) {
+      if (f.beacon || !sameLand(f.x, f.y)) continue;
+      const d = dist2(f.x, f.y, p.x, p.y);
+      if (d < bd) { bd = d; best = f; }
+    }
+    return best;
+  }
+
+  function restMind() {
+    const p = G.player;
+    // stay in: get under the roof first
+    if (!roofOver(p.x, p.y)) {
+      const shelter = nearestShelter();
+      if (shelter) {
+        say('back under his roof');
+        goToRoof(shelter);
+        return;
+      }
+    }
+    // feed the fire when it runs low
+    const fire = restFire();
+    if (fire && wood() > 0 && fire.fuel < REST_FIRE_LOW) {
+      say('feeding the fire');
+      goToFire(fire, 'feed');
+      return;
+    }
+    // mend what he carries
+    if (mendTools()) return;
+    // and watch the rain from the dry
+    const wet = G.weather.kind === 'rain' || G.weather.kind === 'storm';
+    if (wet) {
+      say(pickOne(['watching the rain', 'listening to the rain on the roof']));
+      G.autoPause = mr(3.5, 6);
+      return;
+    }
+    const lines = fire && fire.fuel > 0
+      ? ['resting today', 'watching the fire', 'sitting by the fire', 'doing nothing today']
+      : ['resting today', 'sitting under his roof', 'doing nothing today', 'taking the weight off'];
+    say(pickOne(lines));
+    G.autoPause = mr(3.5, 6);
+  }
+
   function seaCraft() {
     return buildAt('sail') || buildAt('boat') || buildAt('raft') || null;
   }
@@ -4241,6 +4343,7 @@
       closeDay();
       G.dayFrac = 0.24;
       G.day += 1;
+      G.rest = null;
       G.spirit = clamp(G.spirit + (inBed ? 74 : 58) + G.comfort * 1.1, 0, 100);
       G.hunger = clamp(G.hunger - (inBed ? 4 : 7), 0, 100);
       G.thirst = clamp(G.thirst - 8, 0, 100);
@@ -4281,6 +4384,7 @@
     closeDay();
     G.dayFrac = 0.26;
     G.day += 1;
+    G.rest = null;
     p.x = G.spawn.x;
     p.y = G.spawn.y;
     G.cam.x = p.x;
@@ -4312,7 +4416,7 @@
 
   function advanceTime(dt) {
     G.dayFrac += dt / DAY;
-    if (G.dayFrac >= 1) { G.dayFrac -= 1; closeDay(); G.day += 1; }
+    if (G.dayFrac >= 1) { G.dayFrac -= 1; closeDay(); G.day += 1; G.rest = null; }
   }
 
   // The year turns under him. He has no calendar: he sees the ground change,
@@ -4873,6 +4977,12 @@
     G.plan = { kind: 'shelter', target: s, arrive: 54, t: 0, bestD: Infinity, stuck: 0 };
   }
 
+  // walking home for a day of rest. It is not sleep: he only means to get
+  // under his own roof and stay there.
+  function goToRoof(s) {
+    G.plan = { kind: 'roof', target: s, arrive: 34, t: 0, bestD: Infinity, stuck: 0 };
+  }
+
   function goToStructure(s, kind) {
     G.plan = { kind: kind || 'structure', target: s, arrive: 46, t: 0, bestD: Infinity, stuck: 0 };
   }
@@ -5379,6 +5489,7 @@
     else if (kind === 'fire') interactFire(target);
     else if (kind === 'feed') feedFire(target);
     else if (kind === 'shelter') sleep();
+    else if (kind === 'roof') { /* home for the day; the rest goes on from here */ }
     else if (kind === 'structure') interactStructure(target);
     else if (kind === 'plot') interactPlot(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
@@ -5434,6 +5545,26 @@
     }
 
     const p = G.player;
+
+    // a day of rest he chose: low spirit or a turned belly, with a roof over
+    // him. He stays in and takes nothing up until the next dawn, unless hunger
+    // or thirst grows.
+    if (restingNow()) {
+      if (restOver()) {
+        endRest();
+      } else if (nightAmount(G.dayFrac) <= 0.5) {
+        if (!G.plan) {
+          if (G.autoPause > 0) { G.autoPause -= dt; return; }
+          restMind();
+          return;
+        }
+        // a short errand of the rest (walking home or to the fire) runs below
+      }
+      // at night the rest lets go and ordinary night business takes over
+    } else if (restWanted()) {
+      beginRest();
+      return;
+    }
 
     // one evening the paper says something back to him, and what it says is
     // where he goes next. It is a plan of his own, so it comes before the day's
@@ -11723,6 +11854,7 @@
         names: G.names || {},
         self: G.self || '',
         tally: G.tally ? { n: G.tally.n, x: Math.round(G.tally.x), y: Math.round(G.tally.y), kind: G.tally.kind } : null,
+        rest: G.rest && G.rest.day === G.day ? { day: G.rest.day, ended: G.rest.ended ? 1 : 0 } : null,
         journal: (G.journal || []).slice(-60),
         visited: G.visited,
         chart: G.charted,
@@ -11919,6 +12051,11 @@
     if (G.home && !footOnLand(G.home.x, G.home.y, 30)) {
       G.home = findFootNear(G.home.x, G.home.y, 30, 'hut');
     }
+    // a day of rest goes with the run; an older save opens with none taken
+    G.rest = null;
+    if (data.rest && typeof data.rest.day === 'number' && data.rest.day === G.day) {
+      G.rest = { day: G.day, ended: !!data.rest.ended };
+    }
     // his own count stays on the home it was cut into
     if (G.tally) {
       const post = homePost();
@@ -12024,6 +12161,7 @@
     G.names = {};
     G.self = '';
     G.tally = null;
+    G.rest = null;
     G.journal = [];
     G.journalDay = 0;
     G.dayMarks = {};
@@ -12528,6 +12666,7 @@
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
       window.__pluckedName = { give: nameSelf };
       window.__pluckedTally = { cut: cutTally, post: homePost };
+      window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
     }
     G.shape = shapeForBoot();
     resize();

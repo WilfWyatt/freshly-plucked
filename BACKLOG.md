@@ -2,6 +2,20 @@
 
 ## Done in this pass
 
+- **A day of rest he chooses.** A worn man or a man whose belly has turned used
+  to get up anyway and look for work. Now, when his spirit is low or his belly
+  has turned, and he has a roof, he gives himself the day. He goes in under his
+  roof and stays there: he feeds the fire while it is low, hones what he
+  carries on the pale stone, and watches the rain from the dry. He takes
+  nothing up until the next dawn: no gathering, no fishing, no building, no
+  plan. One line in his own words says he is giving himself the day, and the
+  day's entry keeps it. The rest ends at once if hunger or thirst grows, so it
+  never stops a run that needs him. It is never a recipe, a find or a goal, and
+  it changes no choice at the door. The day of the rest goes into the save with
+  the run, and an older save opens with no rest taken.
+
+## Done in the last pass
+
 - **He keeps count of his own days.** The other sailor cut forty days into two
   posts. He cut none. Now, once he has a roof or a hearth, each evening closes
   with one small pale cut on its post or frame, beside the ones before it, in
@@ -12,8 +26,6 @@
   builds a new home away from the old one he starts a new count there; a lean-to
   turned into a hut keeps the count it had. None of it is a plan, a find or a
   goal, and nothing is explained.
-
-## Done in the last pass
 
 - **He gives himself a name.** Places had names of their own and the journal
   was in his own hand, but he was only ever "he". Now on a quiet evening, once
@@ -612,17 +624,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **A day of rest he chooses.** A worn man, a sick man, or a man who wakes to
-  rain on his roof still gets up and looks for work. Now, when his spirit is
-  low or his belly has turned, and he has a roof, he gives himself the day. He
-  stays in, feeds the fire, mends what he carries, watches the rain, and takes
-  nothing up until the next dawn. One line in his own words says he is giving
-  himself the day. It ends at once if hunger or thirst grows, so a rest never
-  stops a run that needs him.
-  Why: everything he does is chosen, and choosing not to work is one more
-  choice a life has. It also gives low spirit a place to go besides a slow
-  walk.
 
 - **The crab keeps out of the weather with him.** The crab follows him and sits
   beside him at a view, but rain and squalls do not touch it. Now, when the sky
