@@ -568,4 +568,75 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-Nothing ranked is left. The list will take new items when they come.
+- **The stone hums in his ears.** The island calls it the humming stone, and the
+  ending says the hum opens into a door, but the stone has never made a sound.
+  Now a low hum comes from the hill: faint at the foot of it, plain beside the
+  stone, and gone when he walks away. It sits under the wind and the sea, rises
+  and falls slowly, and quickens a little as his count fills. When nothing is
+  left to do the hum turns soft, the way a friend hums. At the door it opens
+  out once into a held warm tone. The sound button turns it off with the rest.
+  Nothing new is saved.
+  Why: it closes the widest gap between what the island says and what it sounds
+  like. The one goal he has becomes something he can hear from far off, and no
+  card has to explain it.
+
+- **What his hands make wears out, and he mends it.** An axe, a spear, a knife
+  and a hoe are made once and then last for ever. Now each one dulls as he uses
+  it. A dull axe needs more strokes; a blunted spear finds the fish less often;
+  a knife cuts slowly. He sees it when it starts, and in a quiet hour by the
+  fire or under his roof he hones the edge on a pale stone and straightens what
+  is bent. A mended tool is good again, at no cost but a little time. A tool
+  never breaks beyond mending, so no run is stopped by it. The edge goes into
+  the save.
+  Why: care is what this island is made of — the fire fed, the roof kept, the
+  garden watered — and his tools are the one thing he makes that nothing looks
+  after. Mending by the fire gives the evening a small use and makes the things
+  he made feel owned.
+
+- **He gives himself a name.** Places get names of their own, the journal is in
+  his own hand, but he is only ever "he". Now on a quiet evening, once he has a
+  roof or a fire and a little peace, he gives himself a name, drawn the same way
+  as place names from a long list of plain ones. It is written at the head of
+  his journal days, said once in his own words, and kept in the save. The
+  ending card says it once, softly, before he steps through. No plan ever names
+  it and it changes no choice.
+  Why: the whole island is becoming his, place by place, and he is the only
+  thing on it without a name. It is a small thing that makes the run a life,
+  not only a record.
+
+- **He keeps count of his own days.** The other sailor cut forty days into two
+  posts. He cuts none. Now, once he has a roof or a hearth, every evening ends
+  with one small pale cut on its post or frame, beside the ones before it. The
+  cuts are drawn in the world where he lives, counted in the journal with the
+  days, and kept in the save. If he moves house he starts a new count there.
+  None of it is a plan, a find, or a goal, and nothing is explained.
+  Why: it echoes the other sailor's tally without a word about it, and it puts
+  the passing days into the ground of his home instead of only on the screen.
+
+- **A day of rest he chooses.** A worn man, a sick man, or a man who wakes to
+  rain on his roof still gets up and looks for work. Now, when his spirit is
+  low or his belly has turned, and he has a roof, he gives himself the day. He
+  stays in, feeds the fire, mends what he carries, watches the rain, and takes
+  nothing up until the next dawn. One line in his own words says he is giving
+  himself the day. It ends at once if hunger or thirst grows, so a rest never
+  stops a run that needs him.
+  Why: everything he does is chosen, and choosing not to work is one more
+  choice a life has. It also gives low spirit a place to go besides a slow
+  walk.
+
+- **The crab keeps out of the weather with him.** The crab follows him and sits
+  beside him at a view, but rain and squalls do not touch it. Now, when the sky
+  turns and his friend is near, it scuttles in under the same roof and stays
+  close to the fire until the weather passes. When he climbs the hill to the
+  stone it waits at the foot of it. In the evening it dozes by the hearth.
+  None of it is saved beyond the friendship it already has.
+  Why: the one friendship on the island is the warmest thing in it, and it
+  costs no new system to let weather happen to it.
+
+- **His spirit has a sound.** The work sounds are the same on a glad day and a
+  low one. Now, when he is glad while he works or walks, a quiet low hum comes
+  from him, a few notes that change with what he does. When his spirit is low
+  there is only a breath. The sound is very soft, sits under the wind, the sea
+  and the work itself, and the sound button turns it off with the rest.
+  Why: it ties the new work sounds to how he feels, and makes his inner state
+  audible in a game that otherwise shows it only on his face and in his walk.
