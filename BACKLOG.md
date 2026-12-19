@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **He keeps count of his own days.** The other sailor cut forty days into two
+  posts. He cut none. Now, once he has a roof or a hearth, each evening closes
+  with one small pale cut on its post or frame, beside the ones before it, in
+  groups of five. The cuts are drawn on the door frame of his hut, the post of
+  his lean-to, or the front stones of his hearth, and the count sits in his
+  journal under "the days" beside the day entries. It goes into the save with
+  the run, and an older save starts its count on the evening it loads. If he
+  builds a new home away from the old one he starts a new count there; a lean-to
+  turned into a hut keeps the count it had. None of it is a plan, a find or a
+  goal, and nothing is explained.
+
+## Done in the last pass
+
 - **He gives himself a name.** Places had names of their own and the journal
   was in his own hand, but he was only ever "he". Now on a quiet evening, once
   he has a roof or a fire and a little peace, he gives himself a name. It is
@@ -11,8 +24,6 @@
   through. It goes into the save with the run, an older save opens without a
   name and can still find one, and a new run starts unnamed. No plan ever names
   it, it is never a find or a goal, and it changes no choice he makes.
-
-## Done in the last pass
 
 - **What his hands make wears out, and he mends it.** An axe, a spear, a knife
   and a hoe used to be counts that ran out, and the tool went quiet when it
@@ -601,15 +612,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **He keeps count of his own days.** The other sailor cut forty days into two
-  posts. He cuts none. Now, once he has a roof or a hearth, every evening ends
-  with one small pale cut on its post or frame, beside the ones before it. The
-  cuts are drawn in the world where he lives, counted in the journal with the
-  days, and kept in the save. If he moves house he starts a new count there.
-  None of it is a plan, a find, or a goal, and nothing is explained.
-  Why: it echoes the other sailor's tally without a word about it, and it puts
-  the passing days into the ground of his home instead of only on the screen.
 
 - **A day of rest he chooses.** A worn man, a sick man, or a man who wakes to
   rain on his roof still gets up and looks for work. Now, when his spirit is

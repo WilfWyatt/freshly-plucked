@@ -518,6 +518,7 @@
     storyAt: 0,
     names: {},
     self: '',
+    tally: null,
     journal: [],
     journalDay: 0,
     dayMarks: {},
@@ -8603,6 +8604,9 @@
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(w - 13, -h + 14, 46, 0, TAU); ctx.fill();
     }
+    if (G.tally && G.tally.kind === 'hut' && dist2(G.tally.x, G.tally.y, s.x, s.y) < 60 * 60) {
+      drawTallyCuts(G.tally.n, -36, -34, 2, 11, 5.4, 60);
+    }
     ctx.restore();
   }
 
@@ -8650,6 +8654,9 @@
     ctx.beginPath(); ctx.ellipse(0, -7, 8, 5, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#5d4c3c';
     ctx.beginPath(); ctx.ellipse(0, -9, 6.4, 2.4, 0, 0, TAU); ctx.fill();
+    if (G.tally && G.tally.kind === 'hearth' && dist2(G.tally.x, G.tally.y, s.x, s.y) < 60 * 60) {
+      drawTallyCuts(G.tally.n, -14, 5.4, 3, 9.4, 4.0, 30);
+    }
     ctx.restore();
   }
 
@@ -9536,6 +9543,37 @@
   // side in groups of five, a rag of sail at the top. The home post counted the
   // days before he crossed; the far one counted the days after. One pale cut of
   // his own goes under the far post's groups once he has made it.
+  // his own count: pale cuts in groups of five, like the other sailor's tally,
+  // drawn on the door frame of his hut, the post of his lean-to or the front
+  // stones of his hearth. Nothing explains it; it is only the days going by.
+  function drawTallyCuts(n, x, y, cols, colW, rowH, max) {
+    const total = Math.min(n || 0, max);
+    if (total <= 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#ece0bf';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    const tall = 3.4;
+    for (let g = 0; g < Math.ceil(total / 5); g++) {
+      const cx = x + (g % cols) * colW;
+      const cy = y + Math.floor(g / cols) * rowH;
+      const k = Math.min(5, total - g * 5);
+      for (let i = 0; i < Math.min(4, k); i++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + i * 2, cy);
+        ctx.lineTo(cx + i * 2, cy + tall);
+        ctx.stroke();
+      }
+      if (k === 5) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 1, cy + tall);
+        ctx.lineTo(cx + 7, cy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawMarks(n) {
     const far = n.type !== 'hpost';
     const days = far ? FAR_POST_DAYS : HOME_POST_DAYS;
@@ -10115,6 +10153,10 @@
     ctx.beginPath();
     ctx.ellipse(0, -5, 18, 15, 0, Math.PI, TAU);
     ctx.fill();
+    if (G.tally && G.tally.kind === 'shelter' && dist2(G.tally.x, G.tally.y, s.x, s.y) < 60 * 60) {
+      drawTallyCuts(Math.min(G.tally.n, 25), 20, -26, 1, 0, 5.4, 25);
+      if (G.tally.n > 25) drawTallyCuts(G.tally.n - 25, -28, -26, 1, 0, 5.4, 25);
+    }
     ctx.restore();
   }
 
@@ -10917,6 +10959,33 @@
     return lines[G.day % lines.length];
   }
 
+  // The home his count is cut into: a roof if he has one, else a hearth. If he
+  // builds a new home away from the old one the count starts again there.
+  function homePost() {
+    const roofs = G.shelters || [];
+    const hut = roofs.find((s) => s.hut);
+    if (hut) return { x: hut.x, y: hut.y, kind: 'hut' };
+    const lean = roofs.find((s) => !s.hut);
+    if (lean) return { x: lean.x, y: lean.y, kind: 'shelter' };
+    const hearth = (G.structures || []).find((s) => s.type === 'hearth');
+    if (hearth) return { x: hearth.x, y: hearth.y, kind: 'hearth' };
+    return null;
+  }
+
+  function cutTally() {
+    if (!G.started) return;
+    const post = homePost();
+    if (!post) return;
+    if (!G.tally || dist2(G.tally.x, G.tally.y, post.x, post.y) > 420 * 420) {
+      G.tally = { n: 1, x: post.x, y: post.y, kind: post.kind };
+    } else {
+      G.tally.n += 1;
+      G.tally.x = post.x;
+      G.tally.y = post.y;
+      G.tally.kind = post.kind;
+    }
+  }
+
   // The evening closes the day: it keeps the heaviest mark, or a quiet line if
   // nothing in the day stood out. The entry is kept with the run.
   function closeDay() {
@@ -10940,6 +11009,7 @@
     G.daySeq = 0;
     G.dayWeather = [];
     markSky();
+    cutTally();
     refreshJournal();
     saveRunSoon();
   }
@@ -10974,10 +11044,17 @@
     let html = '';
     // the days, newest first: one short line each evening in his own hand
     const days = (G.journal || []).slice().reverse();
-    if (days.length || G.self) {
+    if (days.length || G.self || G.tally) {
       html += '<li class="chap"><h4>the days</h4></li>';
       if (G.self) {
         html += '<li class="selfname"><span class="dayhead">his name</span><em>' + esc(G.self) + '</em></li>';
+      }
+      if (G.tally) {
+        const where = G.tally.kind === 'hut' ? 'on the frame of his hut'
+          : G.tally.kind === 'shelter' ? 'on the post of his roof'
+            : 'on the stone of his hearth';
+        html += '<li class="tallycount"><span class="dayhead">his own count</span><em>' +
+          G.tally.n + (G.tally.n === 1 ? ' cut ' : ' cuts ') + where + '</em></li>';
       }
       for (const e of days) {
         html += '<li class="dayentry"><div>' +
@@ -11645,6 +11722,7 @@
         met: G.met,
         names: G.names || {},
         self: G.self || '',
+        tally: G.tally ? { n: G.tally.n, x: Math.round(G.tally.x), y: Math.round(G.tally.y), kind: G.tally.kind } : null,
         journal: (G.journal || []).slice(-60),
         visited: G.visited,
         chart: G.charted,
@@ -11734,6 +11812,12 @@
     G.met = data.met || {};
     G.names = data.names || {};
     G.self = typeof data.self === 'string' ? data.self : '';
+    G.tally = null;
+    if (data.tally && typeof data.tally.n === 'number' && data.tally.n > 0 &&
+        typeof data.tally.x === 'number' && typeof data.tally.y === 'number' &&
+        (data.tally.kind === 'hut' || data.tally.kind === 'shelter' || data.tally.kind === 'hearth')) {
+      G.tally = { n: Math.floor(data.tally.n), x: data.tally.x, y: data.tally.y, kind: data.tally.kind };
+    }
     G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
@@ -11835,6 +11919,13 @@
     if (G.home && !footOnLand(G.home.x, G.home.y, 30)) {
       G.home = findFootNear(G.home.x, G.home.y, 30, 'hut');
     }
+    // his own count stays on the home it was cut into
+    if (G.tally) {
+      const post = homePost();
+      if (post && dist2(post.x, post.y, G.tally.x, G.tally.y) < 420 * 420) {
+        G.tally.x = post.x; G.tally.y = post.y; G.tally.kind = post.kind;
+      }
+    }
     G.onIslet = !!data.onIslet;
     G.seenIslet = !!data.seenIslet;
     G.isletMark = !!data.isletMark;
@@ -11932,6 +12023,7 @@
     G.storyAt = 0;
     G.names = {};
     G.self = '';
+    G.tally = null;
     G.journal = [];
     G.journalDay = 0;
     G.dayMarks = {};
@@ -12435,6 +12527,7 @@
       window.__pluckedSfx = sfx;
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
       window.__pluckedName = { give: nameSelf };
+      window.__pluckedTally = { cut: cutTally, post: homePost };
     }
     G.shape = shapeForBoot();
     resize();
