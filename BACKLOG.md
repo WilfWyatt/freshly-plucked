@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **What his hands make wears out, and he mends it.** An axe, a spear, a knife
+  and a hoe used to be counts that ran out, and the tool went quiet when it
+  did. Now each one keeps an edge that dulls with work and never gives out. The
+  edge is saved with the run, and an older save opens with every tool sharp. A
+  dull axe takes more strokes for the same wood, a blunted spear slips more
+  fish, a dull knife cuts reeds and grain slowly, and a dull hoe turns a bed
+  slowly. He sees it when it starts: the tool in his pockets reads "dull" and
+  he says in one panel what the edge has done. In a quiet hour by a lit fire or
+  under his own roof he turns the edge on a pale stone and straightens what is
+  bent, and every tool he carries is sharp again at no cost but a little time.
+  The mending is never a plan, a recipe or a find, and no tool breaks beyond
+  mending, so a run is never stopped by one.
+
+## Done in the last pass
+
 - **The stone hums in his ears.** The island called it the humming stone, and
   the ending said the hum opened into a door, but the stone had never made a
   sound. Now a low hum comes from the hill: faint at the foot of it, plain
@@ -12,8 +27,6 @@
   warm tone that fades behind the ending. It always sits under the wind and
   the sea, the sound button turns it off with the rest, and nothing new is
   saved.
-
-## Done in the last pass
 
 - **The sound of his own work.** Understanding had a chime and walking had its
   ground, but his hands worked in silence. Now the main kinds of work each make
@@ -578,19 +591,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **What his hands make wears out, and he mends it.** An axe, a spear, a knife
-  and a hoe are made once and then last for ever. Now each one dulls as he uses
-  it. A dull axe needs more strokes; a blunted spear finds the fish less often;
-  a knife cuts slowly. He sees it when it starts, and in a quiet hour by the
-  fire or under his roof he hones the edge on a pale stone and straightens what
-  is bent. A mended tool is good again, at no cost but a little time. A tool
-  never breaks beyond mending, so no run is stopped by it. The edge goes into
-  the save.
-  Why: care is what this island is made of — the fire fed, the roof kept, the
-  garden watered — and his tools are the one thing he makes that nothing looks
-  after. Mending by the fire gives the evening a small use and makes the things
-  he made feel owned.
 
 - **He gives himself a name.** Places get names of their own, the journal is in
   his own hand, but he is only ever "he". Now on a quiet evening, once he has a

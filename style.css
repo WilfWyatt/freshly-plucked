@@ -301,6 +301,9 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
 }
 .chip.tool { border-color: rgba(199, 106, 74, 0.42); background: rgba(255, 249, 241, 0.95); }
 .chip.tool .ico { border-radius: 50% 50% 2px 2px; background: #c76a4a; }
+.chip.tool.dull { border-color: rgba(138, 116, 68, 0.48); background: rgba(250, 244, 229, 0.95); }
+.chip.tool.dull .ico { background: #9a8f78; }
+.chip.tool.dull b { color: #8a7444; }
 
 /* ------------------------------------------------ craft */
 #craftPanel {

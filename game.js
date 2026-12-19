@@ -109,6 +109,16 @@
     torch:  { name: 'torch',  dur: 30 },
   };
 
+  // The four things his hands make to use by hand are not spent like sticks.
+  // Each has an edge that dulls with work and comes back on a pale stone. They
+  // never give out: a dull tool only does its work worse.
+  const MEND_TOOLS = ['axe', 'spear', 'knife', 'hoe'];
+  const TOOL_EDGE = { axe: 0.10, spear: 0.12, knife: 0.08, hoe: 0.18 };
+  const EDGE_MIN = 0.15;    // an edge wears down to here and no further
+  const EDGE_DULL = 0.65;   // below this the work goes slower
+  const EDGE_HONE = 0.55;   // below this a quiet hour goes to the stone
+  const zeroEdges = () => ({ axe: 1, spear: 1, knife: 1, hoe: 1 });
+
   // what a built thing is, and how much of the world it changes around it
   const BUILDS = {
     fire:    { label: 'fire',        r: 150 },
@@ -459,6 +469,7 @@
     spirit: 100,
     inv: {},
     tools: zeroTools(),
+    edge: zeroEdges(),
     bag: false,
     learned: new Set(),
     beliefs: {},
@@ -1866,6 +1877,8 @@
 
   function useTool(tool) {
     if (!G.tools[tool]) return;
+    // Axes, spears, knives and hoes are not used up. They go dull.
+    if (MEND_TOOLS.indexOf(tool) >= 0) { dullTool(tool); return; }
     G.tools[tool] -= 1;
     if (G.tools[tool] <= 0) {
       G.tools[tool] = 0;
@@ -1874,6 +1887,82 @@
     }
     refreshPockets();
     refreshCraft();
+  }
+
+  function toolEdge(tool) {
+    const v = G.edge && typeof G.edge[tool] === 'number' ? G.edge[tool] : 1;
+    return clamp(v, EDGE_MIN, 1);
+  }
+
+  function dullTool(tool, amount) {
+    if (!(G.tools[tool] > 0)) return;
+    if (!G.edge) G.edge = zeroEdges();
+    const before = toolEdge(tool);
+    const after = Math.max(EDGE_MIN, before - (typeof amount === 'number' ? amount : (TOOL_EDGE[tool] || 0.1)));
+    G.edge[tool] = after;
+    if (before >= EDGE_DULL && after < EDGE_DULL) toolDulled(tool);
+    refreshPockets();
+  }
+
+  // the moment the edge stops being what it was
+  function toolDulled(tool) {
+    const words = {
+      axe: ['The axe is going dull.', 'The edge has softened with work. It still bites into wood, but the trunk will want more strokes for it now. A pale stone would put it right.'],
+      spear: ['The spear is blunting.', 'The point has gone into water and sand too many times. A fish is quicker to slip off it now. A pale stone would put it right.'],
+      knife: ['The knife is going dull.', 'It still cuts, but it drags where it went clean before. A pale stone would put it right.'],
+      hoe: ['The hoe is going dull.', 'The blade turns the soil slower than it did. A pale stone would put it right.'],
+    };
+    const w = words[tool];
+    if (!w) return;
+    explainOnce('dull-' + tool, w[0], w[1], 'the ' + tool + ' is dull');
+    think('the ' + tool + ' is going dull.');
+  }
+
+  // a knife or a hoe at its full edge works at the old pace; a dull one drags
+  function toolTime(base, tool) {
+    if ((G.tools[tool] || 0) <= 0) return base;
+    return base * (0.9 + 1.0 * (1 - toolEdge(tool)));
+  }
+
+  // a dull axe needs more strokes for the same wood
+  function axeStrokes() {
+    const e = toolEdge('axe');
+    return e >= EDGE_DULL ? 1 : e >= 0.35 ? 2 : 3;
+  }
+
+  function wornTools() {
+    return MEND_TOOLS.filter((t) => (G.tools[t] || 0) > 0 && toolEdge(t) < EDGE_HONE);
+  }
+
+  // a quiet hour by the fire or under his own roof is when the edge goes back
+  // to the pale stone. Nothing is spent but the time.
+  function mendReady() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan || G.onIslet) return false;
+    if (!wornTools().length) return false;
+    if (G.hunger < 40 || G.thirst < 40 || G.cold || G.fear > 0.5) return false;
+    if (G.weather.kind === 'storm') return false;
+    const p = G.player;
+    const fire = nearestLitFire();
+    const byFire = !!(fire && dist2(p.x, p.y, fire.x, fire.y) < 210 * 210);
+    return byFire || roofOver(p.x, p.y);
+  }
+
+  function mendTools() {
+    if (!mendReady()) return false;
+    const worn = wornTools();
+    const what = worn.length === 1 ? 'the ' + worn[0] : 'his tools';
+    if (!startAction(1.9, 'honing ' + what, () => {
+      if (!G.edge) G.edge = zeroEdges();
+      for (const t of MEND_TOOLS) if ((G.tools[t] || 0) > 0) G.edge[t] = 1;
+      explainOnce('hone-edge', 'The pale stone.',
+        'A pale stone, turned over the edge, and a little time. The axe bites again, the spear point is true, the knife goes clean, the hoe turns the soil like it did the first day. He straightened what was bent, and he made these things with his own hands. It is right to look after them.',
+        'a sharp edge');
+      say('a sharp edge');
+      feel('joy', 5, 'a sharp edge');
+      refreshPockets();
+      saveRunSoon();
+    })) return false;
+    return true;
   }
 
   // ---------------------------------------------------------------- knowledge
@@ -2316,15 +2405,20 @@
     if (rec.id === 'fire') sfx.work('flint');
     else if (rec.id === 'plank') sfx.work('axe');
     else if (rec.needsTool === 'hammer') sfx.work('hammer');
-    startAction(rec.build ? 1.5 : 1.05, rec.build ? 'building' : 'making', () => {
+    // a dull hoe turns the ground slower
+    const workDur = rec.build === 'plot' ? toolTime(1.5, 'hoe') : (rec.build ? 1.5 : 1.05);
+    startAction(workDur, rec.build ? 'building' : 'making', () => {
       spend(rec.cost);
       if (rec.build) {
         const chosen = G.pendingSite && dist2(p.x, p.y, G.pendingSite.x, G.pendingSite.y) < 120 * 120 ? G.pendingSite : siteFor(rec.build);
         const at = chosen || { x: p.x, y: p.y };
         G.pendingSite = null;
+        const plotsBefore = G.plots.length;
         placeBuild(rec.build, at.x, at.y);
+        if (rec.build === 'plot' && G.plots.length > plotsBefore) dullTool('hoe');
       } else if (rec.tool) {
         G.tools[rec.tool] = (G.tools[rec.tool] || 0) + TOOL_DEF[rec.tool].dur;
+        if (TOOL_EDGE[rec.tool]) { if (!G.edge) G.edge = zeroEdges(); G.edge[rec.tool] = 1; }
         if (rec.id === 'axe' || rec.id === 'spear' || rec.id === 'knife') learn('haft');
         if (rec.id === 'plank') learn('walls');
         if (rec.id === 'bucket') learn('water');
@@ -2338,7 +2432,7 @@
       } else if (rec.out) {
         for (const k in rec.out) addItem(k, rec.out[k]);
         if (rec.id === 'sharp') learn('knap');
-        if (rec.id === 'plank') learn('walls');
+        if (rec.id === 'plank') { learn('walls'); dullTool('axe', 0.04); }
       }
       refreshPockets();
       refreshCraft();
@@ -3682,8 +3776,16 @@
         } else if (G.tools.axe > 0) {
           if (!makeRoom('log')) return;
           sfx.work('axe');
+          const need = axeStrokes();
           startAction(0.95, 'chopping', () => {
             useTool('axe');
+            n.chop = (n.chop || 0) + 1;
+            burst(n.x, n.y - 22, '#c49a6c', 5, 54);
+            if (n.chop < need) {
+              think('it wants another stroke.');
+              return;
+            }
+            n.chop = 0;
             addItem('log', 2);
             gathered('log', 2);
             learnGround(n.x, n.y);
@@ -3750,11 +3852,13 @@
         break;
 
       case 'reed':
-        harvestNode(n, 'reed', 2, 0.45, 'cutting');
+        harvestNode(n, 'reed', 2, toolTime(0.45, 'knife'), 'cutting', () => {
+          if ((G.tools.knife || 0) > 0) dullTool('knife');
+        });
         break;
 
       case 'wheat':
-        harvestNode(n, 'grain', 2, 0.6, 'stripping', () => {
+        harvestNode(n, 'grain', 2, toolTime(0.6, 'knife'), 'stripping', () => {
           learn('grain');
           if ((G.inv.seed || 0) < seedLarder()) {
             // seed for the next bed is the reason he came. If his hands are
@@ -3763,6 +3867,7 @@
             makeRoom('seed');
             give('seed', 1);
           }
+          if ((G.tools.knife || 0) > 0) dullTool('knife');
         });
         break;
 
@@ -3852,9 +3957,11 @@
       case 'fish':
         // a man who thinks a quick hand is enough does not reach for the point
         if (G.tools.spear > 0 && !(beliefClaim('fish') === 'hands' && !G.learned.has('fish'))) {
+          const edge = toolEdge('spear');
           startAction(1.0, 'spearing', () => {
             useTool('spear');
-            if (Math.random() < 0.78) {
+            // a blunted point slips more often
+            if (Math.random() < 0.78 * (0.45 + 0.55 * edge)) {
               if (!makeRoom('fish')) return;
               addItem('fish', 1);
               gathered('fish', 1);
@@ -3910,9 +4017,10 @@
   // count on that shore that he is part of now.
   function cutOwnMark(n) {
     if (G.isletMark || G.met.marks !== 1 || !G.onIslet) return false;
-    startAction(1.4, 'cutting a mark of his own', () => {
+    startAction(toolTime(1.4, 'knife'), 'cutting a mark of his own', () => {
       G.isletMark = true;
       G.met.marks = 2;
+      if ((G.tools.knife || 0) > 0) dullTool('knife', 0.05);
       markDay('mark', 6, 'i cut a line of my own under the other man\u2019s count.');
       explainOnce('marks-own', 'His own mark.', 'He cuts one line under the other sailor\'s groups. Whatever the man was counting, the count has him in it now.', 'his own mark');
       think('someone counted here. so will he.');
@@ -4853,6 +4961,8 @@
   }
 
   function reflect() {
+    // a quiet hour by the fire is when the tools get looked after
+    if (mendTools()) { G.reflectNext = G.time + mr(20, 35); return; }
     // the fire is where he sits with nothing to do, and the map is in his pack.
     // This is the evening the paper gets read, if the hour is right.
     if (readOwnMap()) { G.reflectNext = G.time + mr(28, 48); return; }
@@ -5001,6 +5111,10 @@
         if (dry) { say('watering the garden'); return goToPlot(dry); }
       }
     }
+
+    // a quiet hour by the fire or under his own roof is when the edge goes
+    // back to the pale stone
+    if (mendTools()) return;
 
     // with the day's needs met, what is left is for the place. He does not set
     // out for it: he is already there, and the place is what asks.
@@ -5652,6 +5766,7 @@
       if (n.dead && n.regrowAt && G.time >= n.regrowAt) {
         n.dead = false;
         n.uses = n.maxUses;
+        n.chop = 0;
       }
     }
   }
@@ -11431,8 +11546,12 @@
     }
     for (const t in TOOL_DEF) {
       if ((G.tools[t] || 0) <= 0) continue;
-      html += '<span class="chip tool" title="' + TOOL_DEF[t].name + ' in his hands">' +
-        '<i class="ico"></i>' + esc(TOOL_DEF[t].name) + '<b>' + G.tools[t] + '</b></span>';
+      const mend = MEND_TOOLS.indexOf(t) >= 0;
+      const dull = mend && toolEdge(t) < EDGE_DULL;
+      const tip = TOOL_DEF[t].name + ' in his hands' + (mend ? (dull ? ' \u00b7 the edge is going' : ' \u00b7 the edge is sharp') : '');
+      html += '<span class="chip tool' + (dull ? ' dull' : '') + '" title="' + tip + '">' +
+        '<i class="ico"></i>' + esc(TOOL_DEF[t].name) +
+        (mend ? (dull ? '<b>dull</b>' : '') : '<b>' + G.tools[t] + '</b>') + '</span>';
     }
     els.pockets.innerHTML = html || '<span class="empty">pockets: empty</span>';
     const caps = carryCaps();
@@ -11470,7 +11589,7 @@
         at: Date.now(),
         day: G.day, dayFrac: G.dayFrac,
         hunger: G.hunger, thirst: G.thirst, spirit: G.spirit,
-        inv: G.inv, tools: G.tools, bag: G.bag ? 1 : 0,
+        inv: G.inv, tools: G.tools, edge: G.edge, bag: G.bag ? 1 : 0,
         skin: G.skin || 'husk',
         learned: [...G.learned],
         witnessed: G.witnessed,
@@ -11550,6 +11669,10 @@
     G.spirit = typeof data.spirit === 'number' ? data.spirit : 80;
     G.inv = data.inv || {};
     G.tools = Object.assign(zeroTools(), data.tools || {});
+    G.edge = zeroEdges();
+    for (const t of MEND_TOOLS) {
+      if (data.edge && typeof data.edge[t] === 'number') G.edge[t] = clamp(data.edge[t], EDGE_MIN, 1);
+    }
     G.bag = !!data.bag;
     // a saved run keeps the fellow it started with. A save from before there
     // were four of them gets whichever one turns up.
@@ -11731,6 +11854,7 @@
     G.spirit = 100;
     G.inv = {};
     G.tools = zeroTools();
+    G.edge = zeroEdges();
     G.bag = false;
     G.skin = pickSkin();
     G.carryFullUntil = 0;
@@ -12258,6 +12382,7 @@
       window.__pluckedTerrain = terrainAt;
       window.__pluckedPlot = plotSite;
       window.__pluckedSfx = sfx;
+      window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
     }
     G.shape = shapeForBoot();
     resize();
