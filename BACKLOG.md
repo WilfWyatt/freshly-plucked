@@ -2,6 +2,17 @@
 
 ## Done in this pass
 
+- **His spirit has a sound.** He worked and walked in the same quiet whether the
+  day was good or bad. Now, while he is glad and working or walking, a low hum
+  comes from him, a few quiet notes that change with what he does: two falling
+  notes at the axe, two quick ones at the hammer, a small rising pair at struck
+  flint, three soft ones at the well, and a few plain notes as he walks. When
+  his spirit is low there is no hum, only a breath. It is very soft and sits
+  under the wind, the sea and the work itself, and the sound button turns it
+  off with the rest. Nothing is saved.
+
+## Done in the last pass
+
 - **The crab keeps out of the weather with him.** The crab followed him and sat
   beside him at a view, but rain and squalls did not touch it. Now, when the
   sky turns to rain or a squall and its friend is near, it scuttles in under
@@ -12,8 +23,6 @@
   until he walks away. Nothing here is a plan, a find or a goal; it is only
   what a friend does. None of it is saved beyond the friendship the crab
   already keeps, and an older save with a friendly crab gets all of it.
-
-## Done in the last pass
 
 - **A day of rest he chooses.** A worn man or a man whose belly has turned used
   to get up anyway and look for work. Now, when his spirit is low or his belly
@@ -636,10 +645,4 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-- **His spirit has a sound.** The work sounds are the same on a glad day and a
-  low one. Now, when he is glad while he works or walks, a quiet low hum comes
-  from him, a few notes that change with what he does. When his spirit is low
-  there is only a breath. The sound is very soft, sits under the wind, the sea
-  and the work itself, and the sound button turns it off with the rest.
-  Why: it ties the new work sounds to how he feels, and makes his inner state
-  audible in a game that otherwise shows it only on his face and in his walk.
+Nothing is ranked right now.

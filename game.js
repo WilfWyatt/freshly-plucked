@@ -12388,6 +12388,7 @@
     rainG: null, rainF: null, roofG: null,
     humG: null, humMod: null, humLfo: null, humHiG: null,
     on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0, workLast: 0,
+    spiritLast: -10, walkHumAt: -10, breathLast: -10,
     init() {
       if (this.ac) {
         if (this.ac.state === 'suspended') this.ac.resume();
@@ -12669,6 +12670,7 @@
       src.connect(f).connect(g).connect(this.master);
       src.start(t, Math.random() * 1.6);
       src.stop(t + dur + 0.03);
+      this.spirit('walk');
     },
     // the sound of his own work: one short low sound for each kind of work, soft
     // enough to sit under the wind and the sea. The axe bites wood, the hammer
@@ -12718,6 +12720,80 @@
         hit(this.noiseBuf, 'lowpass', 760, 0.9, 0.24, 0.06, 420);
         this.tone(310, 420, 0.16, 0.014, 'sine');
       }
+      this.spirit(kind);
+    },
+    // his spirit has a sound. Glad and working or walking, a quiet low hum
+    // comes from him, a few notes that change with what he does. Low, there is
+    // only a breath. It stays very soft, under the wind, the sea and the work
+    // itself, and the sound button turns it off with the rest.
+    spirit(kind) {
+      const ac = this.ac;
+      if (!ac || !this.on) return;
+      const t = ac.currentTime;
+      if (G.spirit < 40) {
+        if (t - this.breathLast < 2.6) return;
+        this.breathLast = t;
+        this.spiritBreath(t);
+        return;
+      }
+      if (G.spirit < 60) return;
+      if (kind === 'walk') {
+        if (t - this.walkHumAt < 2.0) return;
+        this.walkHumAt = t;
+        const phrases = [[123.47, 146.83], [110, 130.81], [146.83, 123.47]];
+        const ph = phrases[Math.floor(Math.random() * phrases.length)];
+        this.spiritNote(ph[0], 0.24, 0.014, t + 0.02);
+        this.spiritNote(ph[1], 0.3, 0.012, t + 0.28);
+        return;
+      }
+      if (t - this.spiritLast < 0.5) return;
+      this.spiritLast = t;
+      const motifs = {
+        axe: [[110, 0.22, 0], [98, 0.28, 0.24]],
+        hammer: [[146.83, 0.13, 0], [164.81, 0.16, 0.12]],
+        flint: [[164.81, 0.12, 0], [196, 0.16, 0.1]],
+        well: [[130.81, 0.22, 0], [146.83, 0.2, 0.2], [123.47, 0.28, 0.4]],
+      };
+      const m = motifs[kind] || [[123.47, 0.22, 0], [146.83, 0.28, 0.24]];
+      for (const n of m) this.spiritNote(n[0], n[1], 0.014, t + 0.06 + n[2]);
+    },
+    spiritNote(freq, dur, vol, at) {
+      const ac = this.ac;
+      if (!ac) return;
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq * 0.985, at);
+      o.frequency.linearRampToValueAtTime(freq, at + dur * 0.4);
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 460;
+      f.Q.value = 0.5;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + dur * 0.3);
+      g.gain.setValueAtTime(vol, at + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(f).connect(g).connect(this.master);
+      o.start(at);
+      o.stop(at + dur + 0.04);
+    },
+    spiritBreath(at) {
+      const ac = this.ac;
+      if (!ac || !this.noiseBuf) return;
+      const src = ac.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const f = ac.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 0.7;
+      f.frequency.setValueAtTime(560, at);
+      f.frequency.linearRampToValueAtTime(330, at + 0.7);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.018, at + 0.26);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.8);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(at, Math.random() * 1.6);
+      src.stop(at + 0.84);
     },
     chime() {
       if (!this.ac || !this.on) return;
