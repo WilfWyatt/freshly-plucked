@@ -517,6 +517,7 @@
     left: false,
     storyAt: 0,
     names: {},
+    self: '',
     journal: [],
     journalDay: 0,
     dayMarks: {},
@@ -5437,6 +5438,9 @@
     // where he goes next. It is a plan of his own, so it comes before the day's
     // small business.
     if (!G.plan && readOwnMap()) return;
+    // and on a quiet evening, once he has a roof or a fire and a little peace,
+    // he gives himself a name. It is never a plan and changes no choice.
+    if (!G.plan && nameSelf()) return;
 
     if (G.plan) {
       const t = G.plan.target;
@@ -10970,8 +10974,11 @@
     let html = '';
     // the days, newest first: one short line each evening in his own hand
     const days = (G.journal || []).slice().reverse();
-    if (days.length) {
+    if (days.length || G.self) {
       html += '<li class="chap"><h4>the days</h4></li>';
+      if (G.self) {
+        html += '<li class="selfname"><span class="dayhead">his name</span><em>' + esc(G.self) + '</em></li>';
+      }
       for (const e of days) {
         html += '<li class="dayentry"><div>' +
           '<span class="dayhead">day ' + e.d + ' · ' + esc(e.s || '') + ' · ' + esc(e.w || '') + '</span>' +
@@ -11083,6 +11090,20 @@
         'The Waterline', 'The Long Blue', 'The Sea That Goes On',
       ],
     },
+    // the plain names a man might give himself: no places, no weather, only a
+    // word for a person
+    self: [
+      'Adam', 'Alan', 'Alden', 'Amos', 'Ansel', 'Arlo', 'Arthur', 'Asa', 'Ben', 'Bert',
+      'Bram', 'Caleb', 'Carl', 'Clem', 'Col', 'Corin', 'Dale', 'Dan', 'Dara', 'David',
+      'Drew', 'Earl', 'Eli', 'Emil', 'Evan', 'Finn', 'Fred', 'Gale', 'Giles', 'Glen',
+      'Gus', 'Hal', 'Hank', 'Hugh', 'Hugo', 'Ira', 'Ivan', 'Jack', 'Jake', 'Jem',
+      'Jim', 'Joel', 'John', 'Jonah', 'Jude', 'Karl', 'Kit', 'Lee', 'Leon', 'Levi',
+      'Liam', 'Luke', 'Mack', 'Mark', 'Martin', 'Matt', 'Miles', 'Nat', 'Ned', 'Neil',
+      'Nick', 'Noah', 'Oren', 'Oscar', 'Owen', 'Paul', 'Peter', 'Pete', 'Pip', 'Ray',
+      'Reed', 'Rex', 'Rob', 'Rory', 'Ross', 'Rowan', 'Roy', 'Sam', 'Saul', 'Seth',
+      'Sid', 'Silas', 'Simon', 'Stan', 'Tam', 'Ted', 'Tim', 'Toby', 'Todd', 'Tom',
+      'Wade', 'Walt', 'Will',
+    ],
   };
   const NAME_KEYS = ['land', 'pool', 'stone', 'view'];
 
@@ -11105,6 +11126,33 @@
       view: 'i sat at a place and gave it a name: ' + name + '.',
     };
     markDay('name:' + key, 5, nameLine[key] || ('i gave a place a name: ' + name + '.'));
+    saveRunSoon();
+    return true;
+  }
+
+  // On a quiet evening, once he has a roof or a fire and a little peace, he
+  // gives himself a name, drawn by chance from a long list of plain ones. It is
+  // his and nobody's gift, it is never a plan, and it changes no choice.
+  function nameSelf() {
+    if (G.self) return false;
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
+    if (G.time < G.sitUntil || G.onIslet) return false;
+    if (G.cold || G.fear > 0.5) return false;
+    if (G.hunger < 40 || G.thirst < 40 || G.spirit < 30) return false;
+    const roof = hasBuild('hut') || G.shelters.length > 0;
+    const fire = G.fires.length > 0;
+    if (!roof && !fire) return false;
+    if (!G.home || dist2(G.player.x, G.player.y, G.home.x, G.home.y) > 420 * 420) return false;
+    const f = G.dayFrac;
+    if (f < 0.72 || f > 0.84) return false;
+    const names = NAME_POOLS.self;
+    const name = names[Math.floor(Math.random() * names.length)];
+    G.self = name;
+    toast('A name.', 'The evening is quiet, and he has a fire or a roof of his own, and nothing pressing. He finds he wants a word for himself. He is ' + name + '. Nobody gave it to him.');
+    G.thoughtCd = 0;
+    think('i am ' + name + '.');
+    markDay('self-name', 5, 'i gave myself a name: ' + name + '.');
+    refreshJournal();
     saveRunSoon();
     return true;
   }
@@ -11465,7 +11513,7 @@
       : kept.length === 1 ? kept[0]
       : kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1];
     els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He looks back once at ' + look + '. Nothing here is half done, and nothing on the island is still asking for him.';
-    els.endingLast.textContent = ENDING_CLOSE[endingLife()];
+    els.endingLast.textContent = (G.self ? 'His name is ' + G.self + '. ' : '') + ENDING_CLOSE[endingLife()];
     els.endActions.innerHTML = '<button id="againBtn" class="primary" type="button">Start a new pluck</button>';
     $('againBtn').addEventListener('click', restartRun);
     els.ending.classList.remove('hidden');
@@ -11596,6 +11644,7 @@
         explained: G.explained,
         met: G.met,
         names: G.names || {},
+        self: G.self || '',
         journal: (G.journal || []).slice(-60),
         visited: G.visited,
         chart: G.charted,
@@ -11684,6 +11733,7 @@
     G.charted = data.chart || {};
     G.met = data.met || {};
     G.names = data.names || {};
+    G.self = typeof data.self === 'string' ? data.self : '';
     G.chartAt = 0;
     G.learnQueue = [];
     G.beliefs = {};
@@ -11881,6 +11931,7 @@
     G.findNext = 0;
     G.storyAt = 0;
     G.names = {};
+    G.self = '';
     G.journal = [];
     G.journalDay = 0;
     G.dayMarks = {};
@@ -12383,6 +12434,7 @@
       window.__pluckedPlot = plotSite;
       window.__pluckedSfx = sfx;
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
+      window.__pluckedName = { give: nameSelf };
     }
     G.shape = shapeForBoot();
     resize();

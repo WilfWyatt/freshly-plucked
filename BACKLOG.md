@@ -2,6 +2,18 @@
 
 ## Done in this pass
 
+- **He gives himself a name.** Places had names of their own and the journal
+  was in his own hand, but he was only ever "he". Now on a quiet evening, once
+  he has a roof or a fire and a little peace, he gives himself a name. It is
+  drawn by chance the same way as the place names, from a long list of plain
+  ones. He says it once in his own words, it is written at the head of his
+  journal days, and the ending card says it once, softly, before he steps
+  through. It goes into the save with the run, an older save opens without a
+  name and can still find one, and a new run starts unnamed. No plan ever names
+  it, it is never a find or a goal, and it changes no choice he makes.
+
+## Done in the last pass
+
 - **What his hands make wears out, and he mends it.** An axe, a spear, a knife
   and a hoe used to be counts that ran out, and the tool went quiet when it
   did. Now each one keeps an edge that dulls with work and never gives out. The
@@ -14,8 +26,6 @@
   bent, and every tool he carries is sharp again at no cost but a little time.
   The mending is never a plan, a recipe or a find, and no tool breaks beyond
   mending, so a run is never stopped by one.
-
-## Done in the last pass
 
 - **The stone hums in his ears.** The island called it the humming stone, and
   the ending said the hum opened into a door, but the stone had never made a
@@ -591,17 +601,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **He gives himself a name.** Places get names of their own, the journal is in
-  his own hand, but he is only ever "he". Now on a quiet evening, once he has a
-  roof or a fire and a little peace, he gives himself a name, drawn the same way
-  as place names from a long list of plain ones. It is written at the head of
-  his journal days, said once in his own words, and kept in the save. The
-  ending card says it once, softly, before he steps through. No plan ever names
-  it and it changes no choice.
-  Why: the whole island is becoming his, place by place, and he is the only
-  thing on it without a name. It is a small thing that makes the run a life,
-  not only a record.
 
 - **He keeps count of his own days.** The other sailor cut forty days into two
   posts. He cuts none. Now, once he has a roof or a hearth, every evening ends
