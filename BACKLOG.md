@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **The day he asks for.** When nothing is left half done and he is still glad,
+  he asks the stone for one more day. That day is now a last day and he knows
+  it. He walks round what he made, sits a while at the view he named, feeds the
+  fire, eats, and writes one line in his journal in his own hand. If enough of
+  the day is gone, the next day is the last one instead. If something new is
+  left half done, the day is not the last one and he stays. If nothing is, he
+  climbs the hill the next morning and steps through. Nothing here is a roll, a
+  find or a goal, and the choice at the door is still his own. The last day goes
+  into the save with the run; an older save opens as it was, and one already
+  waiting on its one more day gets the last day it asked for.
+
+## Done in the last pass
+
 - **His spirit has a sound.** He worked and walked in the same quiet whether the
   day was good or bad. Now, while he is glad and working or walking, a low hum
   comes from him, a few quiet notes that change with what he does: two falling
@@ -10,8 +23,6 @@
   his spirit is low there is no hum, only a breath. It is very soft and sits
   under the wind, the sea and the work itself, and the sound button turns it
   off with the rest. Nothing is saved.
-
-## Done in the last pass
 
 - **The crab keeps out of the weather with him.** The crab followed him and sat
   beside him at a view, but rain and squalls did not touch it. Now, when the
@@ -644,17 +655,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **The day he asks for.** When nothing is left half done and he is still glad,
-  he asks the stone for one more day, and then the day goes by like any other
-  until he happens to pass the hill again. Now that day is a last day and he
-  knows it. He goes round what he made, sits a while at the view he named, feeds
-  the fire, eats, and writes one line in his journal in his own hand. If
-  something new is left half done, the day is not the last one and he stays. If
-  nothing is, he climbs the hill the next morning and steps through. Nothing
-  here is a roll, a find or a goal, and the choice at the door is still his own.
-  Why: the door is the heart of the game, and the one day he asks for should be
-  a day he remembers, not an ordinary day with a flag on it.
 
 - **Night passes for the island too.** Sleep skips the night in one jump: the
   fire does not burn, the rain does not fill the well, the garden does not grow,

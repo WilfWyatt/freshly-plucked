@@ -513,6 +513,7 @@
     tries: {},
     stoneAsked: false,
     oneMore: false,
+    lastDay: null,
     stoneCd: 0,
     left: false,
     storyAt: 0,
@@ -5203,6 +5204,10 @@
       if (bagRec && pursue(bagRec)) return;
     }
 
+    // the last day he asked for: the things he made, the view he named, the
+    // fire and a meal. Ordinary work can wait. New work calls the day off.
+    if (lastDayRound()) return;
+
     // the garden asks for very little, but it does ask
     if (!G.onIslet) {
       const ripe = G.plots.find((pl) => pl.ripe);
@@ -5401,11 +5406,16 @@
       const close = dist2(mono.x, mono.y, p.x, p.y) < 1500 * 1500;
       const ready = countLearned() >= ENDING_AT && G.day >= 2;
       const wants = ready ? unfinishedBusiness() : [];
-      // new business re-arms the one more day he is allowed to ask for
-      if (wants.length) G.oneMore = false;
-      const called = ready && (!G.stoneAsked || (!wants.length && G.time >= G.stoneCd));
+      // new business re-arms the one more day he is allowed to ask for, and
+      // calls off a last day that has not happened yet
+      if (wants.length) { G.oneMore = false; G.lastDay = null; }
+      // the morning after the last day he climbs the hill and steps through
+      const dawn = !!(G.lastDay && G.lastDay.morning && !wants.length && ready &&
+        G.dayFrac >= 0.22 && G.dayFrac < 0.80);
+      const called = ready && (dawn || (!G.lastDay &&
+        (!G.stoneAsked || (!wants.length && G.time >= G.stoneCd))));
       if (called || (!G.learned.has('monolith') && countLearned() >= 5 && close)) {
-        say('something on the hill is humming');
+        say(dawn ? 'the hill, and the door' : 'something on the hill is humming');
         return goToNode(mono);
       }
     }
@@ -5509,6 +5519,23 @@
         sitFor(mr(5.5, 8), 'sitting at ' + view.n.toLowerCase());
         markDay('view', 4, 'i walked out to ' + view.n.toLowerCase() + ' and sat a while.');
       }
+    }
+    else if (kind === 'lastview') {
+      const view = G.names && G.names.view, L = G.lastDay;
+      if (view && L && !L.sat) {
+        L.sat = true;
+        sitFor(mr(8, 11), 'sitting at ' + view.n.toLowerCase());
+        think('one last look at ' + view.n.toLowerCase() + '.');
+        saveRunSoon();
+      }
+    }
+    else if (kind === 'laststop') {
+      const L = G.lastDay;
+      if (L && target.key && L.stops.indexOf(target.key) < 0) L.stops.push(target.key);
+      const line = LAST_STOP_THOUGHT[target.key];
+      if (line) think(line);
+      G.autoPause = mr(2.2, 3.4);
+      saveRunSoon();
     }
     else if (kind === 'wander') think(pickOne(['hm.', 'further.', 'here, maybe.']));
     else if (kind === 'look') {
@@ -11224,6 +11251,8 @@
     if (!G.journal) G.journal = [];
     if (G.journalDay === G.day) return;
     G.journalDay = G.day;
+    // the last day closes with its own line, and the next morning is the hill's
+    lastDayClose();
     let best = null;
     for (const k in (G.dayMarks || {})) {
       const m = G.dayMarks[k];
@@ -11737,6 +11766,149 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- the day he asks for
+  // Nothing is half done and he is still glad, so he asks the stone for one more
+  // day. That day becomes a last day, and he knows it: he walks round what he
+  // made, sits a while at the view he named, feeds the fire, eats, and writes
+  // one line in his journal. If new work turns up the day is not the last one and
+  // he stays. If nothing does, he climbs the hill the next morning and steps
+  // through. Nothing here is a roll, a find or a goal.
+  function lastDayActive() {
+    return !!(G.lastDay && !G.lastDay.morning && G.day === G.lastDay.day);
+  }
+
+  // enough of the day left to be the last one; otherwise the next day is
+  function lastDayNew(day) {
+    if (day == null) day = G.dayFrac < 0.42 ? G.day : G.day + 1;
+    return { day: day, morning: false, stops: [], sat: false, fed: false, ate: false, done: false };
+  }
+
+  function lastDayLine() {
+    const L = G.lastDay || {};
+    const view = G.names && G.names.view;
+    const name = view ? view.n.toLowerCase() : '';
+    const stops = (L.stops || []).length;
+    if (L.sat && name && stops) return 'i asked the stone for one more day. i walked round what i made, and sat a while at ' + name + '.';
+    if (L.sat && name) return 'i asked the stone for one more day. i went back to ' + name + ' and sat a while.';
+    if (stops) return 'i asked the stone for one more day. i walked round what i made and looked at all of it.';
+    return 'i asked the stone for one more day, because i am glad to be here.';
+  }
+
+  // called when the day closes: the evening keeps the line, and the next morning
+  // is the one for the hill
+  function lastDayClose() {
+    if (!G.lastDay || G.lastDay.morning) return;
+    if (G.day < G.lastDay.day) return;
+    if (!G.lastDay.done) markDay('lastday', 12, lastDayLine());
+    G.lastDay.done = true;
+    G.lastDay.morning = true;
+    G.stoneCd = 0;
+  }
+
+  // the few things he made, capped so a last day is not a job
+  const LAST_STOP_THOUGHT = {
+    boat: 'the boat sits where he left it. it would have gone anywhere.',
+    garden: 'the beds are still growing. they do not need him.',
+    home: 'the roof is still over the door. it kept the weather off.',
+    well: 'the well is full. it saved him the walk.',
+    cairn: 'the cairn is still standing on the high ground.',
+    bench: 'the bench still faces the view.',
+    windbreak: 'the windbreak is still leaning into the wind.',
+  };
+
+  function lastDayStops() {
+    const out = [];
+    const add = (key, s) => {
+      if (!s || out.some((q) => q.key === key)) return;
+      out.push({ key: key, x: s.x, y: s.y });
+    };
+    add('boat', buildAt('sail') || buildAt('boat') || buildAt('dock') || buildAt('raft'));
+    if (G.plots.length) add('garden', G.plots[0]);
+    const roof = buildAt('hut') || buildAt('shelter');
+    if (roof) add('home', roof);
+    else if (G.home) add('home', G.home);
+    add('well', buildAt('well'));
+    add('cairn', buildAt('cairn'));
+    add('bench', buildAt('bench'));
+    add('windbreak', buildAt('windbreak'));
+    return out.slice(0, 3);
+  }
+
+  function lastDayRound() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
+    if (!lastDayActive() || G.onIslet) return false;
+    // new work turns up: the day is not the last one, and he stays
+    if (unfinishedBusiness().length) {
+      G.lastDay = null;
+      G.oneMore = false;
+      G.stoneCd = G.time + 200;
+      think('not yet. there is something left.');
+      saveRunSoon();
+      return false;
+    }
+    const f = G.dayFrac;
+    if (G.cold || nightAmount(f) > 0.5 || f >= 0.80) return false;
+    if (G.learned.has('sky') && G.weather.kind === 'storm') return false;
+    const L = G.lastDay;
+    const p = G.player;
+
+    // round what he made, nearest first
+    const stops = lastDayStops().filter((s) => L.stops.indexOf(s.key) < 0);
+    if (stops.length) {
+      stops.sort((a, b) => dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+      const s = stops[0];
+      say('walking round what he made');
+      G.plan = { kind: 'laststop', target: { x: s.x, y: s.y, key: s.key }, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
+      return true;
+    }
+
+    // the view he named, sat at a while
+    const view = G.names && G.names.view;
+    if (!L.sat && view) {
+      say('one last walk to ' + view.n.toLowerCase());
+      G.plan = { kind: 'lastview', target: { x: view.x, y: view.y }, arrive: 44, t: 0, bestD: Infinity, stuck: 0 };
+      return true;
+    }
+
+    // the fire, fed one more time
+    if (!L.fed) {
+      L.fed = true;
+      let best = null, bd = Infinity;
+      for (const q of G.fires) {
+        if (q.beacon || !sameLand(q.x, q.y)) continue;
+        const d = dist2(q.x, q.y, p.x, p.y);
+        if (d < bd) { bd = d; best = q; }
+      }
+      if (best && wood() > 0) {
+        say('one more log on the fire');
+        goToFire(best, 'feed');
+        saveRunSoon();
+        return true;
+      }
+    }
+
+    // a meal he kept for today
+    if (!L.ate) {
+      L.ate = true;
+      const food = anyFood();
+      if (food && G.hunger < 96) {
+        say('a meal on the last day');
+        eat(food);
+        G.autoPause = 1.6;
+        saveRunSoon();
+        return true;
+      }
+    }
+
+    // all of it done. The evening keeps the line.
+    if (!L.done) {
+      L.done = true;
+      markDay('lastday', 12, lastDayLine());
+      saveRunSoon();
+    }
+    return false;
+  }
+
   // He stands at the open door and makes up his own mind. Nothing here is rolled.
   // Unfinished business pulls him back down the hill. With none, a man who is
   // still glad to be here asks for one more day. A man who has had enough, or has
@@ -11747,6 +11919,7 @@
     if (wants.length) {
       G.stoneAsked = true;
       G.stoneCd = G.time + 200;
+      G.lastDay = null;
       startAction(0.9, 'listening', () => {
         think('not yet. ' + wants[0].line + '.');
         note('mono-notyet', 'Not yet.', 'The stone is open. He looks at the door, and then at the island: ' + wants[0].line + '. He turns back down the hill.', '', 30, 'not yet');
@@ -11761,8 +11934,9 @@
       G.stoneAsked = true;
       G.stoneCd = G.time + 280;
       startAction(0.9, 'listening', () => {
+        G.lastDay = lastDayNew();
         think('not today. one more day.');
-        note('mono-onemore', 'One more day.', 'Nothing is half done. The stone is open, and he is still glad to be here, so he asks it for one more day. The stone waits, politely, the way it always has.', '', 30, 'one more day');
+        note('mono-onemore', 'One more day.', 'Nothing is half done. The stone is open, and he is still glad to be here, so he asks it for one more day. He means to use it. The stone waits, politely, the way it always has.', '', 30, 'one more day');
         feel('joy', 8, 'one more day');
         burst(n.x, n.y - 50, '#d9c98f', 12, 60);
         saveRunSoon();
@@ -11968,6 +12142,7 @@
         }).filter(Boolean),
         stoneAsked: G.stoneAsked ? 1 : 0,
         oneMore: G.oneMore ? 1 : 0,
+        lastDay: G.lastDay || null,
         left: G.left ? 1 : 0,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
@@ -12075,6 +12250,20 @@
     });
     G.left = !!data.left;
     G.oneMore = !!data.oneMore;
+    // the last day he asked for goes with the run. An older save that was
+    // already waiting on its one more day gets the last day it asked for.
+    G.lastDay = null;
+    if (data.lastDay && typeof data.lastDay.day === 'number') {
+      G.lastDay = {
+        day: data.lastDay.day,
+        morning: !!data.lastDay.morning || data.lastDay.day < G.day,
+        stops: Array.isArray(data.lastDay.stops) ? data.lastDay.stops.filter((s) => typeof s === 'string') : [],
+        sat: !!data.lastDay.sat, fed: !!data.lastDay.fed, ate: !!data.lastDay.ate,
+        done: !!data.lastDay.done,
+      };
+    } else if (G.oneMore && !G.left) {
+      G.lastDay = lastDayNew();
+    }
     // a save from the old offer has already had its word at the stone
     G.stoneAsked = !!data.stoneAsked || !!data.decided;
     G.stoneCd = 0;
@@ -12314,6 +12503,7 @@
     G.beliefs = {};
     G.stoneAsked = false;
     G.oneMore = false;
+    G.lastDay = null;
     G.stoneCd = 0;
     G.left = false;
     G.hinted = false;
@@ -12844,6 +13034,7 @@
       window.__pluckedTally = { cut: cutTally, post: homePost };
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
       window.__pluckedCrab = { post: crabPost };
+      window.__pluckedLastDay = { active: lastDayActive, make: lastDayNew, line: lastDayLine, close: lastDayClose, stops: lastDayStops, round: lastDayRound };
     }
     G.shape = shapeForBoot();
     resize();
