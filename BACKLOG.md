@@ -645,4 +645,82 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-Nothing is ranked right now.
+- **The day he asks for.** When nothing is left half done and he is still glad,
+  he asks the stone for one more day, and then the day goes by like any other
+  until he happens to pass the hill again. Now that day is a last day and he
+  knows it. He goes round what he made, sits a while at the view he named, feeds
+  the fire, eats, and writes one line in his journal in his own hand. If
+  something new is left half done, the day is not the last one and he stays. If
+  nothing is, he climbs the hill the next morning and steps through. Nothing
+  here is a roll, a find or a goal, and the choice at the door is still his own.
+  Why: the door is the heart of the game, and the one day he asks for should be
+  a day he remembers, not an ordinary day with a flag on it.
+
+- **Night passes for the island too.** Sleep skips the night in one jump: the
+  fire does not burn, the rain does not fill the well, the garden does not grow,
+  and the weather starts again from nothing. Now the night goes by in one
+  measured step when he sleeps. The fire burns down at its night pace, rain
+  fills the well and the puddles, the beds grow, wet ground dries, the sky and
+  the tide keep their hours, and a squall that comes in the night is already
+  past or still going when he wakes. He wakes to what the night left: grey ash,
+  a full well, new shoots, a wet path. Nothing new is saved beyond what those
+  things already save.
+  Why: night is the last part of the day where the island stands still, and a
+  morning that the night made makes the fire and the roof mean more.
+
+- **The next island's ruin is the life you just lived.** Every new island
+  carries one ruin of a man who was here before, and which ruin it is comes by
+  chance. Now it follows how his last life ended: the man who built a boat
+  leaves the frame of a broken boat, the gardener a patch of old beds gone to
+  grass, the home-maker a fallen roof and a cold ring, the man who made things
+  for the place a leaning cairn, and the walker a worn line through the grass.
+  A first pluck still rolls it. The one small word it needs is kept beside the
+  sound choice, not in the run save, and nothing in the journal or a card ever
+  says who the ruin was.
+  Why: the game opens by saying the island remembers the last man. This makes
+  that true between plays, at almost no cost.
+
+- **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
+  silent sky. Now a squall throws a pale flash out over the water every so
+  often, more often at night, and a low rolling thunder follows after a beat
+  from the sea, farther or closer. It stays under the wind and the sea, the
+  sound button turns it off with the rest, it hurts nothing and teaches
+  nothing, and nothing is saved.
+  Why: the storm is the loudest thing on the island and the sky never spoke.
+  Thunder makes the sea feel wide and the roof feel worth having.
+
+- **The chest and the granary keep what he puts away.** He can build a chest and
+  a granary, and both are only a comfort and a line of text. The chest says it
+  holds what he cannot carry, and it does not. Now, in a quiet hour at home he
+  sets down what he is not carrying for the day: surplus food in the granary,
+  spare wood, stone and goods in the chest. What he needs for a recipe he takes
+  from the store when he is home. The pocket rule stays at three things and
+  three foods until a bag, the journal lists what is put away, the store goes
+  into the save, and an older save opens with empty stores.
+  Why: two things he already builds should do the work they claim to do, and a
+  man with no gathering limit needs somewhere to keep the surplus.
+
+- **His names come back into his mouth.** Places get his own names, and then he
+  never uses them: he thinks of the pool, the stone and the view, not of the
+  names he gave them. Now his names turn up in his thoughts, his plans and the
+  day's journal line, the way a man says the names of his own places. Names
+  already save with the run, so nothing new is stored.
+  Why: a name should be said more than once to be a name.
+
+- **He plants a tree for the place.** The things he leaves for the island are
+  all dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a
+  quiet hour of dry weather, with a seed in his pocket and a roof behind him,
+  he sets one seed in a bare spot near home and covers it. After some days it
+  comes up, and over more days it is a young tree drawn in the world on the
+  spot where he put it. It is never a recipe, a plan or a find, nothing eats
+  it, no axe is laid to it, and it goes into the save with the run.
+  Why: he took trees from the island, and this is one thing he can give back
+  that goes on living after he steps through.
+
+- **His own tracks fade in the sand.** Hares leave forms in the grass and gulls
+  leave webbed tracks, and his own feet only wear the grass. Now his steps
+  leave small prints on sand and mud behind him, a short way back, and rain
+  washes them out faster. They go into the save with the run, and an older save
+  starts on clean ground.
+  Why: the shore he walks should show that he was there, the way every other
+  life on the island does, and the rain has one more thing to do.
