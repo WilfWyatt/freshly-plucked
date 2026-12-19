@@ -2,6 +2,16 @@
 
 ## Done in this pass
 
+- **The sound of his own work.** Understanding had a chime and walking had its
+  ground, but his hands worked in silence. Now the main kinds of work each make
+  one short sound: the axe bites into wood with a low knock, the hammer taps a
+  plank twice, struck flint gives a small bright tick, and water comes up the
+  well with a soft slosh. The sounds are quiet and sit under the wind and the
+  sea, two sounds in one moment do not stack, the sound button turns them off
+  with the rest, and nothing new is saved.
+
+## Done in the last pass
+
 - **A stone for the other sailor.** He works out the forty days and the sea
   that kept the man, and then the grave is only a thing he passes. Now, once he
   knows the sum, a quiet hour on the far shore with nothing pressing is enough
@@ -14,8 +24,6 @@
   change his choice there. A shell or a pale stone is drawn at the foot of the
   board and stays there, and the save keeps it with the run; a save from before
   it finds the grave bare.
-
-## Done in the last pass
 
 - **Wild things that live their own day.** Gulls, hares, lizards and frogs each
   said one line and then only sat there. Now each keeps a small life of its own,
@@ -560,7 +568,4 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The sound of his own work.** Understanding has a chime and walking has its
-   ground, but his hands are quiet: no axe in the wood, no hammer on a plank, no
-   flint struck, no water drawn from the well. Give the main kinds of work one
-   short sound each, low in the mix, mixed under the wind and the sea. (small)
+Nothing ranked is left. The list will take new items when they come.

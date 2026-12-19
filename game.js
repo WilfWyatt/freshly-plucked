@@ -2311,6 +2311,11 @@
       return;
     }
     const p = G.player;
+    // the sound of the work itself: a spark for a fire, the axe on wood for a
+    // plank, and the hammer for anything raised with it
+    if (rec.id === 'fire') sfx.work('flint');
+    else if (rec.id === 'plank') sfx.work('axe');
+    else if (rec.needsTool === 'hammer') sfx.work('hammer');
     startAction(rec.build ? 1.5 : 1.05, rec.build ? 'building' : 'making', () => {
       spend(rec.cost);
       if (rec.build) {
@@ -3172,6 +3177,7 @@
     if (w.water == null) w.water = 0.55;
     const low = w.water < 0.2;
     const dry = w.water < 0.02;
+    sfx.work('well');
     startAction(0.8, 'drawing water', () => {
       // a well is a hole with water in it, not a spring. What comes up is what
       // the last rain put down, so after a dry spell the bucket is a small matter.
@@ -3226,6 +3232,7 @@
   function interactHearth(f) {
     if (f.fuel <= 0) {
       if (wood() > 0) {
+        sfx.work('flint');
         startAction(0.7, 'lighting the hearth', () => {
           takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
           f.fuel = 140;
@@ -3674,6 +3681,7 @@
           note('stump', 'Only a stump.', 'The trunk is gone. The stump stays where the tree stood, with the ring of its years in the top of it.', '', 40, 'only a stump');
         } else if (G.tools.axe > 0) {
           if (!makeRoom('log')) return;
+          sfx.work('axe');
           startAction(0.95, 'chopping', () => {
             useTool('axe');
             addItem('log', 2);
@@ -3981,6 +3989,7 @@
     if (f.fuel <= 0) {
       // the ashes are still his fire. A stick puts it back.
       if (wood() > 0) {
+        sfx.work('flint');
         startAction(0.7, 'lighting the fire again', () => {
           takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
           f.fuel = Math.min(f.maxFuel, f.fuel + 140);
@@ -11871,7 +11880,7 @@
   const sfx = {
     ac: null, master: null, windG: null, seaG: null, fireG: null,
     rainG: null, rainF: null, roofG: null,
-    on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0,
+    on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0, workLast: 0,
     init() {
       if (this.ac) {
         if (this.ac.state === 'suspended') this.ac.resume();
@@ -12101,6 +12110,55 @@
       src.connect(f).connect(g).connect(this.master);
       src.start(t, Math.random() * 1.6);
       src.stop(t + dur + 0.03);
+    },
+    // the sound of his own work: one short low sound for each kind of work, soft
+    // enough to sit under the wind and the sea. The axe bites wood, the hammer
+    // knocks a plank, flint gives a small hard tick, and water comes up the well.
+    work(kind) {
+      const ac = this.ac;
+      if (!ac || !this.on || !this.noiseBuf) return;
+      const t = ac.currentTime;
+      // two kinds of work in one moment must not stack into one loud noise
+      if (t - this.workLast < 0.09) return;
+      this.workLast = t;
+      const hit = (buf, type, freq, q, dur, vol, f1) => {
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const f = ac.createBiquadFilter();
+        f.type = type;
+        f.Q.value = q;
+        f.frequency.setValueAtTime(freq, t);
+        if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f).connect(g).connect(this.master);
+        src.start(t, Math.random() * 1.6);
+        src.stop(t + dur + 0.03);
+      };
+      if (kind === 'axe') {
+        // blade into wood: a low knock with a short grain of noise
+        hit(this.noiseBuf, 'bandpass', 360, 1.1, 0.1, 0.075, 180);
+        this.tone(150, 62, 0.1, 0.045, 'sine');
+      } else if (kind === 'hammer') {
+        // hammer on a plank: a smaller, harder wooden knock, then a second tap
+        hit(this.noiseBuf, 'bandpass', 820, 2.0, 0.055, 0.06, 520);
+        this.tone(230, 140, 0.06, 0.032, 'triangle');
+        setTimeout(() => {
+          if (!this.ac || !this.on) return;
+          this.tone(215, 145, 0.055, 0.022, 'triangle');
+        }, 85);
+      } else if (kind === 'flint') {
+        // flint struck: a small bright tick, gone at once
+        hit(this.noiseBuf, 'highpass', 3400, 0.8, 0.03, 0.05);
+        this.tone(2500, 1700, 0.035, 0.016, 'square');
+      } else if (kind === 'well') {
+        // water coming up: a soft slosh in the bucket
+        hit(this.noiseBuf, 'lowpass', 760, 0.9, 0.24, 0.06, 420);
+        this.tone(310, 420, 0.16, 0.014, 'sine');
+      }
     },
     chime() {
       if (!this.ac || !this.on) return;
