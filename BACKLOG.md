@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **Night passes for the island too.** Sleep used to skip the night in one jump:
+  the fire did not burn, the rain did not fill the well, the garden did not grow,
+  and the weather started again from nothing. Now, while he sleeps, the island
+  goes through the night in one measured pass. The hour moves through the dark,
+  the fire burns down at its own pace, rain fills the well and the puddles, the
+  beds grow and dry, the wet ground dries, the wood on the rack dries, the old
+  paths fade, and the weather comes and goes, so a squall that comes in the
+  night is already past or still going when he wakes. He learns nothing and is
+  told nothing while he sleeps. The few things the night has to say are said
+  once he is awake, and the morning line says what the night left: rain, a
+  squall still going, a fire still burning or grey ash. Nothing new is saved
+  beyond what those things already save.
+
+## Done in the last pass
+
 - **The day he asks for.** When nothing is left half done and he is still glad,
   he asks the stone for one more day. That day is now a last day and he knows
   it. He walks round what he made, sits a while at the view he named, feeds the
@@ -12,8 +27,6 @@
   find or a goal, and the choice at the door is still his own. The last day goes
   into the save with the run; an older save opens as it was, and one already
   waiting on its one more day gets the last day it asked for.
-
-## Done in the last pass
 
 - **His spirit has a sound.** He worked and walked in the same quiet whether the
   day was good or bad. Now, while he is glad and working or walking, a low hum
@@ -655,18 +668,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **Night passes for the island too.** Sleep skips the night in one jump: the
-  fire does not burn, the rain does not fill the well, the garden does not grow,
-  and the weather starts again from nothing. Now the night goes by in one
-  measured step when he sleeps. The fire burns down at its night pace, rain
-  fills the well and the puddles, the beds grow, wet ground dries, the sky and
-  the tide keep their hours, and a squall that comes in the night is already
-  past or still going when he wakes. He wakes to what the night left: grey ash,
-  a full well, new shoots, a wet path. Nothing new is saved beyond what those
-  things already save.
-  Why: night is the last part of the day where the island stands still, and a
-  morning that the night made makes the fire and the roof mean more.
 
 - **The next island's ruin is the life you just lived.** Every new island
   carries one ruin of a man who was here before, and which ruin it is comes by

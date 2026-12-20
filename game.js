@@ -1980,6 +1980,7 @@
   const LEARN_GAP = 10;
 
   function learn(id) {
+    if (G.asleep) return false;
     if (!id || G.learned.has(id)) return false;
     const ins = INSIGHTS.find((i) => i.id === id);
     if (!ins) return false;
@@ -2019,6 +2020,7 @@
   }
 
   function toast(title, text, kind, place) {
+    if (G.asleep) return;
     // while he sits over a find, everything said keeps clear of it
     place = place || G.findPlace || '';
     const el = document.createElement('div');
@@ -2048,6 +2050,8 @@
 
   // one sentence, the first time only. After that it is a word over his head.
   function explainOnce(key, title, text, label) {
+    // nothing is shown or spent while he sleeps
+    if (G.asleep) return false;
     if (!G.explained[key]) {
       G.explained[key] = 1;
       toast(title, text);
@@ -2076,6 +2080,7 @@
 
   // the same thing said small: no count, just what happened
   function floatWord(text) {
+    if (G.asleep) return;
     const old = G.labels.find((l) => !l.gain && l.text === text && l.t < 1.1);
     if (old) { old.t = Math.min(old.t, 0.4); return; }
     if (G.labels.length > 8) G.labels.shift();
@@ -2118,6 +2123,11 @@
   // A thing is worth a panel once. Every time after that it is a small word over
   // his head; the corner of the screen is not a feed.
   function note(key, title, text, kind, cooldown, label) {
+    // what the island has to say in the night is kept and said when he wakes
+    if (G.asleep) {
+      (G.nightNotes || (G.nightNotes = [])).push([key, title, text, kind, cooldown, label]);
+      return false;
+    }
     const now = performance.now() / 1000;
     if (!G.explained['n-' + key]) {
       G.explained['n-' + key] = 1;
@@ -2206,6 +2216,7 @@
 
   // ---------------------------------------------------------------- feeling
   function feel(kind, secs, why) {
+    if (G.asleep) return;
     const m = MOODS[kind];
     if (!m) return;
     if (G.mood && G.mood.t > 0 && (MOOD_RANK[G.mood.kind] || 0) > (MOOD_RANK[kind] || 0)) return;
@@ -3610,7 +3621,7 @@
       }
       // the sky is a thing he can learn to read, and get wrong on the way
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
-          !G.learned.has('sky')) {
+          !G.learned.has('sky') && !G.asleep) {
         const b = beliefOf('sky');
         // being caught in the first rain is what shakes him. The second lesson
         // only needs him watching, and a man can watch from under his own roof.
@@ -4342,6 +4353,8 @@
     els.fade.classList.add('on');
     setTimeout(() => {
       closeDay();
+      // the island goes through the night while he sleeps
+      passNight(f);
       G.dayFrac = 0.24;
       G.day += 1;
       G.rest = null;
@@ -4352,14 +4365,71 @@
       learn('sleep');
       if (inBed) learn('comfort');
       if (roofed) learn('home');
-      G.weather.t = 0;
-      G.weather.next = mr(90, 160);
       note('wake', 'He wakes.', 'Day ' + G.day + '. ' + (inBed
         ? 'He slept in a bed, under a roof he built himself. The morning is almost polite.'
-        : 'The sky is doing its early, apologetic grey.'), '', 40, 'Day ' + G.day);
+        : 'The sky is doing its early, apologetic grey.') + nightLeft(), '', 40, 'Day ' + G.day);
+      flushNightNotes();
       els.fade.classList.remove('on');
       saveRunSoon();
     }, 520);
+  }
+
+  // The night used to be one jump: the fire did not burn, the rain did not
+  // fill the well, the beds did not grow, and the weather started again from
+  // nothing. Now the island goes through the night in one measured pass while
+  // he sleeps. The hour moves through the dark, the fire burns at its own pace,
+  // the well and the puddles and the beds take what the rain gives or the dark
+  // takes, the weather comes and goes, the wood on the rack dries, and the
+  // ground he left behind fades a little. He learns nothing and is told nothing
+  // while he sleeps. Nothing new is saved: all of it is already kept by the
+  // things that change.
+  const NIGHT_STEP = 1;   // seconds of island time in one step of the night
+  function passNight(f) {
+    // the night runs from the hour he lay down to the next morning at 0.24
+    let span = ((0.24 - f) % 1 + 1) % 1;
+    if (span < 0.01) span = 0.01;
+    const total = span * DAY;
+    G.nightNotes = [];
+    G.asleep = true;
+    let t = 0;
+    try {
+      while (t < total - 1e-6) {
+        const dt = Math.min(NIGHT_STEP, total - t);
+        t += dt;
+        G.time += dt;
+        let fr = f + t / DAY;
+        if (fr >= 1) fr -= Math.floor(fr);
+        G.dayFrac = fr;
+        updateFires(dt);
+        updateStructures(dt);
+        updatePlots(dt);
+        updateWeather(dt);
+        updateGroundMarks(dt);
+        updateWear(dt);
+        updateNodes();
+      }
+    } finally {
+      G.asleep = false;
+      G.dayFrac = 0.24;
+    }
+  }
+
+  // what the night left, in one short breath at the door of the morning
+  function nightLeft() {
+    const bits = [];
+    const k = G.weather.kind;
+    if (k === 'storm') bits.push('A squall is still going.');
+    else if (k === 'rain') bits.push('Rain is falling.');
+    const fire = G.fires.find((q) => !q.beacon && dist2(q.x, q.y, G.player.x, G.player.y) < 600 * 600);
+    if (fire) bits.push(fire.fuel > 0 ? 'The fire is still going.' : 'There is grey ash where the fire was.');
+    return bits.length ? ' ' + bits.join(' ') : '';
+  }
+
+  // the few things the night had to say are said once he is awake
+  function flushNightNotes() {
+    const q = G.nightNotes || [];
+    G.nightNotes = [];
+    for (const n of q.slice(0, 2)) note(n[0], n[1], n[2], n[3], n[4], n[5]);
   }
 
   function nearWarmth() {
@@ -4651,7 +4721,7 @@
   const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   function think(text) {
-    if (G.thoughtCd > 0) return;
+    if (G.asleep || G.thoughtCd > 0) return;
     G.thoughtCd = 6.5;
     G.thought = { text, t: 3.4 };
   }
@@ -5942,7 +6012,7 @@
         const open = !f.beacon && !f.hearth && !roofOver(f.x, f.y);
         const burn = G.weather.kind === 'storm' && open ? 1.7 : 0.55;
         f.fuel = Math.max(0, f.fuel - dt * burn);
-        if (f.fuel === 0) {
+        if (f.fuel === 0 && !G.asleep) {
           note('firedout', 'The fire gutters out.', 'Only embers and a lesson about fuel.', '', 10);
           // the first flame was a possession. Watching it die is the lesson.
           const b = beliefOf('fire');
@@ -12468,6 +12538,8 @@
     G.puddles = [];
     G.puddleAt = 0;
     G.wildMarks = [];
+    G.asleep = false;
+    G.nightNotes = [];
     G.wrack = [];
     G.fallDay = 0;
     G.fallTaken = 0;
@@ -13035,6 +13107,7 @@
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
       window.__pluckedCrab = { post: crabPost };
       window.__pluckedLastDay = { active: lastDayActive, make: lastDayNew, line: lastDayLine, close: lastDayClose, stops: lastDayStops, round: lastDayRound };
+      window.__pluckedNight = { pass: passNight, left: nightLeft, flush: flushNightNotes, sleep: sleep };
     }
     G.shape = shapeForBoot();
     resize();
