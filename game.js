@@ -964,7 +964,7 @@
     }
     return {
       land, mono, finds: pool.slice(0, mr(0, 1) < 0.5 ? 2 : 3),
-      ruin: { kind: RUIN_KINDS[Math.floor(mr(0, RUIN_KINDS.length))] },
+      ruin: { kind: lastLife() || RUIN_KINDS[Math.floor(mr(0, RUIN_KINDS.length))] },
     };
   }
 
@@ -972,18 +972,41 @@
     return !!(G.shape && G.shape.finds.indexOf(type) >= 0);
   }
 
-  // One small ruin from a man who was here before: a lean-to fallen in, an old
-  // worn line through the grass, a leaning cross, or a fire ring gone cold.
-  // Nobody says what it is or who left it. He never sets out for it, it is not
-  // on the map, and it never stops him. It is simply on the island.
-  const RUIN_KINDS = ['leanto', 'trail', 'cross', 'ring'];
+  // One small ruin from a man who was here before: the frame of a broken boat,
+  // a patch of old beds gone to grass, a fallen roof and a cold ring, a leaning
+  // cairn, or an old worn line through the grass. Which one it is follows the
+  // life the last man lived; a first pluck rolls it. Nobody says what it is or
+  // who left it. He never sets out for it, it is not on the map, and it never
+  // stops him. It is simply on the island.
+  const RUIN_KINDS = ['boat', 'garden', 'home', 'place', 'walk'];
+  const LEGACY_RUIN = { leanto: 'home', trail: 'walk', cross: 'place', ring: 'home' };
+
+  // The last life's word is kept beside the sound choice, outside the run save.
+  // It is only one word, and nothing in the journal or a card ever says it.
+  const LAST_LIFE_KEY = 'fp-last-life';
+
+  function lastLife() {
+    try {
+      const w = localStorage.getItem(LAST_LIFE_KEY);
+      return RUIN_KINDS.indexOf(w) >= 0 ? w : null;
+    } catch (e) { return null; }
+  }
+
+  function keepLastLife(life) {
+    if (RUIN_KINDS.indexOf(life) < 0) return;
+    try { localStorage.setItem(LAST_LIFE_KEY, life); } catch (e) {}
+  }
 
   function placeRuin() {
     if (!G.shape) return;
     const old = G.shape.ruin;
-    if (old && typeof old.x === 'number' && typeof old.y === 'number' && RUIN_KINDS.indexOf(old.kind) >= 0) return;
-    const kind = old && RUIN_KINDS.indexOf(old.kind) >= 0
-      ? old.kind : RUIN_KINDS[Math.floor(Math.random() * RUIN_KINDS.length)];
+    const oldKind = old && (RUIN_KINDS.indexOf(old.kind) >= 0 ? old.kind : LEGACY_RUIN[old.kind]);
+    if (old && typeof old.x === 'number' && typeof old.y === 'number' && oldKind) {
+      // an older save keeps its ruin where it was left; only its kind is brought up to date
+      if (old.kind !== oldKind) old.kind = oldKind;
+      return;
+    }
+    const kind = oldKind || lastLife() || RUIN_KINDS[Math.floor(Math.random() * RUIN_KINDS.length)];
     const opt = { pondMargin: 1.12, spawnClear: 260, drinkClear: 90 };
     let s = sampleSpot('grass', 120, 0, null, null, { x: G.landing.x, y: G.landing.y, r: 1000 }, opt);
     if (!s) s = sampleSpot('grass', 120, 0, null, null, null, opt);
@@ -1000,7 +1023,8 @@
   function ruinNear(x, y, pad) {
     const r = G.shape && G.shape.ruin;
     if (!r || typeof r.x !== 'number') return false;
-    const reach = pad + (r.kind === 'trail' ? (r.len || 120) * 0.45 : 42);
+    const reach = pad + ((r.kind === 'walk' || r.kind === 'garden') ? (r.len || 120) * 0.45
+      : r.kind === 'boat' ? 58 : 46);
     return dist2(x, y, r.x, r.y) < reach * reach;
   }
 
@@ -9297,7 +9321,7 @@
       items.push({ y: s.y, draw: () => drawShelter(s) });
     }
     const ru = G.shape && G.shape.ruin;
-    if (ru && typeof ru.x === 'number' && ru.kind !== 'trail' && inView(ru.x, ru.y, 140)) {
+    if (ru && typeof ru.x === 'number' && ru.kind !== 'walk' && ru.kind !== 'garden' && inView(ru.x, ru.y, 140)) {
       items.push({ y: ru.y, draw: () => drawRuin(ru) });
     }
     if (G.crabShell && inView(G.crabShell.x, G.crabShell.y, 40)) items.push({ y: G.crabShell.y + 1, draw: drawKeptShell });
@@ -10086,17 +10110,19 @@
   }
 
   // One ruin from an earlier run: never named, never explained, never a plan.
-  // The worn line lies in the grass and the other three stand up in the world.
+  // The worn line and the old beds lie in the grass; the other three stand up
+  // in the world.
   function drawRuinGround() {
     const r = G.shape && G.shape.ruin;
-    if (!r || r.kind !== 'trail' || typeof r.x !== 'number' || !inView(r.x, r.y, 120)) return;
-    drawRuinTrail(r);
+    if (!r || typeof r.x !== 'number' || !inView(r.x, r.y, 120)) return;
+    if (r.kind === 'walk') drawRuinTrail(r);
+    else if (r.kind === 'garden') drawRuinGarden(r);
   }
 
   function drawRuin(r) {
-    if (r.kind === 'leanto') return drawRuinLeanTo(r);
-    if (r.kind === 'cross') return drawRuinCross(r);
-    if (r.kind === 'ring') return drawRuinRing(r);
+    if (r.kind === 'boat') return drawRuinBoat(r);
+    if (r.kind === 'home') return drawRuinHome(r);
+    if (r.kind === 'place') return drawRuinCairn(r);
   }
 
   // a line his feet wore through the grass a long time ago, half grown over,
@@ -10137,47 +10163,160 @@
     ctx.restore();
   }
 
-  // a lean-to the weather took down: poles on the ground, one end still up,
-  // strips of thatch gone grey, young grass through the frame
-  function drawRuinLeanTo(r) {
+  // the frame of a broken boat: split keel, ribs still joined to it, one strake
+  // let go at the end, old cord and grass through the whole of it
+  function drawRuinBoat(r) {
+    const flip = Math.floor(r.seed) % 2 ? 1 : -1;
     ctx.save();
     ctx.translate(r.x, r.y);
-    ctx.rotate(r.ang * 0.5);
+    ctx.rotate((r.ang || 0) * 0.3);
     ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 44, 13, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 6, 52, 15, 0, 0, TAU); ctx.fill();
+    ctx.scale(flip, 1);
+    ctx.lineCap = 'round';
+    // the old keel, cracked in the middle and sprung up at the bow
+    ctx.strokeStyle = '#7f6a4e';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(-44, -4); ctx.quadraticCurveTo(-20, 6, 2, 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(8, 1); ctx.quadraticCurveTo(28, -5, 42, -16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(60, 48, 34, 0.42)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-42, -2.4); ctx.quadraticCurveTo(-20, 7.4, 0, 3.4);
+    ctx.moveTo(10, 2.6); ctx.quadraticCurveTo(28, -3.4, 40, -14);
+    ctx.stroke();
+    // ribs curving up from the keel
+    ctx.strokeStyle = '#8d7860';
+    ctx.lineWidth = 2.8;
+    const ribs = [[-34, -2, -40, -26], [-22, 2, -26, -22], [-8, 3, -8, -30], [10, 1, 14, -25]];
+    for (let i = 0; i < ribs.length; i++) {
+      const q = ribs[i];
+      ctx.beginPath();
+      ctx.moveTo(q[0], q[1]);
+      ctx.quadraticCurveTo((q[0] + q[2]) / 2 - 6, (q[1] + q[3]) / 2, q[2], q[3]);
+      ctx.stroke();
+    }
+    // the rib that snapped, lying across the inside
+    ctx.strokeStyle = '#85705a';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(24, -2); ctx.lineTo(30, -14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(28, 4); ctx.lineTo(39, 1); ctx.stroke();
+    // a strake still along one side, split away at the end
+    ctx.strokeStyle = 'rgba(148, 126, 94, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-42, -20); ctx.quadraticCurveTo(-16, -30, 8, -24);
+    ctx.quadraticCurveTo(18, -22, 22, -17);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(186, 163, 104, 0.7)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-38, -22); ctx.quadraticCurveTo(-16, -31.5, 7, -25.8); ctx.stroke();
+    // old cord still tied round two ribs
+    ctx.strokeStyle = '#b9a883';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-25, -17); ctx.lineTo(-19, -14);
+    ctx.moveTo(-22, -18); ctx.lineTo(-21, -13);
+    ctx.stroke();
+    // grass through the frame
+    ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-30, 8); ctx.lineTo(-32, 0);
+    ctx.moveTo(-12, 9); ctx.lineTo(-11, 1);
+    ctx.moveTo(6, 7); ctx.lineTo(8, -3);
+    ctx.moveTo(26, 6); ctx.lineTo(25, -3);
+    ctx.moveTo(40, 2); ctx.lineTo(43, -6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // old beds gone back to grass: two low rows edged with a few old stones and
+  // one pale stake, the dark soil only showing faintly under the green
+  function drawRuinGarden(r) {
+    const L = r.len || 120;
+    const W = L * 0.72;
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.ang || 0);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const y = i ? 16 : -16;
+      ctx.fillStyle = 'rgba(104, 86, 58, ' + (i ? 0.22 : 0.28) + ')';
+      ctx.beginPath(); ctx.ellipse(0, y, W * 0.5, 12, 0, 0, TAU); ctx.fill();
+      // the worn edge of the bed, broken in the middle
+      ctx.strokeStyle = 'rgba(138, 116, 87, 0.75)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-W * 0.5, y + 10); ctx.lineTo(-W * 0.18, y + 11);
+      ctx.moveTo(W * 0.12, y + 11); ctx.lineTo(W * 0.48, y + 9.4);
+      ctx.stroke();
+      // corner stones, one fallen in
+      ctx.fillStyle = '#8d938d';
+      ctx.beginPath(); ctx.ellipse(-W * 0.5, y + 5.6, 4.6, 3.2, 0.3, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(W * 0.48, y - 2.2, 4, 2.8, -0.2, 0, TAU); ctx.fill();
+      // the rows gone back to grass
+      ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let j = 0; j < 5; j++) {
+        const gx = -W * 0.36 + j * (W * 0.18);
+        ctx.moveTo(gx, y + 2); ctx.lineTo(gx + ((j + i) % 2 ? 2 : -2), y - 6);
+      }
+      ctx.stroke();
+    }
+    // one last pale stake still standing at a corner
+    ctx.strokeStyle = '#8a7457';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-W * 0.52, 2); ctx.lineTo(-W * 0.53, -12); ctx.stroke();
+    ctx.restore();
+  }
+
+  // a fallen roof and a cold ring beside it: the roof down in the grass with
+  // the thatch gone grey, young grass through the frame, the ring kicked apart
+  function drawRuinHome(r) {
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate((r.ang || 0) * 0.3);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
+    ctx.beginPath(); ctx.ellipse(-8, 5, 44, 13, 0, 0, TAU); ctx.fill();
     ctx.lineCap = 'round';
     // the two standing ends, one leaning hard
     ctx.strokeStyle = '#7f6a4e';
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(-30, 2); ctx.lineTo(-37, -31);
-    ctx.moveTo(27, 0); ctx.lineTo(31, -19);
+    ctx.moveTo(-38, 2); ctx.lineTo(-45, -31);
+    ctx.moveTo(19, 0); ctx.lineTo(23, -19);
     ctx.stroke();
     // the ridge pole down in the grass
     ctx.strokeStyle = '#8a7457';
     ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.moveTo(-34, -8); ctx.quadraticCurveTo(-4, 3, 30, -5);
+    ctx.moveTo(-42, -8); ctx.quadraticCurveTo(-12, 3, 22, -5);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(60, 48, 34, 0.4)';
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-32, -6); ctx.quadraticCurveTo(-4, 5, 28, -3);
+    ctx.moveTo(-40, -6); ctx.quadraticCurveTo(-12, 5, 20, -3);
     ctx.stroke();
     // rafters fallen across it at angles
     ctx.strokeStyle = '#927b5b';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-28, -9); ctx.lineTo(-8, -27);
-    ctx.moveTo(-8, -3); ctx.lineTo(18, -16);
-    ctx.moveTo(5, -1); ctx.lineTo(26, 4);
+    ctx.moveTo(-36, -9); ctx.lineTo(-16, -27);
+    ctx.moveTo(-16, -3); ctx.lineTo(10, -16);
+    ctx.moveTo(-3, -1); ctx.lineTo(18, 4);
     ctx.stroke();
     // ragged strips of old thatch caught on the frame
     ctx.strokeStyle = 'rgba(186, 163, 104, 0.8)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 5; i++) {
-      const x = -22 + i * 10;
+      const x = -30 + i * 10;
       ctx.moveTo(x, -12 + Math.sin(i + r.seed) * 3);
       ctx.lineTo(x + 3, -3 + Math.cos(i * 1.3 + r.seed) * 2);
     }
@@ -10186,49 +10325,57 @@
     ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-18, 4); ctx.lineTo(-19, -3);
-    ctx.moveTo(-6, 6); ctx.lineTo(-5, -2);
-    ctx.moveTo(10, 5); ctx.lineTo(12, -2);
-    ctx.moveTo(22, 6); ctx.lineTo(21, 0);
+    ctx.moveTo(-26, 4); ctx.lineTo(-27, -3);
+    ctx.moveTo(-14, 6); ctx.lineTo(-13, -2);
+    ctx.moveTo(2, 5); ctx.lineTo(4, -2);
+    ctx.moveTo(14, 6); ctx.lineTo(13, 0);
     ctx.stroke();
+    // the cold ring beside the fallen roof
+    ctx.save();
+    ctx.translate(42, 16);
+    ctx.scale(0.82, 0.82);
+    drawRuinRingBody();
+    ctx.restore();
     ctx.restore();
   }
 
-  // a small cross of driftwood, leaning, bound with old cord, grass at its foot
-  function drawRuinCross(r) {
-    const lean = (Math.floor(r.seed) % 2 ? 1 : -1) * 0.1;
+  // a leaning cairn: stones piled up in a heap that has begun to slip, a couple
+  // rolled off into the grass
+  function drawRuinCairn(r) {
+    const lean = (Math.floor(r.seed) % 2 ? 1 : -1) * 0.16;
     ctx.save();
     ctx.translate(r.x, r.y);
     ctx.fillStyle = 'rgba(28, 44, 38, 0.16)';
-    ctx.beginPath(); ctx.ellipse(0, 3, 22, 7, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 4, 28, 9, 0, 0, TAU); ctx.fill();
     ctx.rotate(lean);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = '#8d7860';
-    ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-2, -44); ctx.stroke();
-    ctx.strokeStyle = 'rgba(60, 48, 34, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(2, -1); ctx.lineTo(0, -43); ctx.stroke();
-    ctx.strokeStyle = '#85705a';
-    ctx.lineWidth = 3.4;
-    ctx.beginPath(); ctx.moveTo(-15, -30); ctx.lineTo(13, -33); ctx.stroke();
-    ctx.strokeStyle = 'rgba(58, 46, 34, 0.45)';
+    const stones = [[0, -2, 15, 8, 0.1, '#8d938d'], [-3, -12, 12, 6.8, -0.1, '#7f8681'], [2, -21, 9.5, 5.6, 0.2, '#979c95'], [-1, -28, 6.6, 4.2, -0.15, '#868c87']];
+    for (let i = 0; i < stones.length; i++) {
+      const s = stones[i];
+      ctx.fillStyle = s[5];
+      ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2], s[3], s[4], 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(50, 58, 52, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 252, 238, 0.18)';
+      ctx.beginPath(); ctx.ellipse(s[0] - s[2] * 0.2, s[1] - s[3] * 0.45, s[2] * 0.55, s[3] * 0.38, s[4], 0, TAU); ctx.fill();
+    }
+    // the stones that slipped away and lie in the grass
+    ctx.fillStyle = '#868c87';
+    ctx.beginPath(); ctx.ellipse(23, 4, 6, 4, 0.3, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(50, 58, 52, 0.4)';
     ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-14, -28.4); ctx.lineTo(12, -31.2); ctx.stroke();
-    // old cord where the two pieces cross
-    ctx.strokeStyle = '#b9a883';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-5, -34); ctx.lineTo(3, -27);
-    ctx.moveTo(3, -35); ctx.lineTo(-5, -28);
     ctx.stroke();
-    // grass at the foot
-    ctx.strokeStyle = 'rgba(110, 138, 88, 0.85)';
+    ctx.fillStyle = '#93988f';
+    ctx.beginPath(); ctx.ellipse(31, 0, 4.6, 3.2, -0.2, 0, TAU); ctx.fill();
+    ctx.stroke();
+    // moss and grass at the foot
+    ctx.strokeStyle = 'rgba(110, 140, 90, 0.85)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-10, 2); ctx.lineTo(-12, -4);
-    ctx.moveTo(-4, 3); ctx.lineTo(-3, -3);
-    ctx.moveTo(7, 3); ctx.lineTo(9, -3);
+    ctx.moveTo(-15, 5); ctx.lineTo(-17, -1);
+    ctx.moveTo(-7, 6); ctx.lineTo(-6, 0);
+    ctx.moveTo(9, 6); ctx.lineTo(11, 0);
+    ctx.moveTo(16, 5); ctx.lineTo(15, -1);
     ctx.stroke();
     ctx.restore();
   }
@@ -10238,6 +10385,11 @@
   function drawRuinRing(r) {
     ctx.save();
     ctx.translate(r.x, r.y);
+    drawRuinRingBody();
+    ctx.restore();
+  }
+
+  function drawRuinRingBody() {
     ctx.fillStyle = 'rgba(40, 58, 44, 0.14)';
     ctx.beginPath(); ctx.ellipse(0, 3, 30, 10, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(122, 120, 112, 0.6)';
@@ -10267,7 +10419,6 @@
     ctx.moveTo(-9, 4); ctx.lineTo(-11, -1);
     ctx.moveTo(10, 2); ctx.lineTo(12, -3);
     ctx.stroke();
-    ctx.restore();
   }
 
   function drawFlint(n) {
@@ -12065,7 +12216,10 @@
       : kept.length === 1 ? kept[0]
       : kept.slice(0, -1).join(', ') + ' and ' + kept[kept.length - 1];
     els.endingBody.textContent = 'The stone is warm. The hum resolves, all at once, into something like a door — and he understands that he was not made for this island, and the island was not made for him. He looks back once at ' + look + '. Nothing here is half done, and nothing on the island is still asking for him.';
-    els.endingLast.textContent = (G.self ? 'His name is ' + G.self + '. ' : '') + ENDING_CLOSE[endingLife()];
+    // the life he made is the one word the next island's ruin is drawn from
+    const life = endingLife();
+    keepLastLife(life);
+    els.endingLast.textContent = (G.self ? 'His name is ' + G.self + '. ' : '') + ENDING_CLOSE[life];
     els.endActions.innerHTML = '<button id="againBtn" class="primary" type="button">Start a new pluck</button>';
     $('againBtn').addEventListener('click', restartRun);
     els.ending.classList.remove('hidden');
@@ -13108,6 +13262,7 @@
       window.__pluckedCrab = { post: crabPost };
       window.__pluckedLastDay = { active: lastDayActive, make: lastDayNew, line: lastDayLine, close: lastDayClose, stops: lastDayStops, round: lastDayRound };
       window.__pluckedNight = { pass: passNight, left: nightLeft, flush: flushNightNotes, sleep: sleep };
+      window.__pluckedRuin = { lastLife: lastLife, keepLastLife: keepLastLife, kinds: RUIN_KINDS };
     }
     G.shape = shapeForBoot();
     resize();

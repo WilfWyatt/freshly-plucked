@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **The next island's ruin is the life you just lived.** Every new island
+  carries one ruin of a man who was here before, and which ruin it is came by
+  chance. Now it follows how his last life ended: the man who built a boat
+  leaves the frame of a broken boat, the gardener a patch of old beds gone to
+  grass, the home-maker a fallen roof and a cold ring, the man who made things
+  for the place a leaning cairn, and the walker a worn line through the grass.
+  The five ruins match the five lives the ending already names, and each has its
+  own drawing in the world. A first pluck still rolls it. The one small word it
+  needs is kept beside the sound choice, not in the run save, and nothing in
+  the journal or a card ever says who the ruin was. A saved run keeps the ruin
+  it woke up on in the same place; a save from before this pass keeps its ruin
+  where it was left, brought into the new set of five.
+
+## Done in the last pass
+
 - **Night passes for the island too.** Sleep used to skip the night in one jump:
   the fire did not burn, the rain did not fill the well, the garden did not grow,
   and the weather started again from nothing. Now, while he sleeps, the island
@@ -14,8 +29,6 @@
   once he is awake, and the morning line says what the night left: rain, a
   squall still going, a fire still burning or grey ash. Nothing new is saved
   beyond what those things already save.
-
-## Done in the last pass
 
 - **The day he asks for.** When nothing is left half done and he is still glad,
   he asks the stone for one more day. That day is now a last day and he knows
@@ -668,18 +681,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **The next island's ruin is the life you just lived.** Every new island
-  carries one ruin of a man who was here before, and which ruin it is comes by
-  chance. Now it follows how his last life ended: the man who built a boat
-  leaves the frame of a broken boat, the gardener a patch of old beds gone to
-  grass, the home-maker a fallen roof and a cold ring, the man who made things
-  for the place a leaning cairn, and the walker a worn line through the grass.
-  A first pluck still rolls it. The one small word it needs is kept beside the
-  sound choice, not in the run save, and nothing in the journal or a card ever
-  says who the ruin was.
-  Why: the game opens by saying the island remembers the last man. This makes
-  that true between plays, at almost no cost.
 
 - **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
   silent sky. Now a squall throws a pale flash out over the water every so
