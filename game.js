@@ -471,6 +471,7 @@
     tools: zeroTools(),
     edge: zeroEdges(),
     bag: false,
+    store: { granary: {}, chest: {} },
     learned: new Set(),
     beliefs: {},
     mood: null,
@@ -1903,6 +1904,160 @@
     for (const k in cost) G.inv[k] = Math.max(0, (G.inv[k] || 0) - cost[k]);
   }
 
+  // ---------------------------------------------------------------- what he puts away
+  // The chest and the granary are his store. Food he is not carrying for the
+  // day goes in the granary; spare wood, stone and goods go in the chest. The
+  // pocket rule does not change: what he carries is still three kinds of thing
+  // and three kinds of food until a bag. The store goes with the run, and a run
+  // saved before there was a store opens with both empty.
+  function emptyStore() { return { granary: {}, chest: {} }; }
+  function cleanStore(raw) {
+    const out = emptyStore();
+    if (!raw || typeof raw !== 'object') return out;
+    for (const which of ['granary', 'chest']) {
+      const src = raw[which];
+      if (!src || typeof src !== 'object') continue;
+      for (const k in src) {
+        const n = Math.floor(Number(src[k]) || 0);
+        if (n > 0 && ITEMS[k]) out[which][k] = n;
+      }
+    }
+    return out;
+  }
+  function storeOf(key) { return FOOD_KINDS.has(key) ? 'granary' : 'chest'; }
+  function storeCount(key) {
+    if (!G.store) return 0;
+    return ((G.store.granary[key] || 0) + (G.store.chest[key] || 0));
+  }
+  function storeList(which) {
+    if (!G.store || !G.store[which]) return [];
+    const out = [];
+    for (const k of POCKET_ORDER) {
+      const n = G.store[which][k] || 0;
+      if (n > 0) out.push({ k: k, n: n });
+    }
+    return out;
+  }
+  function atHome(r) {
+    const rad = r || 420;
+    return !!(G.home && dist2(G.player.x, G.player.y, G.home.x, G.home.y) <= rad * rad);
+  }
+
+  // what he can count on for a recipe right now: his pockets, and at home the
+  // chest and the granary too
+  function heldNow(k) {
+    return (G.inv[k] || 0) + (atHome() && G.store ? storeCount(k) : 0);
+  }
+  function canPay(cost) {
+    if (hasCost(cost)) return true;
+    if (!atHome() || !G.store) return false;
+    return Object.keys(cost).every((k) => (G.inv[k] || 0) + storeCount(k) >= cost[k]);
+  }
+
+  // what he is carrying past what the day asks for, and not what his plan needs
+  // next. Food goes in the granary; wood, stone and goods in the chest.
+  function stowSurplus(which) {
+    const want = wantedKinds();
+    const out = {};
+    for (const k in G.inv) {
+      const n = G.inv[k] || 0;
+      if (n <= 0 || storeOf(k) !== which) continue;
+      if (want.has(k)) continue;
+      let keep = PLENTY[k];
+      if (keep == null) keep = n;
+      if (k === 'grain') keep = Math.max(keep, grainLarder());
+      if (k === 'seed') keep = Math.max(keep, seedLarder());
+      if (n > keep) out[k] = n - keep;
+    }
+    return out;
+  }
+
+  // a quiet hour at home: he walks to the store and sets down what he is not
+  // carrying for the day. It is not a plan or a find: only what he does at home.
+  function stowReady() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan || G.onIslet) return false;
+    if (G.hunger < 40 || G.thirst < 40 || G.cold || G.fear > 0.5) return false;
+    if (G.weather.kind === 'storm') return false;
+    if (nightAmount(G.dayFrac) > 0.55) return false;
+    if (!atHome()) return false;
+    return true;
+  }
+
+  function stowStore() {
+    if (!stowReady()) return false;
+    for (const which of ['granary', 'chest']) {
+      const b = buildAt(which);
+      if (!b) continue;
+      const job = stowSurplus(which);
+      if (!Object.keys(job).length) continue;
+      say(which === 'granary' ? 'putting food in the granary' : 'putting things in the chest');
+      goToStructure(b, 'store');
+      return true;
+    }
+    return false;
+  }
+
+  function stowAt(b) {
+    if (!b || (b.type !== 'granary' && b.type !== 'chest')) return;
+    const which = b.type;
+    const job = stowSurplus(which);
+    const keys = Object.keys(job);
+    if (!keys.length) return;
+    startAction(1.25, which === 'granary' ? 'putting food in the granary' : 'putting things in the chest', () => {
+      if (!G.store) G.store = emptyStore();
+      let total = 0;
+      for (const k of keys) {
+        const n = Math.min(job[k], G.inv[k] || 0);
+        if (n <= 0) continue;
+        G.inv[k] = (G.inv[k] || 0) - n;
+        G.store[which][k] = (G.store[which][k] || 0) + n;
+        total += n;
+      }
+      if (!total) return;
+      refreshPockets();
+      refreshCraft();
+      refreshJournal();
+      saveRunSoon();
+      if (which === 'granary') {
+        note('granary-store', 'Put away.', 'The food he does not need today goes into the dry dark of the granary. It will wait there, and his hands are lighter for it.', '', 30, 'in the granary');
+      } else {
+        note('chest-store', 'Put away.', 'The spare wood and stone go into the chest. What he is not carrying today is kept, and the yard is tidier for it.', '', 30, 'in the chest');
+      }
+    });
+  }
+
+  // what he needs for a recipe he takes from the store when he is home. The
+  // pocket rule stays: a kind he is not carrying needs room in his hands.
+  function takeFromStore(cost) {
+    if (!atHome() || !G.store) return 0;
+    let total = 0;
+    for (const k in cost) {
+      let missing = cost[k] - (G.inv[k] || 0);
+      if (missing <= 0) continue;
+      if (storeCount(k) <= 0) continue;
+      if ((G.inv[k] || 0) <= 0 && !roomFor(k) && !makeRoom(k)) continue;
+      for (const which of ['granary', 'chest']) {
+        if (missing <= 0) break;
+        const n = G.store[which][k] || 0;
+        if (n <= 0) continue;
+        const q = Math.min(n, missing);
+        G.store[which][k] = n - q;
+        if (G.store[which][k] <= 0) delete G.store[which][k];
+        G.inv[k] = (G.inv[k] || 0) + q;
+        missing -= q;
+        total += q;
+      }
+    }
+    if (total > 0) {
+      refreshPockets();
+      refreshCraft();
+      refreshJournal();
+      saveRunSoon();
+      note('from-store', 'Out of the store.', 'A recipe wanted more than his pockets held, so he took the rest out of what he had put away. That is what a store is for.', '', 40, 'out of the store');
+    }
+    return total;
+  }
+
   function useTool(tool) {
     if (!G.tools[tool]) return;
     // Axes, spears, knives and hoes are not used up. They go dull.
@@ -2389,9 +2544,9 @@
       return;
     }
     els.craftList.innerHTML = G.visibleRecipes.map((r) => {
-      const affordable = hasCost(r.cost);
+      const affordable = canPay(r.cost);
       const cost = Object.keys(r.cost).map((k) => {
-        const have = G.inv[k] || 0;
+        const have = heldNow(k);
         return r.cost[k] + ' ' + ITEMS[k].name + (have < r.cost[k] ? ' (' + have + ')' : '');
       }).join(' · ') || 'just the doing';
       const blocks = [];
@@ -2434,6 +2589,8 @@
     if (rec.gate && !G.learned.has(rec.gate)) return;
     if (!toolOk(rec)) { craftNo('needs ' + (TOOL_DEF[rec.needsTool] || {}).name); return; }
     if (!buildOk(rec)) { craftNo('needs a ' + (BUILDS[rec.needsBuild] || {}).label); return; }
+    // what he needs for a recipe he takes from the store when he is home
+    if (!hasCost(rec.cost) && atHome()) takeFromStore(rec.cost);
     if (!hasCost(rec.cost)) {
       note('missing', 'Not enough yet.', 'He needs to gather a little more.', '', 3);
       return;
@@ -3428,8 +3585,9 @@
   }
 
   function interactRack(r) {
-    if ((G.inv.fish || 0) > 0) {
+    if (heldNow('fish') > 0) {
       startAction(1.0, 'hanging fish', () => {
+        takeFromStore({ fish: 1 });
         takeItem('fish', 1);
         r.drying = (r.drying || 0) + 1;
         r.readyAt = G.time + 26;
@@ -3450,8 +3608,9 @@
   }
 
   function interactOven(o) {
-    if ((G.inv.grain || 0) >= 3) {
+    if (heldNow('grain') >= 3) {
       startAction(1.6, 'baking', () => {
+        takeFromStore({ grain: 3 });
         takeItem('grain', 3);
         addItem('bread', 1);
         learn('bread');
@@ -3475,8 +3634,9 @@
       }
       return;
     }
-    if ((G.inv.fish || 0) > 0 && (G.inv.veg || 0) > 0) {
+    if (heldNow('fish') > 0 && heldNow('veg') > 0) {
       startAction(1.8, 'making stew', () => {
+        takeFromStore({ fish: 1, veg: 1 });
         takeItem('fish', 1);
         takeItem('veg', 1);
         addItem('stew', 1);
@@ -4292,8 +4452,9 @@
       note('ashes', 'Only ash.', 'He would have to light another fire, and he has nothing to light it with.', '', 4);
       return;
     }
-    if ((G.inv.fish || 0) > 0) {
+    if (heldNow('fish') > 0) {
       startAction(1.15, 'cooking', () => {
+        takeFromStore({ fish: 1 });
         takeItem('fish', 1);
         addItem('cooked', 1);
         markDay('cook', G.learned.has('cook') ? 3 : 6,
@@ -5021,7 +5182,7 @@
       if (br) out.push(...planStepsFor(br, depth + 1));
     }
     for (const k in rec.cost) {
-      const missing = rec.cost[k] - (G.inv[k] || 0);
+      const missing = rec.cost[k] - heldNow(k);
       if (missing > 0) out.push(...stepsForItem(k, rec.cost[k], depth + 1));
     }
     out.push({ kind: 'craft', rec });
@@ -5033,7 +5194,7 @@
     if (item === 'sharp') {
       if (!G.learned.has('stone')) return [];
       const sharpRec = RECIPES.find((x) => x.id === 'sharp');
-      const first = (G.inv.stone || 0) >= 2 ? [] : [{ kind: 'gather', type: 'rock', item: 'stone', need: 2 }];
+      const first = heldNow('stone') >= 2 ? [] : [{ kind: 'gather', type: 'rock', item: 'stone', need: 2 }];
       return first.concat([{ kind: 'craft', rec: sharpRec }]);
     }
     if (item === 'log' && (G.tools.axe || 0) <= 0) {
@@ -5060,7 +5221,7 @@
       return br ? (nextStepFor(br, depth + 1) || { kind: 'craft', rec: br }) : null;
     }
     for (const k in rec.cost) {
-      if ((G.inv[k] || 0) >= rec.cost[k]) continue;
+      if (heldNow(k) >= rec.cost[k]) continue;
       const steps = stepsForItem(k, rec.cost[k], depth + 1);
       for (const s of steps) {
         if (s.kind === 'gather') {
@@ -5134,11 +5295,15 @@
   }
 
   function pursue(rec) {
+    // what he needs for a recipe he takes from the store when he is home.
+    // Done before the walk, so a build away from home carries what it needs.
+    if (rec && rec.cost && atHome() && G.store && !hasCost(rec.cost)) takeFromStore(rec.cost);
     const step = nextStepFor(rec);
     if (!step) return false;
     if (step.kind === 'craft') {
       const make = step.rec;
       G.ambition = rec;
+      if (make.cost && atHome() && !hasCost(make.cost)) takeFromStore(make.cost);
       if (make.build) {
         const site = siteFor(make.build);
         if (site && !sameLand(site.x, site.y)) return false;
@@ -5166,7 +5331,7 @@
   function unknownRecipe() {
     for (const r of RECIPES) {
       if (!r.gate || G.learned.has(r.gate)) continue;
-      if (!hasCost(r.cost)) continue;
+      if (!canPay(r.cost)) continue;
       if (G.time < (G.tries[r.id] || 0)) continue;
       // a fire is not a thing to own twice. The one he has, lit or out, is his.
       if (r.id === 'fire' && G.fires.length) continue;
@@ -5187,7 +5352,7 @@
     startAction(1.7, 'experimenting', () => {
       if (Math.random() < 0.62) {
         learn(rec.gate);
-        if (hasCost(rec.cost)) craft(rec);
+        if (canPay(rec.cost)) craft(rec);
       } else {
         think('not yet.');
       }
@@ -5301,9 +5466,9 @@
 
     let food = anyFood();
 
-    if (G.hunger < 70 && (G.inv.fish || 0) > 0 && fire) {
+    if (G.hunger < 70 && heldNow('fish') > 0 && fire) {
       const hearth = buildAt('hearth');
-      if (hearth && (G.inv.veg || 0) > 0) { say('there is a stew in this'); return goToStructure(hearth, 'structure'); }
+      if (hearth && heldNow('veg') > 0) { say('there is a stew in this'); return goToStructure(hearth, 'structure'); }
       say('fish, and a fire');
       return goToFire(fire);
     }
@@ -5313,7 +5478,7 @@
       G.autoPause = 1.6;
       return;
     }
-    if (G.hunger < 60 && (G.inv.grain || 0) >= 3 && buildAt('oven')) {
+    if (G.hunger < 60 && heldNow('grain') >= 3 && buildAt('oven')) {
       say('grain, and an oven');
       return goToStructure(buildAt('oven'), 'structure');
     }
@@ -5368,6 +5533,9 @@
     // a quiet hour by the fire or under his own roof is when the edge goes
     // back to the pale stone
     if (mendTools()) return;
+
+    // in a quiet hour at home he sets down what he is not carrying for the day
+    if (stowStore()) return;
 
     // with the day's needs met, what is left is for the place. He does not set
     // out for it: he is already there, and the place is what asks.
@@ -5638,6 +5806,7 @@
     else if (kind === 'roof') { /* home for the day; the rest goes on from here */ }
     else if (kind === 'structure') interactStructure(target);
     else if (kind === 'plot') interactPlot(target);
+    else if (kind === 'store') stowAt(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
     else if (kind === 'voyage') voyage();
     else if (kind === 'bar') {
@@ -11651,6 +11820,15 @@
       }
       html += '<li class="chap"><h4>what he knows</h4></li>';
     }
+    // what he has put away in the chest and the granary
+    const put = [['granary', 'in the granary'], ['chest', 'in the chest']].filter((q) => storeList(q[0]).length);
+    if (put.length) {
+      html += '<li class="chap"><h4>put away</h4></li>';
+      for (const q of put) {
+        const line = storeList(q[0]).map((e) => (ITEMS[e.k] ? ITEMS[e.k].name : e.k) + ' ' + e.n).join(', ');
+        html += '<li class="tallycount"><span class="dayhead">' + esc(q[1]) + '</span><em>' + esc(line) + '</em></li>';
+      }
+    }
     for (const pair of chapters) {
       const title = pair[0], list = pair[1];
       if (!list.length) continue;
@@ -12499,6 +12677,7 @@
         seenIslet: G.seenIslet,
         isletMark: G.isletMark ? 1 : 0,
         graveGift: G.graveGift || null,
+        store: { granary: Object.assign({}, G.store ? G.store.granary : {}), chest: Object.assign({}, G.store ? G.store.chest : {}) },
         weather: { kind: G.weather.kind, t: G.weather.t, next: G.weather.next },
         puddles: (G.puddles || []).map((q) => [
           Math.round(q.x), Math.round(q.y), Math.round(q.r),
@@ -12539,6 +12718,8 @@
       if (data.edge && typeof data.edge[t] === 'number') G.edge[t] = clamp(data.edge[t], EDGE_MIN, 1);
     }
     G.bag = !!data.bag;
+    // the store comes back with the run; an older save opens with it empty
+    G.store = cleanStore(data.store);
     // a saved run keeps the fellow it started with. A save from before there
     // were four of them gets whichever one turns up.
     G.skin = GUY_SKINS.indexOf(data.skin) >= 0 ? data.skin : pickSkin();
@@ -12754,6 +12935,7 @@
     G.tools = zeroTools();
     G.edge = zeroEdges();
     G.bag = false;
+    G.store = emptyStore();
     G.skin = pickSkin();
     G.carryFullUntil = 0;
     G.structures = [];
@@ -13421,6 +13603,8 @@
       window.__pluckedNight = { pass: passNight, left: nightLeft, flush: flushNightNotes, sleep: sleep };
       window.__pluckedRuin = { lastLife: lastLife, keepLastLife: keepLastLife, kinds: RUIN_KINDS };
       window.__pluckedStorm = { sky: stormSky, step: updateStormSky, seaSide: seaSide, thunder: (d) => sfx.thunder(d) };
+      window.__pluckedStore = { atHome: atHome, count: storeCount, held: heldNow, canPay: canPay, surplus: stowSurplus,
+        stowStore: stowStore, stowAt: stowAt, take: takeFromStore, list: storeList, empty: emptyStore, clean: cleanStore };
     }
     G.shape = shapeForBoot();
     resize();

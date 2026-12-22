@@ -2,6 +2,23 @@
 
 ## Done in this pass
 
+- **The chest and the granary keep what he puts away.** He could build a chest
+  and a granary, and both were only a comfort and a line of text. Now, in a
+  quiet hour at home, he walks to them and sets down what he is not carrying
+  for the day: food above his day's keep goes in the granary, spare wood, stone
+  and goods go in the chest, and he never puts away a kind his plan is about to
+  need. What he needs for a recipe he takes out of what he put away when he is
+  home, and a recipe he means to build away from home carries its share in his
+  hands before he sets out. Bread at the oven, stew at the hearth and fish on
+  the rack can draw from the store at home the same way. The pocket rule is
+  untouched: three kinds of thing and three kinds of food until a bag, and a
+  kind taken out of the store still has to fit in his hands. The journal lists
+  what is put away under "put away": in the granary and in the chest. The
+  store goes into the save with the run, and an older save opens with both
+  empty. Nothing here is a plan, a find or a goal.
+
+## Done in the last pass
+
 - **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
   silent sky. Now while the sky is a squall it throws a pale flash out over the
   water every so often, on the side the sea lies from him, and more often at
@@ -12,8 +29,6 @@
   button and the hidden-tab pause turn it off with the rest, it hurts nothing
   and teaches nothing, and nothing new is saved. A flash that came due while he
   slept is not played late; it comes again a little after he wakes.
-
-## Done in the last pass
 
 - **The next island's ruin is the life you just lived.** Every new island
   carries one ruin of a man who was here before, and which ruin it is came by
@@ -692,17 +707,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **The chest and the granary keep what he puts away.** He can build a chest and
-  a granary, and both are only a comfort and a line of text. The chest says it
-  holds what he cannot carry, and it does not. Now, in a quiet hour at home he
-  sets down what he is not carrying for the day: surplus food in the granary,
-  spare wood, stone and goods in the chest. What he needs for a recipe he takes
-  from the store when he is home. The pocket rule stays at three things and
-  three foods until a bag, the journal lists what is put away, the store goes
-  into the save, and an older save opens with empty stores.
-  Why: two things he already builds should do the work they claim to do, and a
-  man with no gathering limit needs somewhere to keep the surplus.
 
 - **His names come back into his mouth.** Places get his own names, and then he
   never uses them: he thinks of the pool, the stone and the view, not of the
