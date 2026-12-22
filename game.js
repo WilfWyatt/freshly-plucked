@@ -575,6 +575,7 @@
     skin: 'husk',
     wilds: [],
     wildMarks: [],
+    footprints: [],
     charted: {},
     landCells: 0,
     wet: 0,
@@ -4070,6 +4071,15 @@
     }
     if (G.wildMarks.length) G.wildMarks = G.wildMarks.filter((q) => q.fade > 0.04);
 
+    // his own prints go back into the ground a little at a time, and rain
+    // takes them back faster than the sun does
+    if (!G.footprints) G.footprints = [];
+    for (const q of G.footprints) {
+      const life = q.surface === 'sand' ? (rainy ? 140 : 520) : (rainy ? 120 : 420);
+      q.fade -= dt / life;
+    }
+    if (G.footprints.length) G.footprints = G.footprints.filter((q) => q.fade > 0.04);
+
     // the first time he stands close to water the weather left behind
     if (!G.explained['puddle-wet'] && !rainy) {
       for (const q of G.puddles) {
@@ -4852,6 +4862,37 @@
     return 'grass';
   }
 
+  // His own tracks. On sand and mud his steps leave small prints behind him
+  // for a short way, and the rain takes them back faster than the sun does.
+  const PRINTS_KEEP = 48;
+  function printSurface(x, y) {
+    if (terrainAt(x, y) === 'sand') return 'sand';
+    for (const q of G.puddles || []) {
+      if (q.wet > 0.2 && dist2(x, y, q.x, q.y) < q.r * q.r) return 'mud';
+    }
+    // the bed the pool has let go of in a dry spell is mud underfoot
+    if (inPond(x, y) && terrainAt(x, y) !== 'water' && poolLevel() < 0.96) return 'mud';
+    if (biomeAt(x, y) === 'marsh') return 'mud';
+    return null;
+  }
+
+  function addPrint(x, y, ang) {
+    const surface = printSurface(x, y);
+    if (!surface) return;
+    if (!G.footprints) G.footprints = [];
+    // feet go left and right of the line he walks, so the prints pair up
+    G.printSide = (G.printSide || 0) ? 0 : 1;
+    const off = G.printSide ? 2.8 : -2.8;
+    G.footprints.push({
+      surface,
+      x: x + Math.cos(ang + Math.PI / 2) * off,
+      y: y + Math.sin(ang + Math.PI / 2) * off,
+      fade: 1,
+      seed: ang,
+    });
+    while (G.footprints.length > PRINTS_KEEP) G.footprints.shift();
+  }
+
   function updatePlayer(dt) {
     const p = G.player;
     const sx = p.x, sy = p.y;
@@ -4939,6 +4980,7 @@
         if (p.stepGap <= 0) {
           p.stepGap = 44 * (p.exert > 1.25 ? 0.82 : 1);
           sfx.step(stepKind(p.x, p.y));
+          addPrint(p.x, p.y, Math.atan2(p.y - sy, p.x - sx));
         }
       }
     }
@@ -8836,6 +8878,32 @@
   // What the last few days did to the ground, drawn where it happened: water
   // shrinking in the low places, and grit piled on the quiet side of a roof.
   function drawGroundMarks() {
+    // his own prints on sand and mud, behind him on the way he came
+    for (const q of G.footprints || []) {
+      if (q.fade < 0.05 || !inView(q.x, q.y, 30)) continue;
+      const a = Math.min(1, q.fade * 1.35);
+      ctx.save();
+      ctx.translate(q.x, q.y);
+      ctx.rotate(q.seed);
+      if (q.surface === 'sand') {
+        // a small heel-and-toe dent in the sand, packed darker by the foot
+        ctx.fillStyle = 'rgba(122, 104, 72, ' + (a * 0.5).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(-1.2, 0, 3.4, 2.2, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(3.4, 0, 2.2, 1.7, 0, 0, TAU); ctx.fill();
+        // a pale lip where the sand was pushed up at the edge
+        ctx.strokeStyle = 'rgba(236, 224, 190, ' + (a * 0.42).toFixed(3) + ')';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.arc(-0.6, 0, 4.2, Math.PI * 0.8, Math.PI * 1.9); ctx.stroke();
+      } else {
+        // a dark dent in wet mud
+        ctx.fillStyle = 'rgba(46, 40, 30, ' + (a * 0.55).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0, 0, 4.4, 2.7, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(22, 20, 16, ' + (a * 0.35).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0.4, 0, 2.8, 1.5, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // what the wild things left: a pressed-down form in the grass, webbed
     // tracks on the sand. Both fade back into the ground.
     for (const q of G.wildMarks || []) {
@@ -12859,6 +12927,10 @@
           q.kind === 'form' ? 1 : 0, Math.round(q.x), Math.round(q.y),
           Math.round(q.fade * 100), Math.round((q.seed || 0) * 100) / 100,
         ]),
+        prints: (G.footprints || []).map((q) => [
+          q.surface === 'sand' ? 1 : 0, Math.round(q.x), Math.round(q.y),
+          Math.round(q.fade * 100), Math.round((q.seed || 0) * 100) / 100,
+        ]),
         wrack: (G.wrack || []).map((q) => [
           Math.round(q.x), Math.round(q.y), Math.round(q.len * 10) / 10,
           Math.round(q.ang * 100) / 100, Math.round(q.seed), Math.round(q.wet * 100),
@@ -13059,6 +13131,11 @@
       kind: q[0] ? 'form' : 'tracks', x: q[1], y: q[2],
       fade: (q[3] || 0) / 100, seed: q[4] || 0,
     })).filter((q) => q.fade > 0.04);
+    // his own prints stay on the sand and mud behind him, still fading
+    G.footprints = (data.prints || []).map((q) => ({
+      surface: q[0] ? 'sand' : 'mud', x: q[1], y: q[2],
+      fade: (q[3] || 0) / 100, seed: q[4] || 0,
+    })).filter((q) => q.fade > 0.04);
     G.wrack = (data.wrack || []).map((q) => ({
       x: q[0], y: q[1], len: q[2] || 20, ang: q[3] || 0,
       seed: q[4] || 0, wet: (q[5] || 0) / 100,
@@ -13154,6 +13231,7 @@
     G.puddles = [];
     G.puddleAt = 0;
     G.wildMarks = [];
+    G.footprints = [];
     G.asleep = false;
     G.nightNotes = [];
     G.wrack = [];
@@ -13770,6 +13848,7 @@
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
       window.__pluckedName = { give: nameSelf, word: placeWord, thought: placeThought };
       window.__pluckedSapling = { stage: saplingStage, sprout: SAPLING_SPROUT, tree: SAPLING_TREE };
+      window.__pluckedPrints = { surface: printSurface, add: addPrint, keep: PRINTS_KEEP };
       window.__pluckedTally = { cut: cutTally, post: homePost };
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
       window.__pluckedCrab = { post: crabPost };

@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **His own tracks fade in the sand.** Hares left forms in the grass and gulls
+  left webbed tracks, and his own feet only wore the grass. Now every stride on
+  sand or mud leaves a small print behind him: a heel-and-toe dent in the sand
+  with a pale lip where the sand was pushed up, a darker dent in wet mud, set
+  left and right of the line he walks so they pair up. Only the last short way
+  of his steps stays on the ground, and the older prints drop off behind him;
+  rain takes what is left back faster than the sun does, and the night passes
+  on them too. They are drawn on the ground under the wild marks and under his
+  feet, and they go into the save with the run; an older save starts on clean
+  ground. He is told nothing, and no plan, find or lesson is made of them.
+
+## Done in the last pass
+
 - **He plants a tree for the place.** The things he left for the island were all
   dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a quiet
   hour of dry weather, with a seed in his pocket that his beds do not need and a
@@ -14,8 +27,6 @@
   find, nothing eats it, no axe is laid to it, and it is listed in the journal
   and in what he kept on the ending card. It goes into the save with the run,
   and an older save opens without one.
-
-## Done in the last pass
 
 - **His names come back into his mouth.** Places got his own names, and then he
   never used them. Now he says them. A quiet hour by the fire turns his mind to
@@ -734,10 +745,4 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-- **His own tracks fade in the sand.** Hares leave forms in the grass and gulls
-  leave webbed tracks, and his own feet only wear the grass. Now his steps
-  leave small prints on sand and mud behind him, a short way back, and rain
-  washes them out faster. They go into the save with the run, and an older save
-  starts on clean ground.
-  Why: the shore he walks should show that he was there, the way every other
-  life on the island does, and the rain has one more thing to do.
+The ranked list is empty.
