@@ -3620,6 +3620,48 @@
     }
   }
 
+  // A squall has thunder in it. A pale flash goes out over the water every so
+  // often, more often at night, and a low rolling voice follows after a beat
+  // from the sea. It hurts nothing and teaches nothing, and nothing here is
+  // saved: the sky speaks and is gone.
+  const stormSky = { next: 0, at: -99, x: 0.5, seed: 1, dist: 0.5, bolt: 0 };
+
+  function seaSide(x, y) {
+    // which way the water lies from him: -1 left, 1 right
+    let best = 0, bestD = 1e9;
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU;
+      for (let d = 140; d <= 1500; d += 140) {
+        if (terrainAt(x + Math.cos(a) * d, y + Math.sin(a) * d) === 'water') {
+          if (d < bestD) { bestD = d; best = Math.cos(a); }
+          break;
+        }
+      }
+    }
+    return best >= 0 ? 1 : -1;
+  }
+
+  function updateStormSky() {
+    if (G.weather.kind !== 'storm' || G.asleep) { stormSky.next = 0; return; }
+    if (!stormSky.next) { stormSky.next = G.time + mr(2.5, 6); return; }
+    if (G.time < stormSky.next) return;
+    // a flash that came due while he slept is not owed to him; it comes again
+    // a little after he wakes
+    if (G.time > stormSky.next + 3) { stormSky.next = G.time + mr(2.5, 6); return; }
+    // more often at night
+    const n = nightAmount(G.dayFrac);
+    stormSky.next = G.time + mr(lerp(22, 10, n), lerp(42, 19, n));
+    stormSky.at = G.time;
+    const p = G.player;
+    stormSky.x = seaSide(p.x, p.y) > 0 ? mr(0.6, 0.9) : mr(0.1, 0.4);
+    stormSky.seed = Math.floor(mr(1, 4000));
+    stormSky.dist = Math.random();
+    stormSky.bolt = Math.random() < 0.75 ? 1 : 0;
+    // the sound comes after the light: a farther flash waits longer
+    sfx.thunderAt = G.time + lerp(2.4, 0.5, stormSky.dist);
+    sfx.thunderDist = stormSky.dist;
+  }
+
   function updateWeather(dt) {
     const w = G.weather;
     w.t += dt;
@@ -7259,6 +7301,7 @@
     updateStructures(dt);
     updatePlots(dt);
     updateWeather(dt);
+    updateStormSky();
     updateGroundMarks(dt);
     updateCrab(dt);
     updateWilds(dt);
@@ -7345,6 +7388,7 @@
     drawNightSky();
     drawStarFall();
     drawRain();
+    drawStormFlash();
   }
 
   // ---------------------------------------------------------------- night sky
@@ -7718,11 +7762,74 @@
       ctx.lineTo(x - 5, y + 15);
       ctx.stroke();
     }
-    if (storm) {
-      const fl = Math.sin(G.time * 3.1) * Math.sin(G.time * 0.67 + 1.3);
-      if (fl > 0.93) {
-        ctx.fillStyle = 'rgba(226, 240, 255, ' + (fl - 0.93) * 4.2 + ')';
-        ctx.fillRect(0, 0, VW, VH);
+    ctx.restore();
+  }
+
+  // A squall throws a pale flash out over the water every so often, more often
+  // at night: a jagged line in the far sky and a brief wash of pale light over
+  // the top of the frame. It says nothing and changes nothing; the thunder
+  // comes after a beat from the sea. Nothing here is saved.
+  function drawStormFlash() {
+    if (G.weather.kind !== 'storm' || G.asleep) return;
+    const age = G.time - stormSky.at;
+    if (age < 0 || age > 0.62) return;
+    // a first stab, a dim breath, then a second shorter flare
+    let k;
+    if (age < 0.07) k = 1;
+    else if (age < 0.15) k = 0.3;
+    else if (age < 0.25) k = 0.85;
+    else k = Math.max(0, 1 - (age - 0.25) / 0.37) * 0.4;
+    if (k <= 0.01) return;
+    const night = nightAmount(G.dayFrac);
+    const dist = stormSky.dist;
+    // a flash farther out is dimmer; the dark makes any of them show more
+    const gl = (0.4 + 0.6 * dist) * (0.8 + 0.5 * night) * k;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, 0, 0, VH * 0.6);
+    g.addColorStop(0, 'rgba(212, 230, 255, ' + Math.min(0.4, 0.24 * gl).toFixed(3) + ')');
+    g.addColorStop(0.45, 'rgba(204, 224, 250, ' + Math.min(0.2, 0.1 * gl).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(200, 220, 246, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH * 0.6);
+    if (stormSky.bolt && age < 0.31) {
+      const bk = age < 0.25 ? k : Math.max(0, 1 - (age - 0.25) / 0.06);
+      if (bk > 0.04) {
+        const rnd = (i) => {
+          const v = Math.sin((stormSky.seed + i * 17) * 12.9898) * 43758.5453;
+          return v - Math.floor(v);
+        };
+        const x0 = stormSky.x * VW;
+        const yEnd = VH * (0.2 + 0.14 * (1 - dist) + rnd(1) * 0.08);
+        const pts = [[x0, -8]];
+        const segs = 7;
+        for (let i = 1; i <= segs; i++) {
+          const t = i / segs;
+          pts.push([
+            x0 + (rnd(i * 2) - 0.5) * (18 + 26 * t),
+            -8 + (yEnd + 8) * t,
+          ]);
+        }
+        const stroke = (p, w, a) => {
+          ctx.strokeStyle = 'rgba(230, 241, 255, ' + a.toFixed(3) + ')';
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          for (let i = 0; i < p.length; i++) {
+            if (i) ctx.lineTo(p[i][0], p[i][1]);
+            else ctx.moveTo(p[i][0], p[i][1]);
+          }
+          ctx.stroke();
+        };
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        stroke(pts, 5, 0.14 * bk);
+        stroke(pts, 1.7, 0.8 * bk);
+        // one short fork on the way down
+        const fi = 3 + Math.floor(rnd(4) * 2);
+        const fp = [pts[fi].slice()];
+        for (let i = 1; i <= 3; i++) {
+          fp.push([pts[fi][0] + (rnd(20 + i) - 0.2) * 34 * i, pts[fi][1] + 22 * i + rnd(30 + i) * 9]);
+        }
+        stroke(fp, 1, 0.45 * bk);
       }
     }
     ctx.restore();
@@ -12804,7 +12911,7 @@
     rainG: null, rainF: null, roofG: null,
     humG: null, humMod: null, humLfo: null, humHiG: null,
     on: true, last: 0, birdAt: 0, cricketAt: 0, gullAt: 0, frogAt: 0, noiseBuf: null, stepLast: 0, workLast: 0,
-    spiritLast: -10, walkHumAt: -10, breathLast: -10,
+    spiritLast: -10, walkHumAt: -10, breathLast: -10, thunderAt: 0, thunderDist: 0.5,
     init() {
       if (this.ac) {
         if (this.ac.state === 'suspended') this.ac.resume();
@@ -12954,7 +13061,7 @@
       o.stop(ac.currentTime + dur + 0.03);
     },
     tick() {
-      if (!this.ac || !this.on) return;
+      if (!this.ac || !this.on) { this.thunderAt = 0; return; }
       const now = performance.now();
       const dt = Math.min(0.2, (now - this.last) / 1000 || 0);
       this.last = now;
@@ -13039,6 +13146,16 @@
           const f = mr(1250, 1650);
           this.tone(f, f * 0.72, 0.22, 0.03, 'triangle');
           if (Math.random() < 0.5) setTimeout(() => this.tone(f * 1.06, f * 0.76, 0.18, 0.022, 'triangle'), 220);
+        }
+      }
+      // thunder, after the flash, rolling in from the sea. A due flash that
+      // went over while he slept is not played late. Never saved.
+      if (this.thunderAt) {
+        if (G.time > this.thunderAt + 6) this.thunderAt = 0;
+        else if (G.time >= this.thunderAt) {
+          const dist = this.thunderDist;
+          this.thunderAt = 0;
+          this.thunder(dist);
         }
       }
       // frogs call after rain, from the pool, until the ground dries
@@ -13211,6 +13328,46 @@
       src.start(at, Math.random() * 1.6);
       src.stop(at + 0.84);
     },
+    // a low rolling thunder from the sea, after a beat from the flash. A near
+    // flash is louder and sooner, with a short crack under it; a far one is
+    // softer, lower and rolls longer. It stays under the wind and the sea, and
+    // the sound button turns it off with the rest. Nothing here is saved.
+    thunder(dist) {
+      const ac = this.ac;
+      if (!ac || !this.on || !this.noiseBuf) return;
+      const t = ac.currentTime;
+      const d = clamp(dist, 0, 1);
+      const vol = lerp(0.026, 0.058, d);
+      const dur = lerp(4.8, 2.7, d);
+      const cut = lerp(170, 520, d);
+      const rolls = d > 0.55 ? 3 : 2;
+      for (let i = 0; i < rolls; i++) {
+        const at = t + i * lerp(0.62, 0.3, d) + (i ? Math.random() * 0.14 : 0);
+        const len = dur * (i ? 0.82 : 1);
+        const src = ac.createBufferSource();
+        src.buffer = this.noiseBuf;
+        src.loop = true;
+        const f = ac.createBiquadFilter();
+        f.type = 'lowpass';
+        f.Q.value = 0.7;
+        f.frequency.setValueAtTime(cut * (i ? 0.75 : 1), at);
+        f.frequency.exponentialRampToValueAtTime(Math.max(70, cut * (i ? 0.36 : 0.5)), at + len);
+        const g = ac.createGain();
+        const peak = vol * (i ? Math.max(0.35, 0.62 - i * 0.14) : 1);
+        const attack = i ? 0.22 : lerp(0.09, 0.05, d);
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(peak, at + attack);
+        // a slow rumble in the tail, so it rolls instead of stopping
+        g.gain.exponentialRampToValueAtTime(peak * 0.68, at + len * 0.3);
+        g.gain.exponentialRampToValueAtTime(peak * 0.78, at + len * 0.44);
+        g.gain.exponentialRampToValueAtTime(peak * 0.36, at + len * 0.68);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        src.connect(f).connect(g).connect(this.master);
+        src.start(at, Math.random() * 1.6);
+        src.stop(at + len + 0.06);
+      }
+      if (d > 0.68) this.tone(lerp(56, 78, d), 32, 1.0, vol * 0.48, 'sine');
+    },
     chime() {
       if (!this.ac || !this.on) return;
       const notes = [523.25, 587.33, 659.25, 783.99];
@@ -13263,6 +13420,7 @@
       window.__pluckedLastDay = { active: lastDayActive, make: lastDayNew, line: lastDayLine, close: lastDayClose, stops: lastDayStops, round: lastDayRound };
       window.__pluckedNight = { pass: passNight, left: nightLeft, flush: flushNightNotes, sleep: sleep };
       window.__pluckedRuin = { lastLife: lastLife, keepLastLife: keepLastLife, kinds: RUIN_KINDS };
+      window.__pluckedStorm = { sky: stormSky, step: updateStormSky, seaSide: seaSide, thunder: (d) => sfx.thunder(d) };
     }
     G.shape = shapeForBoot();
     resize();

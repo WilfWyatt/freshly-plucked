@@ -2,6 +2,19 @@
 
 ## Done in this pass
 
+- **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
+  silent sky. Now while the sky is a squall it throws a pale flash out over the
+  water every so often, on the side the sea lies from him, and more often at
+  night. A low rolling thunder follows after a beat from the sea: a near flash
+  is louder and sooner, with a short low thump under it, and a far one is
+  softer, lower and rolls longer. Sometimes there is only a pale wash behind
+  the cloud and no bolt. It always sits under the wind and the sea, the sound
+  button and the hidden-tab pause turn it off with the rest, it hurts nothing
+  and teaches nothing, and nothing new is saved. A flash that came due while he
+  slept is not played late; it comes again a little after he wakes.
+
+## Done in the last pass
+
 - **The next island's ruin is the life you just lived.** Every new island
   carries one ruin of a man who was here before, and which ruin it is came by
   chance. Now it follows how his last life ended: the man who built a boat
@@ -14,8 +27,6 @@
   the journal or a card ever says who the ruin was. A saved run keeps the ruin
   it woke up on in the same place; a save from before this pass keeps its ruin
   where it was left, brought into the new set of five.
-
-## Done in the last pass
 
 - **Night passes for the island too.** Sleep used to skip the night in one jump:
   the fire did not burn, the rain did not fill the well, the garden did not grow,
@@ -681,15 +692,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
-  silent sky. Now a squall throws a pale flash out over the water every so
-  often, more often at night, and a low rolling thunder follows after a beat
-  from the sea, farther or closer. It stays under the wind and the sea, the
-  sound button turns it off with the rest, it hurts nothing and teaches
-  nothing, and nothing is saved.
-  Why: the storm is the loudest thing on the island and the sky never spoke.
-  Thunder makes the sea feel wide and the roof feel worth having.
 
 - **The chest and the granary keep what he puts away.** He can build a chest and
   a granary, and both are only a comfort and a line of text. The chest says it
