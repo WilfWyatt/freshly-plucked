@@ -3173,16 +3173,30 @@
     return null;
   }
 
-  function finishGift(type, site, title, text, label) {
-    G.structures.push({ type, x: site.x, y: site.y, seed: Math.random() * 10, born: G.time });
+  // A seed he set in the ground, and what comes of it. It is a buried seed at
+  // first, then a small shoot, then a young tree. The ages are game seconds of
+  // growing time, so a night and a dry spell count for less than a wet day.
+  const SAPLING_SPROUT = 420;
+  const SAPLING_TREE = 1300;
+
+  function saplingStage(s) {
+    const age = (s && s.age) || 0;
+    return age >= SAPLING_TREE ? 'tree' : age >= SAPLING_SPROUT ? 'sprout' : 'seed';
+  }
+
+  function finishGift(type, site, title, text, label, extra) {
+    const made = { type, x: site.x, y: site.y, seed: Math.random() * 10, born: G.time };
+    if (extra) Object.assign(made, extra);
+    G.structures.push(made);
     const giftLine = {
       bench: 'i set a bench at ' + (G.names && G.names.view ? G.names.view.n.toLowerCase() : 'the view') + '.',
       cairn: 'i piled a cairn on the high ground.',
       windbreak: 'i set a windbreak on the beach.',
       trailmark: 'i marked the way home with stakes.',
+      sapling: 'i set a seed in the ground near home.',
     };
     markDay('gift:' + type, 7, giftLine[type] || 'i left something for the place.');
-    burst(site.x, site.y - 6, type === 'bench' ? '#c9a875' : '#a6a99e', 12, 60);
+    burst(site.x, site.y - 6, type === 'bench' ? '#c9a875' : type === 'sapling' ? '#7a6042' : '#a6a99e', 12, 60);
     explainOnce('gift-' + type, title, text, label);
     feel('joy', 6, label);
     refreshCraft();
@@ -3235,6 +3249,23 @@
         finishGift('windbreak', site, 'A windbreak.',
           'Bent sticks and driftwood set into the sand and leaning the way the wind goes. There is nothing behind it to keep and nothing to keep off. It stands between the wind and the place, because the place is worth standing up for.', 'a windbreak');
       })) return true;
+    }
+
+    // a seed set in the bare ground near home, to grow into a tree for the
+    // island after him. He keeps the seeds his beds still need; one he can
+    // spare goes into the earth a few steps from his door.
+    if (!hasBuild('sapling') && (G.inv.seed || 0) > 0 && atHome(300)) {
+      const bedsLeft = Math.max(0, 2 - G.plots.length);
+      if ((G.inv.seed || 0) > bedsLeft * 2) {
+        const h = homeAnchor();
+        const site = giftSpot(h.x, h.y, 10, 64, (x, y) =>
+          terrainAt(x, y) === 'grass' && !inPond(x, y) && !ruinNear(x, y, 30));
+        if (site && startAction(1.9, 'planting a seed by home', () => {
+          takeItem('seed', 1);
+          finishGift('sapling', site, 'A seed in the ground.',
+            'He presses one seed into the bare earth a few steps from his door and covers it over. It is not for his dinner and not for his roof. He took trees from this island, and this is one thing he can give back that goes on living after he is gone.', 'a seed in the ground', { age: 0 });
+        })) return true;
+      }
     }
     return false;
   }
@@ -3722,6 +3753,18 @@
   function updateStructures(dt) {
     const fill = G.weather.kind === 'rain' ? 0.0018 : G.weather.kind === 'storm' ? 0.0026 : -0.00012;
     for (const s of G.structures) {
+      // the seed he set grows in the daylight, slower in the dry and faster in
+      // the rain, until it is a young tree and stops there
+      if (s.type === 'sapling') {
+        if (typeof s.age !== 'number') s.age = 0;
+        if (s.age < SAPLING_TREE) {
+          const light = 1 - nightAmount(G.dayFrac) * 0.7;
+          const wet = G.weather.kind === 'rain' || G.weather.kind === 'storm' ? 1.3
+            : seasonNow().dry > 1.4 ? 0.75 : 1;
+          s.age += dt * light * wet;
+        }
+        continue;
+      }
       if (s.type === 'well') {
         if (s.water == null) s.water = 0.55;
         const before = s.water;
@@ -9038,6 +9081,7 @@
       case 'windbreak': return drawWindbreak(s);
       case 'bench': return drawBench(s);
       case 'trailmark': return drawTrailMark(s);
+      case 'sapling': return drawSapling(s);
     }
   }
 
@@ -9172,6 +9216,66 @@
     ctx.strokeStyle = 'rgba(126, 100, 62, 0.55)';
     ctx.lineWidth = 0.7;
     ctx.stroke();
+    ctx.restore();
+  }
+
+  // The seed he set in the ground: turned earth at first, then a small shoot
+  // with two leaves, then a young tree in the same leaves as the old ones.
+  function drawSapling(s) {
+    const stage = saplingStage(s);
+    const sway = Math.sin(G.time * 1.1 + s.seed * 6) * 1.4;
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.fillStyle = 'rgba(28, 44, 38, 0.15)';
+    ctx.beginPath(); ctx.ellipse(0, 1.4, 8.5, 3.4, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#6f5338';
+    ctx.beginPath(); ctx.ellipse(0, 0, 7.5, 3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(150, 118, 84, 0.55)';
+    for (let i = 0; i < 3; i++) {
+      const a = s.seed + i * 2.1;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * 2.6, Math.sin(a) * 1.1 - 0.4, 1.5, 0.9, a, 0, TAU); ctx.fill();
+    }
+    if (stage === 'seed') { ctx.restore(); return; }
+    if (stage === 'sprout') {
+      const g = Math.min(1, ((s.age || 0) - SAPLING_SPROUT) / 140);
+      const h = 5 + g * 9;
+      ctx.strokeStyle = '#6e8f4f';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sway * 0.4, -h * 0.5, sway, -h); ctx.stroke();
+      ctx.fillStyle = seasonTone('leafLight');
+      ctx.beginPath(); ctx.ellipse(sway - 3.4, -h + 2.2, 4.2, 2.2, -0.5, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(sway + 3.4, -h + 1.2, 4.2, 2.2, 0.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = seasonTone('leafMid');
+      ctx.beginPath(); ctx.ellipse(sway + 0.5, -h - 1.4, 2.6, 1.7, 0.2, 0, TAU); ctx.fill();
+      ctx.restore();
+      return;
+    }
+    const g = Math.min(1, ((s.age || 0) - SAPLING_TREE) / 600);
+    const th = 28 + g * 12;
+    ctx.fillStyle = '#8a6042';
+    ctx.beginPath();
+    ctx.moveTo(-2.6, 1);
+    ctx.quadraticCurveTo(-1.8, -th * 0.5, sway - 1.6, -th);
+    ctx.lineTo(sway + 1.6, -th);
+    ctx.quadraticCurveTo(1.8, -th * 0.5, 2.6, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60, 45, 35, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const blobs = [
+      [sway - 7, -th - 2, 11, 8.5, 'leafDark'],
+      [sway + 7, -th, 10.5, 8, 'leafMid'],
+      [sway, -th - 8, 12, 9, 'leafLight'],
+      [sway - 1, -th + 2, 12, 8.5, 'leafMid2'],
+    ];
+    for (const b of blobs) {
+      ctx.beginPath();
+      ctx.ellipse(b[0], b[1], b[2], b[3], 0, 0, TAU);
+      ctx.fillStyle = seasonTone(b[4]);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -11795,13 +11899,17 @@
     if (!els.journalList) return;
 
     const homes = [];
-    for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon', 'cairn', 'windbreak', 'bench', 'trailmark']) {
+    for (const type of ['shelter', 'hut', 'bed', 'hearth', 'well', 'plot', 'granary', 'rack', 'oven', 'chest', 'table', 'lamp', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon', 'cairn', 'windbreak', 'bench', 'trailmark', 'sapling']) {
       if (!hasBuild(type)) continue;
       if (type === 'shelter' && hasBuild('hut')) continue;
       let label = (BUILDS[type] || {}).label || type;
       if (type === 'plot') {
         const q = G.plots.reduce((a, pl) => a + (pl.soil == null ? soilAt(pl.x, pl.y) : pl.soil), 0) / Math.max(1, G.plots.length);
         label += ' · ' + soilWord(q);
+      }
+      if (type === 'sapling') {
+        const sg = saplingStage(buildAt('sapling'));
+        label = sg === 'tree' ? 'a young tree' : sg === 'sprout' ? 'a young shoot' : 'a seed in the ground';
       }
       homes.push('<span class="homechip">' + esc(label) + '</span>');
     }
@@ -12186,7 +12294,7 @@
     // what he has made for the place: a little mound, a row of sticks, a seat,
     // and the stakes that walk home. Small marks in the same hand as the rest.
     for (const s of G.structures) {
-      if (s.type !== 'cairn' && s.type !== 'windbreak' && s.type !== 'bench' && s.type !== 'trailmark') continue;
+      if (s.type !== 'cairn' && s.type !== 'windbreak' && s.type !== 'bench' && s.type !== 'trailmark' && s.type !== 'sapling') continue;
       const c = m(s.x, s.y);
       g.strokeStyle = 'rgba(70, 84, 72, 0.72)';
       g.fillStyle = 'rgba(70, 84, 72, 0.72)';
@@ -12205,6 +12313,15 @@
         g.stroke();
       } else if (s.type === 'bench') {
         g.strokeRect(c[0] - 3.6, c[1] - 2.2, 7.2, 4.4);
+      } else if (s.type === 'sapling') {
+        const h = saplingStage(s) === 'tree' ? 5 : 2.4;
+        g.beginPath();
+        g.moveTo(c[0], c[1] + 1);
+        g.lineTo(c[0], c[1] - h);
+        g.stroke();
+        g.beginPath();
+        g.arc(c[0], c[1] - h - 0.6, 1.9, 0, TAU);
+        g.fill();
       } else {
         g.beginPath();
         g.arc(c[0], c[1], 1.4, 0, TAU);
@@ -12527,7 +12644,7 @@
     if (hasBuild('sail') || hasBuild('boat')) return 'boat';
     if (hasBuild('plot')) return 'garden';
     if (hasBuild('hut') || hasBuild('hearth')) return 'home';
-    if (hasBuild('cairn') || hasBuild('windbreak') || hasBuild('bench') || hasBuild('trailmark')) return 'place';
+    if (hasBuild('cairn') || hasBuild('windbreak') || hasBuild('bench') || hasBuild('trailmark') || hasBuild('sapling')) return 'place';
     return 'walk';
   }
 
@@ -12547,6 +12664,8 @@
     if (hasBuild('windbreak')) kept.push('the windbreak on the beach');
     if (hasBuild('bench')) kept.push('the bench at ' + (G.names && G.names.view ? G.names.view.n : 'his view'));
     if (hasBuild('trailmark')) kept.push('the marks that lead back home');
+    if (hasBuild('sapling')) kept.push(saplingStage(buildAt('sapling')) === 'tree'
+      ? 'the young tree he planted near his home' : 'the seed he set in the ground near his home');
     if (hasBuild('sail')) kept.push('the boat that would have taken him anywhere');
     if (G.crab && G.crab.friend) kept.push('the crab that trusts him');
     const look = kept.length === 0 ? 'the small life he has made here'
@@ -12718,6 +12837,7 @@
           readyAt: s.readyAt ? Math.max(0, Math.round(s.readyAt - G.time)) : 0,
           water: typeof s.water === 'number' ? s.water : undefined,
           grit: Math.round((s.grit || 0) * 100),
+          age: s.type === 'sapling' ? Math.round(s.age || 0) : undefined,
         })),
         plots: G.plots.map((pl) => ({
           x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe,
@@ -12858,6 +12978,7 @@
       readyAt: s.readyAt ? G.time + s.readyAt : 0,
       water: typeof s.water === 'number' ? s.water : (s.type === 'well' ? 0.55 : undefined),
       grit: (s.grit || 0) / 100,
+      age: s.type === 'sapling' ? (s.age || 0) : 0,
     }));
     G.plots = (data.plots || []).map((pl) => ({
       x: pl.x, y: pl.y, growth: pl.growth || 0,
@@ -13648,6 +13769,7 @@
       window.__pluckedSfx = sfx;
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
       window.__pluckedName = { give: nameSelf, word: placeWord, thought: placeThought };
+      window.__pluckedSapling = { stage: saplingStage, sprout: SAPLING_SPROUT, tree: SAPLING_TREE };
       window.__pluckedTally = { cut: cutTally, post: homePost };
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
       window.__pluckedCrab = { post: crabPost };

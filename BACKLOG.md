@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **He plants a tree for the place.** The things he left for the island were all
+  dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a quiet
+  hour of dry weather, with a seed in his pocket that his beds do not need and a
+  roof behind him, he sets one seed in a bare spot of grass near home and covers
+  it. After some days it comes up, and over more days it is a young tree drawn
+  in the world on the spot where he put it, in the leaves of the season. It
+  grows in daylight, slower in the dry and faster in the rain, and stops as a
+  young tree. The covered spot is turned earth, the shoot has two small leaves,
+  and the young tree sways like the old ones. It is never a recipe, a plan or a
+  find, nothing eats it, no axe is laid to it, and it is listed in the journal
+  and in what he kept on the ending card. It goes into the save with the run,
+  and an older save opens without one.
+
+## Done in the last pass
+
 - **His names come back into his mouth.** Places got his own names, and then he
   never used them. Now he says them. A quiet hour by the fire turns his mind to
   one of his places by its name. When his mouth is dry his plan is a drink from
@@ -14,8 +29,6 @@
   himself. Before a place is named, every line reads as it did. Names already
   save with the run, so nothing new is stored, and none of it is a plan, a find
   or a goal.
-
-## Done in the last pass
 
 - **The chest and the granary keep what he puts away.** He could build a chest
   and a granary, and both were only a comfort and a line of text. Now, in a
@@ -720,16 +733,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **He plants a tree for the place.** The things he leaves for the island are
-  all dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a
-  quiet hour of dry weather, with a seed in his pocket and a roof behind him,
-  he sets one seed in a bare spot near home and covers it. After some days it
-  comes up, and over more days it is a young tree drawn in the world on the
-  spot where he put it. It is never a recipe, a plan or a find, nothing eats
-  it, no axe is laid to it, and it goes into the save with the run.
-  Why: he took trees from the island, and this is one thing he can give back
-  that goes on living after he steps through.
 
 - **His own tracks fade in the sand.** Hares leave forms in the grass and gulls
   leave webbed tracks, and his own feet only wear the grass. Now his steps
