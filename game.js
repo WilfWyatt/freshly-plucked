@@ -1729,7 +1729,7 @@
     // the first time he walks on the bed the pool has left behind in a dry spell
     if (!G.explained['pond-mud'] && poolLevel() < 0.92 && inPond(p.x, p.y) && terrainAt(p.x, p.y) !== 'water') {
       explainOnce('pond-mud', 'The pool has left its bed.', 'The water is back from the rim, and the ground it kept is soft and cracked under his feet. In a dry spell a man can walk where the water was.', 'the mud');
-      think('the pool is smaller than it was.');
+      think(placeWord('pool', 'the pool') + ' is smaller than it was.');
     }
     const b = biomeAt(p.x, p.y);
     if (b === G.ground) return;
@@ -4096,6 +4096,11 @@
           burst(n.x, n.y - 6, '#bfe6e0', 9, 60);
           learn('thirst');
           explainOnce('drink', 'Water.', 'Cold, clean, unmistakable. How did he ever not know this?');
+          markDay('drink', 2, 'i drank at ' + placeWord('pool', 'the pool') + '.');
+          if (G.names && G.names.pool) think(pickOne([
+            'the water at ' + placeWord('pool', 'the pool') + ' is cold and clean.',
+            'back at ' + placeWord('pool', 'the pool') + '.',
+          ]));
         });
         break;
 
@@ -4348,6 +4353,8 @@
               : 'It has stopped counting. It is only humming now, the way a friend hums.';
             note('mono-hum', 'The stone hums.', line, '', 35, 'it is counting');
             burst(n.x, n.y - 50, '#d9c98f', 12, 60);
+            markDay('stone-listen', 3, 'i stood at ' + placeWord('stone', 'the stone') + ' and listened.');
+            if (G.names && G.names.stone) think('back at ' + placeWord('stone', 'the stone') + '.');
           });
         }
         break;
@@ -4782,7 +4789,7 @@
     if (!G.explained['pool-low'] && poolLevel() < 0.8 && nightAmount(G.dayFrac) < 0.4 &&
         dist2(p.x, p.y, POND.x, POND.y) < 360 * 360) {
       explainOnce('pool-low', 'The pool has stepped back.', 'The water sits inside a ring of cracked mud it did not have before. Nothing feeds the pool but rain, and the rain has stopped answering.', 'the pool is low');
-      think('it is drinking itself.');
+      think(placeWord('pool', 'it') + ' is drinking itself.');
     }
   }
 
@@ -5391,6 +5398,8 @@
     const amb = G.ambition || nextAmbition();
     const lines = [];
     if (amb) lines.push('he still wants to ' + amb.name.toLowerCase() + '.');
+    const spoken = placeThought();
+    if (spoken) lines.push(spoken);
     const h = hoard();
     if ((G.treesCut || 0) >= 2 && h.wood > 0) {
       lines.push(pickOne([
@@ -5456,12 +5465,16 @@
       // a well that has run low is a walk with nothing at the end of it. When it
       // is getting thin he goes to the pool, and the sky can fill the well later.
       const well = buildAt('well');
-      if (well && !G.onIslet && (well.water == null || well.water > 0.2)) { say('the well is closer than the pool'); return goToStructure(well, 'structure'); }
+      if (well && !G.onIslet && (well.water == null || well.water > 0.2)) { say('the well is closer than ' + placeWord('pool', 'the pool')); return goToStructure(well, 'structure'); }
       // warm water he has already come across is his to use. One he has not met
       // is only a shape on the ground, and he does not set out to look for it.
       const pond = nearestNodeOfType('pond', 6000) ||
         (G.met.spring ? nearestNodeOfType('spring', 6000) : null);
-      if (pond) { say('his mouth is dry'); return goToNode(pond); }
+      if (pond) {
+        const poolName = G.names && G.names.pool ? placeWord('pool', 'the pool') : '';
+        say(pond.type === 'pond' && poolName ? 'a drink from ' + poolName : 'his mouth is dry');
+        return goToNode(pond);
+      }
     }
 
     let food = anyFood();
@@ -5719,7 +5732,10 @@
       const called = ready && (dawn || (!G.lastDay &&
         (!G.stoneAsked || (!wants.length && G.time >= G.stoneCd))));
       if (called || (!G.learned.has('monolith') && countLearned() >= 5 && close)) {
-        say(dawn ? 'the hill, and the door' : 'something on the hill is humming');
+        const stoneName = G.names && G.names.stone;
+        say(dawn ? placeWord('stone', 'the hill') + ', and the door'
+          : stoneName ? 'back to ' + placeWord('stone', 'the hill') + ', where it hums'
+            : 'something on the hill is humming');
         return goToNode(mono);
       }
     }
@@ -11711,6 +11727,9 @@
       : sid === 'wet'
         ? ['i kept under what cover i have and listened to the rain.', 'a wet day. i walked between the showers.']
         : ['i walked the island and looked at things.', 'a quiet day. the island and i got used to each other.'];
+    // a quiet day still says its own places by the names he gave them
+    const mine = NAME_KEYS.filter((k) => G.names && G.names[k] && G.names[k].n).map((k) => placeWord(k, ''));
+    if (mine.length) lines.push('a quiet day. i said my own names to myself: ' + mine.join(', ') + '.');
     return lines[G.day % lines.length];
   }
 
@@ -12006,6 +12025,36 @@
     return giveName('view', NAME_POOLS.view[kind] || NAME_POOLS.view.sea, p.x, p.y, kind);
   }
 
+  // A place by the name he gave it, for a line of his own. Before the name is
+  // given it is only the plain word. Names already save with the run.
+  function placeWord(key, plain) {
+    const nm = G.names && G.names[key];
+    return nm && nm.n ? nm.n.toLowerCase() : plain;
+  }
+
+  // One of his own places, said back to himself in a quiet hour. Null until he
+  // has given a place a name.
+  function placeThought() {
+    const lines = [];
+    if (G.names && G.names.pool) lines.push(pickOne([
+      'the water is called ' + placeWord('pool', 'the pool') + '. i called it that.',
+      placeWord('pool', 'the pool') + ' is mine. i gave it the name.',
+    ]));
+    if (G.names && G.names.stone) lines.push(pickOne([
+      'i can hear ' + placeWord('stone', 'the stone') + ' up on the hill.',
+      placeWord('stone', 'the stone') + ' is humming up there, the way it does.',
+    ]));
+    if (G.names && G.names.view) lines.push(pickOne([
+      'when the day is good i will walk back to ' + placeWord('view', 'the view') + '.',
+      'i sat once at ' + placeWord('view', 'the view') + ', and gave it a name.',
+    ]));
+    if (G.names && G.names.land) lines.push(pickOne([
+      'i came in on the sand at ' + placeWord('land', 'the shore') + '.',
+      'the shore i landed on is ' + placeWord('land', 'the shore') + ' to me now.',
+    ]));
+    return lines.length ? pickOne(lines) : '';
+  }
+
   // The moments that give a place its name. None of them is a plan: he does not
   // set out to name anything. He leaves the shore he was dropped on, he drinks
   // from the pool, he stands at the stone, he sits at a view, and the name is his.
@@ -12293,11 +12342,12 @@
     const L = G.lastDay || {};
     const view = G.names && G.names.view;
     const name = view ? view.n.toLowerCase() : '';
+    const stone = placeWord('stone', 'the stone');
     const stops = (L.stops || []).length;
-    if (L.sat && name && stops) return 'i asked the stone for one more day. i walked round what i made, and sat a while at ' + name + '.';
-    if (L.sat && name) return 'i asked the stone for one more day. i went back to ' + name + ' and sat a while.';
-    if (stops) return 'i asked the stone for one more day. i walked round what i made and looked at all of it.';
-    return 'i asked the stone for one more day, because i am glad to be here.';
+    if (L.sat && name && stops) return 'i asked ' + stone + ' for one more day. i walked round what i made, and sat a while at ' + name + '.';
+    if (L.sat && name) return 'i asked ' + stone + ' for one more day. i went back to ' + name + ' and sat a while.';
+    if (stops) return 'i asked ' + stone + ' for one more day. i walked round what i made and looked at all of it.';
+    return 'i asked ' + stone + ' for one more day, because i am glad to be here.';
   }
 
   // called when the day closes: the evening keeps the line, and the next morning
@@ -12428,6 +12478,7 @@
       G.lastDay = null;
       startAction(0.9, 'listening', () => {
         think('not yet. ' + wants[0].line + '.');
+        markDay('stone-door', 3, 'i stood before ' + placeWord('stone', 'the stone') + ' and turned back down the hill.');
         note('mono-notyet', 'Not yet.', 'The stone is open. He looks at the door, and then at the island: ' + wants[0].line + '. He turns back down the hill.', '', 30, 'not yet');
         feel('wonder', 8, 'the door');
         burst(n.x, n.y - 50, '#d9c98f', 12, 60);
@@ -12442,6 +12493,7 @@
       startAction(0.9, 'listening', () => {
         G.lastDay = lastDayNew();
         think('not today. one more day.');
+        markDay('stone-onemore', 3, 'i asked ' + placeWord('stone', 'the stone') + ' for one more day.');
         note('mono-onemore', 'One more day.', 'Nothing is half done. The stone is open, and he is still glad to be here, so he asks it for one more day. He means to use it. The stone waits, politely, the way it always has.', '', 30, 'one more day');
         feel('joy', 8, 'one more day');
         burst(n.x, n.y - 50, '#d9c98f', 12, 60);
@@ -13595,7 +13647,7 @@
       window.__pluckedPlot = plotSite;
       window.__pluckedSfx = sfx;
       window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
-      window.__pluckedName = { give: nameSelf };
+      window.__pluckedName = { give: nameSelf, word: placeWord, thought: placeThought };
       window.__pluckedTally = { cut: cutTally, post: homePost };
       window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
       window.__pluckedCrab = { post: crabPost };

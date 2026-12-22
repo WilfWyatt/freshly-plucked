@@ -2,6 +2,21 @@
 
 ## Done in this pass
 
+- **His names come back into his mouth.** Places got his own names, and then he
+  never used them. Now he says them. A quiet hour by the fire turns his mind to
+  one of his places by its name. When his mouth is dry his plan is a drink from
+  his own pool, and a well is closer than the name he gave the water. The hill
+  stone he climbs to is called by its name in his plan, in his thought as he
+  stands there, and in the line the evening keeps of the day he turned back or
+  asked for one more day. A drink at the pool, the listening at the stone, the
+  walk to his view and the view itself each leave their mark on the day's line
+  with the name he gave the place, and a quiet day says his own names to
+  himself. Before a place is named, every line reads as it did. Names already
+  save with the run, so nothing new is stored, and none of it is a plan, a find
+  or a goal.
+
+## Done in the last pass
+
 - **The chest and the granary keep what he puts away.** He could build a chest
   and a granary, and both were only a comfort and a line of text. Now, in a
   quiet hour at home, he walks to them and sets down what he is not carrying
@@ -16,8 +31,6 @@
   what is put away under "put away": in the granary and in the chest. The
   store goes into the save with the run, and an older save opens with both
   empty. Nothing here is a plan, a find or a goal.
-
-## Done in the last pass
 
 - **A squall has thunder in it.** A squall had wind, rain and a grey sea, and a
   silent sky. Now while the sky is a squall it throws a pale flash out over the
@@ -707,13 +720,6 @@
 
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
-
-- **His names come back into his mouth.** Places get his own names, and then he
-  never uses them: he thinks of the pool, the stone and the view, not of the
-  names he gave them. Now his names turn up in his thoughts, his plans and the
-  day's journal line, the way a man says the names of his own places. Names
-  already save with the run, so nothing new is stored.
-  Why: a name should be said more than once to be a name.
 
 - **He plants a tree for the place.** The things he leaves for the island are
   all dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a
