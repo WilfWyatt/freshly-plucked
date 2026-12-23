@@ -516,6 +516,7 @@
     stall: null,
     stoneAsked: false,
     oneMore: false,
+    oneMoreAsks: 0,
     lastDay: null,
     stoneCd: 0,
     left: false,
@@ -9002,25 +9003,25 @@
     // his own prints on sand and mud, behind him on the way he came
     for (const q of G.footprints || []) {
       if (q.fade < 0.05 || !inView(q.x, q.y, 30)) continue;
-      const a = Math.min(1, q.fade * 1.35);
+      const a = Math.min(1, q.fade * 1.45);
       ctx.save();
       ctx.translate(q.x, q.y);
       ctx.rotate(q.seed);
       if (q.surface === 'sand') {
         // a small heel-and-toe dent in the sand, packed darker by the foot
-        ctx.fillStyle = 'rgba(122, 104, 72, ' + (a * 0.5).toFixed(3) + ')';
-        ctx.beginPath(); ctx.ellipse(-1.2, 0, 3.4, 2.2, 0, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(3.4, 0, 2.2, 1.7, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(112, 94, 62, ' + (a * 0.66).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(-1.2, 0, 3.9, 2.5, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(3.6, 0, 2.6, 2.0, 0, 0, TAU); ctx.fill();
         // a pale lip where the sand was pushed up at the edge
-        ctx.strokeStyle = 'rgba(236, 224, 190, ' + (a * 0.42).toFixed(3) + ')';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath(); ctx.arc(-0.6, 0, 4.2, Math.PI * 0.8, Math.PI * 1.9); ctx.stroke();
+        ctx.strokeStyle = 'rgba(240, 228, 194, ' + (a * 0.58).toFixed(3) + ')';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(-0.6, 0, 4.8, Math.PI * 0.8, Math.PI * 1.9); ctx.stroke();
       } else {
         // a dark dent in wet mud
-        ctx.fillStyle = 'rgba(46, 40, 30, ' + (a * 0.55).toFixed(3) + ')';
-        ctx.beginPath(); ctx.ellipse(0, 0, 4.4, 2.7, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = 'rgba(22, 20, 16, ' + (a * 0.35).toFixed(3) + ')';
-        ctx.beginPath(); ctx.ellipse(0.4, 0, 2.8, 1.5, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(38, 32, 24, ' + (a * 0.72).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0, 0, 5.0, 3.1, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(16, 14, 11, ' + (a * 0.5).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(0.4, 0, 3.2, 1.8, 0, 0, TAU); ctx.fill();
       }
       ctx.restore();
     }
@@ -12652,6 +12653,13 @@
     const name = view ? view.n.toLowerCase() : '';
     const stone = placeWord('stone', 'the stone');
     const stops = (L.stops || []).length;
+    // a second ask says so in its own words; the first line twice read as one
+    // day written over
+    if ((G.oneMoreAsks || 0) > 1) {
+      if (L.sat && name) return 'i asked ' + stone + ' again for one more day. i went back to ' + name + ' and sat a while longer.';
+      if (stops) return 'i asked ' + stone + ' again for one more day. i went round what i made another time.';
+      return 'i asked ' + stone + ' again for one more day. it is still good to be here.';
+    }
     if (L.sat && name && stops) return 'i asked ' + stone + ' for one more day. i walked round what i made, and sat a while at ' + name + '.';
     if (L.sat && name) return 'i asked ' + stone + ' for one more day. i went back to ' + name + ' and sat a while.';
     if (stops) return 'i asked ' + stone + ' for one more day. i walked round what i made and looked at all of it.';
@@ -12796,12 +12804,13 @@
     }
     if (!G.oneMore && glad) {
       G.oneMore = true;
+      G.oneMoreAsks = (G.oneMoreAsks || 0) + 1;
       G.stoneAsked = true;
       G.stoneCd = G.time + 280;
       startAction(0.9, 'listening', () => {
         G.lastDay = lastDayNew();
         think('not today. one more day.');
-        markDay('stone-onemore', 3, 'i asked ' + placeWord('stone', 'the stone') + ' for one more day.');
+        markDay('stone-onemore', 3, 'i asked ' + placeWord('stone', 'the stone') + (G.oneMoreAsks > 1 ? ' again' : '') + ' for one more day.');
         note('mono-onemore', 'One more day.', 'Nothing is half done. The stone is open, and he is still glad to be here, so he asks it for one more day. He means to use it. The stone waits, politely, the way it always has.', '', 30, 'one more day');
         feel('joy', 8, 'one more day');
         burst(n.x, n.y - 50, '#d9c98f', 12, 60);
@@ -12840,13 +12849,22 @@
   }
 
   function openEnding() {
+    // the day he steps through closes with its own line in his journal, not a
+    // quiet day like any other
+    const doorLine = 'i climbed the hill to ' + placeWord('stone', 'the stone') + ' and stepped through.';
+    markDay('door', 20, doorLine);
     closeDay();
+    if (G.journal && G.journal.length && G.journal[G.journal.length - 1].d === G.day) {
+      G.journal[G.journal.length - 1].t = doorLine;
+      refreshJournal();
+    }
     G.overlay = 'ending';
     G.plan = null;
     els.endingEyebrow.textContent = 'the humming stone';
     els.endingTitle.innerHTML = 'He steps<br><em>through</em>';
     const kept = [];
-    if (G.fires.some((f) => f.fuel > 0)) kept.push('the fire he built with his own hands');
+    // a hearth keeps the fire in the look back even with the flame gone out
+    if (G.fires.some((f) => f.fuel > 0) || hasBuild('hearth')) kept.push('the fire he built with his own hands');
     if (hasBuild('hut')) kept.push('the hut that holds the weather off');
     else if (G.shelters.length > 0) kept.push('the roof that leaks on one side');
     if (hasBuild('plot')) kept.push('the garden he turned out of bare grass');
@@ -13014,6 +13032,7 @@
         stoneAsked: G.stoneAsked ? 1 : 0,
         putOff: Object.keys(G.putOff || {}).length ? G.putOff : null,
         oneMore: G.oneMore ? 1 : 0,
+        oneMoreAsks: G.oneMoreAsks || 0,
         lastDay: G.lastDay || null,
         left: G.left ? 1 : 0,
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
@@ -13130,6 +13149,9 @@
     });
     G.left = !!data.left;
     G.oneMore = !!data.oneMore;
+    // how many times he has asked the stone for one more day: a second ask
+    // keeps a line of its own. An older save with one ask counts one.
+    G.oneMoreAsks = typeof data.oneMoreAsks === 'number' ? data.oneMoreAsks : (G.oneMore ? 1 : 0);
     // the last day he asked for goes with the run. An older save that was
     // already waiting on its one more day gets the last day it asked for.
     G.lastDay = null;
@@ -13301,8 +13323,15 @@
     return true;
   }
 
+  // a new run starts on a clean screen: no card from the last one stays behind
+  function clearToasts() {
+    if (els.toasts) els.toasts.innerHTML = '';
+    for (const o of els.stage.querySelectorAll('.toast')) o.remove();
+  }
+
   function restartRun() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    clearToasts();
     G.started = false;
     // a new man gets a new island
     G.shape = null;
@@ -13399,6 +13428,7 @@
     G.beliefs = {};
     G.stoneAsked = false;
     G.oneMore = false;
+    G.oneMoreAsks = 0;
     G.lastDay = null;
     G.stoneCd = 0;
     G.left = false;
@@ -13452,6 +13482,7 @@
     G.autoPause = 1.4;
     say('looking around');
     els.start.classList.add('hidden');
+    clearToasts();
     refreshJournal();
     refreshCraft();
     refreshPockets();
@@ -13971,26 +14002,6 @@
   };
 
   function init() {
-    if (typeof window !== 'undefined') {
-      window.__plucked = G;
-      window.__pluckedBiome = biomeAt;
-      window.__pluckedTerrain = terrainAt;
-      window.__pluckedPlot = plotSite;
-      window.__pluckedSfx = sfx;
-      window.__pluckedTools = { edge: toolEdge, dull: dullTool, mend: mendTools, worn: wornTools, strokes: axeStrokes };
-      window.__pluckedName = { give: nameSelf, word: placeWord, thought: placeThought };
-      window.__pluckedSapling = { stage: saplingStage, sprout: SAPLING_SPROUT, tree: SAPLING_TREE };
-      window.__pluckedPrints = { surface: printSurface, add: addPrint, keep: PRINTS_KEEP };
-      window.__pluckedTally = { cut: cutTally, post: homePost };
-      window.__pluckedRest = { wanted: restWanted, begin: beginRest, over: restOver, now: restingNow, end: endRest, mind: restMind };
-      window.__pluckedCrab = { post: crabPost };
-      window.__pluckedLastDay = { active: lastDayActive, make: lastDayNew, line: lastDayLine, close: lastDayClose, stops: lastDayStops, round: lastDayRound };
-      window.__pluckedNight = { pass: passNight, left: nightLeft, flush: flushNightNotes, sleep: sleep };
-      window.__pluckedRuin = { lastLife: lastLife, keepLastLife: keepLastLife, kinds: RUIN_KINDS };
-      window.__pluckedStorm = { sky: stormSky, step: updateStormSky, seaSide: seaSide, thunder: (d) => sfx.thunder(d) };
-      window.__pluckedStore = { atHome: atHome, count: storeCount, held: heldNow, canPay: canPay, surplus: stowSurplus,
-        stowStore: stowStore, stowAt: stowAt, take: takeFromStore, list: storeList, empty: emptyStore, clean: cleanStore };
-    }
     G.shape = shapeForBoot();
     resize();
     buildWorld();

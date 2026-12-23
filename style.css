@@ -176,7 +176,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   gap: 2px;
   padding: 3px;
   border-radius: 13px;
-  background: rgba(250, 245, 233, 0.7);
+  background: rgba(250, 245, 233, 0.86);
   border: 1px solid var(--line);
   box-shadow: 0 6px 18px rgba(30, 48, 42, 0.1);
 }
@@ -194,9 +194,11 @@ canvas { display: block; width: 100%; height: 100%; cursor: default; touch-actio
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
+.omenbtn { color: var(--ink); }
 .omenbtn:hover { background: rgba(255, 253, 247, 0.95); color: var(--ink); transform: translateY(-1px); }
 .omenbtn svg { width: 18px; height: 18px; display: block; }
-.omenbtn.cooling { opacity: 0.32; cursor: default; }
+.omenbtn svg path { stroke-width: 2; }
+.omenbtn.cooling { opacity: 0.5; cursor: default; }
 .omenbtn.cooling:hover { background: transparent; color: var(--ink-soft); transform: none; }
 
 .soundbtn {

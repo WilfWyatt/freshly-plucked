@@ -2,6 +2,45 @@
 
 ## Done in this pass
 
+- **A second ask for one more day says so in its own words.** When new work
+  turned up after he had asked the stone for one more day, he could ask again
+  later, and the day's line came out word for word the same as the first time,
+  as if one day had been written twice. Now the count of asks goes with the run,
+  and a second ask keeps its own line: "i asked the stone again for one more
+  day. i went back to … and sat a while longer." The mark in the day's list says
+  "again" too. An older save with one ask counts one, and a new run starts at
+  none.
+
+- **The day he steps through is written in his journal.** The last day had its
+  own line, but the day after it, when he climbed the hill and crossed the door,
+  could be written as a quiet day, or not written at all. Now that day closes
+  with "i climbed the hill to … and stepped through.", and it replaces any quiet
+  line the day already had. An ended save from before this pass shows the same
+  line when it loads.
+
+- **The ending keeps the fire in what he looks back at.** The look-back list on
+  the ending card dropped "the fire he built with his own hands" whenever the
+  flame happened to be out, even with a hearth standing on stone. A hearth now
+  keeps that line whether or not it is burning.
+
+- **A new run starts on a clean screen.** Cards left from the run before could
+  still show behind the blurred start card after "Start a new pluck". A new run
+  and a fresh start now take every old card off the stage and out of the stack
+  before the first new one.
+
+- **The omen buttons and his prints read a little better.** The three omen
+  buttons were faint grey on a thin tray, and a cooling one went nearly
+  invisible; they now use the dark ink, a fuller stroke, a firmer tray and a
+  softer fade when cooling. His own prints on sand and mud were small faint
+  specks at normal zoom; they are a little darker, a little bigger and keep
+  their colour for a little longer as they fade.
+
+- **The shipped game no longer carries test hooks.** `window.__plucked*` was set
+  on every page load (it is used only by the test pages), so the public build
+  had a set of hidden handles into the run. They are no longer set by
+  `game.js`; the test build adds them back when the debug file is made, so the
+  test pages work as before.
+
 - **A short screen no longer hides the button or the game.** On a short
   screen the start card and the ending card ran past the bottom of the screen,
   so "Drop him in" was cut off and "Start a new pluck" sat below the fold. Now
