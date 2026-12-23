@@ -512,6 +512,8 @@
     idea: null,
     reflectNext: 0,
     tries: {},
+    putOff: {},
+    stall: null,
     stoneAsked: false,
     oneMore: false,
     lastDay: null,
@@ -1889,6 +1891,42 @@
     return true;
   }
 
+  // A thing he makes has to fit in his hands once what it is made from is used
+  // up. If the new kind will not fit, he first sets down the least of what he
+  // is not using: a spare of the recipe's own material, or a kind his plan
+  // does not call for. If nothing can be spared, the making waits.
+  function fitAfterMake(out, cost) {
+    if (!out) return true;
+    cost = cost || {};
+    for (const k in out) {
+      if (!(out[k] > 0)) continue;
+      for (;;) {
+        const after = {};
+        for (const q in G.inv) {
+          const left = (G.inv[q] || 0) - (cost[q] || 0);
+          if (left > 0) after[q] = left;
+        }
+        if (after[k] > 0) break;
+        const kind = carryKind(k);
+        const held = Object.keys(after).filter((q) => carryKind(q) === kind);
+        if (held.length < carryCaps()[kind]) break;
+        const want = wantedKinds();
+        const spare = held.filter((q) => !want.has(q) || cost[q] > 0);
+        if (!spare.length) return false;
+        spare.sort((a, b) => ((cost[b] > 0 ? 1 : 0) - (cost[a] > 0 ? 1 : 0)) ||
+          (after[a] - after[b]) || (a < b ? -1 : 1));
+        const drop = spare[0];
+        G.inv[drop] = cost[drop] > 0 ? cost[drop] : 0;
+        const name = (ITEMS[drop] || {}).name || drop;
+        refreshPockets();
+        refreshCraft();
+        note('put-down', 'He sets something down.',
+          'His hands are only so big. The ' + name + ' stays where he leaves it, and he can pick it up again.', '', 55, 'sets down the ' + name);
+      }
+    }
+    return true;
+  }
+
   // a small thing that comes with the main one: it fits, or it is left
   function give(key, n) {
     if (!roomFor(key)) return false;
@@ -2596,6 +2634,8 @@
       note('missing', 'Not enough yet.', 'He needs to gather a little more.', '', 3);
       return;
     }
+    // the thing he makes has to fit in his hands once it is done
+    if (!fitAfterMake(rec.out, rec.cost)) { carryFull(); return; }
     const p = G.player;
     // the sound of the work itself: a spark for a fire, the axe on wood for a
     // plank, and the hammer for anything raised with it
@@ -3567,7 +3607,7 @@
       });
       return;
     }
-    if (pl.ripe && (G.inv.grain || 0) >= grainLarder() + 3) {
+    if (pl.ripe && !cropWanted()) {
       note('garden-keeps', 'The grain can wait.', 'There is more in his hands than he will eat before the next crop. It stands in the field, gold and patient, and that is a kind of keeping too.', '', 16);
       return;
     }
@@ -3641,6 +3681,7 @@
 
   function interactOven(o) {
     if (heldNow('grain') >= 3) {
+      if (!fitAfterMake({ bread: 1 }, { grain: 3 })) { carryFull(); return; }
       startAction(1.6, 'baking', () => {
         takeFromStore({ grain: 3 });
         takeItem('grain', 3);
@@ -3667,6 +3708,7 @@
       return;
     }
     if (heldNow('fish') > 0 && heldNow('veg') > 0) {
+      if (!fitAfterMake({ stew: 1 }, { fish: 1, veg: 1 })) { carryFull(); return; }
       startAction(1.8, 'making stew', () => {
         takeFromStore({ fish: 1, veg: 1 });
         takeItem('fish', 1);
@@ -4513,6 +4555,7 @@
       return;
     }
     if (heldNow('fish') > 0) {
+      if (!fitAfterMake({ cooked: 1 }, { fish: 1 })) { carryFull(); return; }
       startAction(1.15, 'cooking', () => {
         takeFromStore({ fish: 1 });
         takeItem('fish', 1);
@@ -5148,6 +5191,16 @@
   function grainLarder() {
     return buildAt('oven') ? 6 : 3;
   }
+  // the grain he has to eat: in his pockets and put away in the granary
+  function grainHeld() {
+    return (G.inv.grain || 0) + (G.store ? storeCount('grain') : 0);
+  }
+  // whether the ripe field is worth bringing in: a crop he will eat before the
+  // next one is ready, or one to eat today when he is hungry and has none loose
+  function cropWanted() {
+    if (grainHeld() < grainLarder()) return true;
+    return G.hunger < 55 && (G.inv.grain || 0) <= 0;
+  }
   // What he carries past what his plans ask for. This is a measure, not a lid:
   // nothing stops him from gathering more. It is only how he weighs what he
   // has against what the island gave up for it.
@@ -5237,10 +5290,18 @@
   // what he wants next, if it is still worth wanting
   function ambitionValid(r) {
     if (!r) return false;
+    if (G.putOff && G.putOff[r.id]) return false;
     if (r.gate && !G.learned.has(r.gate)) return false;
     if (!toolOk(r) || !buildOk(r)) return false;
     if (r.tool && (G.tools[r.tool] || 0) > 0) return false;
-    if (r.id === 'sharp' && (G.inv.sharp || 0) > 0) return false;
+    // an edge is only worth making while a tool he means to make still needs one
+    if (r.id === 'sharp') {
+      if ((G.inv.sharp || 0) > 0) return false;
+      return WANTED.some((id) => {
+        const q = RECIPES.find((x) => x.id === id);
+        return !!(q && q.cost && q.cost.sharp && !(q.tool && (G.tools[q.tool] || 0) > 0));
+      });
+    }
     if (r.bag) return !G.bag;
     // two beds feed one man. Past that the garden is a job he gave himself.
     if (r.build === 'plot') return G.plots.length < 2;
@@ -5527,10 +5588,49 @@
     G.autoPause = 1.4;
   }
 
+  // A want that will not move does not hold him for ever. If the same want is
+  // still the next one after three days with nothing new learned, built, found
+  // or said, he lets it go and the stone can call him again. It is not a roll:
+  // it is only patience running out on a thing that will not come right, and it
+  // keeps a run from standing still for ever.
+  const STALL_SECS = 900;
+  function progressNow() {
+    let tools = 0;
+    for (const k in G.tools) if ((G.tools[k] || 0) > 0) tools++;
+    return {
+      learn: G.learned.size, build: G.structures.length, plots: G.plots.length,
+      tools: tools, bag: G.bag ? 1 : 0, names: Object.keys(G.names || {}).length,
+      met: Object.keys(G.met || {}).length, told: Object.keys(G.explained || {}).length,
+      marks: (G.graveGift ? 1 : 0) + (G.isletMark ? 1 : 0) + (G.self ? 1 : 0) +
+        (G.crab && G.crab.friend ? 1 : 0) + (G.crabShell ? 1 : 0),
+    };
+  }
+  function stallWatch() {
+    const want = (G.ambition && ambitionValid(G.ambition)) ? G.ambition : nextAmbition();
+    if (!want) { G.stall = null; return; }
+    const pr = progressNow();
+    if (!G.stall || G.stall.id !== want.id) { G.stall = { id: want.id, at: G.time, pr: pr }; return; }
+    let moved = false;
+    for (const k in pr) {
+      if (pr[k] > (G.stall.pr[k] || 0)) moved = true;
+      G.stall.pr[k] = pr[k];
+    }
+    if (moved) { G.stall.at = G.time; return; }
+    if (G.time - G.stall.at < STALL_SECS) return;
+    // patience has run out on this one
+    if (!G.putOff) G.putOff = {};
+    G.putOff[want.id] = 1;
+    if (G.ambition && G.ambition.id === want.id) G.ambition = null;
+    G.stall = null;
+    think('that one will not come right. let it go.');
+    saveRunSoon();
+  }
+
   function deliberate() {
     const p = G.player;
     const night = nightAmount(G.dayFrac) > 0.5;
     if (G.ambition && !ambitionValid(G.ambition)) G.ambition = null;
+    stallWatch();
 
     const fire = nearestLitFire();
     const sea = seaCraft();
@@ -5612,8 +5712,8 @@
       const ripe = G.plots.find((pl) => pl.ripe);
       // grain in the field keeps. He only brings in a crop he will eat before
       // the next one is ready, which is the whole difference between a garden
-      // and a habit.
-      if (ripe && ((G.inv.grain || 0) < grainLarder() || G.hunger < 55)) {
+      // and a habit. Grain he has put away counts as grain he has.
+      if (ripe && cropWanted()) {
         say('the garden has come in'); return goToPlot(ripe);
       }
       const dead = G.plots.find((pl) => pl.failed);
@@ -5774,15 +5874,17 @@
       say('there is a shape on the horizon');
       return goToStructure(sea, 'voyage');
     }
-    if (G.onIslet && sea && (G.thirst < 32 || night || (G.inv.obsidian || 0) > 0)) {
+    // on the far shore, the black glass he came across for: he breaks off the
+    // seam nearest him when his hands have room for it, and turns for home
+    // with what he came for
+    if (G.onIslet && G.learned.has('obsidian') && (G.inv.obsidian || 0) < 2 && roomFor('obsidian')) {
+      const glass = nearestNodeOfType('obsidian', 5000);
+      if (glass) { say('the black glass underfoot'); return goToNode(glass); }
+    }
+    if (G.onIslet && sea && (G.thirst < 32 || night || (G.inv.obsidian || 0) >= 2)) {
       say('the crossing home');
       voyage();
       return;
-    }
-    if (sea && !G.onIslet && G.day >= 3 && (G.inv.obsidian || 0) < 2 && G.learned.has('obsidian') && G.time > (G.lastCross || 0)) {
-      G.lastCross = G.time + 260;
-      say('the black glass is over there');
-      return goToStructure(sea, 'voyage');
     }
     if (G.onIslet && !sea) {
       if (G.thirst < 34) {
@@ -5839,6 +5941,15 @@
     // an ambition: something he has decided he wants
     const amb = G.ambition || nextAmbition();
     if (amb && pursue(amb)) return;
+
+    // the black glass on the far shore is for a day when nothing at home is
+    // waiting to be made. His hands must have room to carry it.
+    if (sea && !G.onIslet && G.day >= 3 && (G.inv.obsidian || 0) < 2 && G.learned.has('obsidian') &&
+        roomFor('obsidian') && G.time > (G.lastCross || 0)) {
+      G.lastCross = G.time + 260;
+      say('the black glass is over there');
+      return goToStructure(sea, 'voyage');
+    }
 
     // something he can lay his hands on but has never put together
     const unknown = unknownRecipe();
@@ -12889,6 +13000,7 @@
           return [Number(parts[0]), Number(parts[1]), Math.round(w * 100) / 100];
         }).filter(Boolean),
         stoneAsked: G.stoneAsked ? 1 : 0,
+        putOff: Object.keys(G.putOff || {}).length ? G.putOff : null,
         oneMore: G.oneMore ? 1 : 0,
         lastDay: G.lastDay || null,
         left: G.left ? 1 : 0,
@@ -13022,6 +13134,12 @@
     }
     // a save from the old offer has already had its word at the stone
     G.stoneAsked = !!data.stoneAsked || !!data.decided;
+    // wants he has already let go stay let go; an older save has none
+    G.putOff = {};
+    if (data.putOff && typeof data.putOff === 'object') {
+      for (const k in data.putOff) if (data.putOff[k]) G.putOff[k] = 1;
+    }
+    G.stall = null;
     G.stoneCd = 0;
     G.player.x = data.px; G.player.y = data.py; G.player.facing = data.facing || 1;
     G.cam.x = data.px; G.cam.y = data.py;
@@ -13273,6 +13391,8 @@
     G.stoneCd = 0;
     G.left = false;
     G.hinted = false;
+    G.putOff = {};
+    G.stall = null;
     G.ambition = null;
     G.plan = null;
     G.action = null;

@@ -2,6 +2,49 @@
 
 ## Done in this pass
 
+- **The run that would not end now ends.** Three things could hold a run at a
+  closed door, and all three are fixed. The first was the black glass. Once he
+  knew what it was and had a boat, a rule sent him back to the far shore every
+  morning while he held fewer than two pieces. On the far shore nothing ever
+  told him to pick any up, and the sail or the hut he was building could not be
+  built there, so he sailed over, ate and drank, sailed home at night, and did
+  it again: the want in his hands never got made and the stone was never
+  called. Now he breaks a piece of glass off the nearest seam on the far shore
+  when his hands have room for it, comes home with it, and the trip over is
+  only made when nothing at home is waiting to be made. The second was the
+  sharp stone. A man who had made his axe, spear, knife, hoe and pick and had
+  spent the last edge on the last of them still "wanted" to knap one, so it was
+  always the first thing left half done. An edge is now only wanted while a
+  tool he means to make still needs one. The third is a guard: if the same
+  want is still the next one after three days with nothing new learned, built,
+  found or said, he lets it go, and the stone can call him again. It is not a
+  roll, it is only patience running out on a thing that will not come right;
+  what he has let go is kept in the save with the run, and an older save opens
+  with nothing let go. In a batch of unforced runs after the fix, every run
+  ended itself on day 8 to 19 and none needed the guard.
+
+- **His pockets hold only what they can hold when he makes something.** A
+  recipe used to spend its cost and then put its result straight into his
+  hands, so a man with three kinds of thing could end up carrying four: three
+  stone knapped to one stone and a sharp stone, or a plank on top of a full
+  bag. Cooking a fish, a stew at the hearth and bread at the oven had the same
+  hole, and could leave seven kinds where six belong. Now the thing he makes
+  must fit once what it is made from is used up. If the new kind will not fit,
+  he first sets down the least of what he is not using: a spare of the
+  recipe's own material, or a kind his plan does not call for. If nothing can
+  be spared, the making waits. A batch of unforced runs never carried more
+  kinds than his hands or his bag allow.
+
+- **The granary keeps what he will eat, not a heap.** Grain in the field keeps,
+  and he only brings in a crop he will eat before the next one is ready, but
+  the count looked only at the grain in his pockets while he was putting every
+  spare grain into the granary. Each slightly hungry day he cut another crop
+  and put it away, and a long run ended with forty-odd grain in the granary.
+  Now the grain in the granary counts as grain he has. He cuts a crop when what
+  he holds in all is under his day's keep, or when he is hungry with none loose
+  in his pockets. In a batch of unforced runs the granary never held more than
+  two grain.
+
 - **His own tracks fade in the sand.** Hares left forms in the grass and gulls
   left webbed tracks, and his own feet only wore the grass. Now every stride on
   sand or mud leaves a small print behind him: a heel-and-toe dent in the sand
@@ -14,6 +57,17 @@
   ground. He is told nothing, and no plan, find or lesson is made of them.
 
 ## Done in the last pass
+
+- **His own tracks fade in the sand.** Hares left forms in the grass and gulls
+  left webbed tracks, and his own feet only wore the grass. Now every stride on
+  sand or mud leaves a small print behind him: a heel-and-toe dent in the sand
+  with a pale lip where the sand was pushed up, a darker dent in wet mud, set
+  left and right of the line he walks so they pair up. Only the last short way
+  of his steps stays on the ground, and the older prints drop off behind him;
+  rain takes what is left back faster than the sun does, and the night passes
+  on them too. They are drawn on the ground under the wild marks and under his
+  feet, and they go into the save with the run; an older save starts on clean
+  ground. He is told nothing, and no plan, find or lesson is made of them.
 
 - **He plants a tree for the place.** The things he left for the island were all
   dead things: a bench, a cairn, a windbreak, a line of stakes. Now, in a quiet
