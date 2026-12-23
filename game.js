@@ -427,14 +427,14 @@
     { id: 'hoe',     name: 'Haft a hoe',              cost: { sharp: 1, stick: 2, fiber: 2 },   tool: 'hoe',      gate: 'haft' },
     { id: 'pick',    name: 'Haft a pick',             cost: { sharp: 2, stick: 2, fiber: 2 },   tool: 'pick',     gate: 'haft' },
     { id: 'rod',     name: 'Make a fishing rod',      cost: { stick: 2, fiber: 2, sharp: 1 },   tool: 'rod',      gate: 'fish' },
-    { id: 'torch',   name: 'Make a torch',            cost: { stick: 1, tinder: 1, fiber: 1 },  tool: 'torch',    gate: 'fire' },
+    { id: 'torch',   name: 'Make a torch',            cost: { stick: 1, tinder: 1, fiber: 1 },  tool: 'torch',    gate: 'tinder' },
     { id: 'bucket',  name: 'Fire a clay pot',         cost: { clay: 3, tinder: 1 },             tool: 'bucket',   gate: 'clay' },
     { id: 'plank',   name: 'Split a plank',           cost: { log: 1 },                         out: { plank: 2 }, gate: 'haft', needsTool: 'axe' },
 
     // shelter and home
     { id: 'fire',    name: 'Make a fire',             cost: { stick: 2, tinder: 1, flint: 1 },  build: 'fire',    gate: 'tinder' },
     { id: 'shelter', name: 'Build a lean-to',         cost: { log: 3, stick: 2, fiber: 2 },     build: 'shelter', gate: 'roof' },
-    { id: 'hut',     name: 'Raise a hut',             cost: { plank: 6, log: 4, rope: 2 },      build: 'hut',     gate: 'walls',   needsTool: 'hammer' },
+    { id: 'hut',     name: 'Raise a hut',             cost: { plank: 6, log: 4, rope: 2 },      build: 'hut',     gate: 'roof',    needsTool: 'hammer' },
     { id: 'bed',     name: 'Make a bed',              cost: { plank: 3, fiber: 4 },             build: 'bed',     gate: 'comfort', needsTool: 'hammer', needsBuild: 'hut' },
     { id: 'hearth',  name: 'Build a hearth',          cost: { stone: 8, clay: 2 },              build: 'hearth',  gate: 'walls' },
     { id: 'well',    name: 'Dig a well',              cost: { stone: 8, rope: 2, plank: 2 },    build: 'well',    gate: 'water',   needsTool: 'hammer', needsBuild: 'hut' },
@@ -518,6 +518,7 @@
     oneMore: false,
     oneMoreAsks: 0,
     lastDay: null,
+    torchUntil: 0,
     stoneCd: 0,
     left: false,
     storyAt: 0,
@@ -937,6 +938,7 @@
     land: Math.PI / 2,
     mono: { x: MONO.x, y: MONO.y },
     finds: FIND_POOL.slice(),
+    lean: 'boat',
   };
 
   function rollShape() {
@@ -970,6 +972,10 @@
     return {
       land, mono, finds: pool.slice(0, mr(0, 1) < 0.5 ? 2 : 3),
       ruin: { kind: lastLife() || RUIN_KINDS[Math.floor(mr(0, RUIN_KINDS.length))] },
+      // what this island gives him a mind for. It is rolled with the shore, the
+      // stone and the old things, and saved with them, so a reloaded run wants
+      // what it wanted before.
+      lean: LIVES[Math.floor(mr(0, LIVES.length))],
     };
   }
 
@@ -983,7 +989,9 @@
   // life the last man lived; a first pluck rolls it. Nobody says what it is or
   // who left it. He never sets out for it, it is not on the map, and it never
   // stops him. It is simply on the island.
-  const RUIN_KINDS = ['boat', 'garden', 'home', 'place', 'walk'];
+  // the five lives the ending names and the five ruins they leave behind
+  const LIVES = ['boat', 'garden', 'home', 'place', 'walk'];
+  const RUIN_KINDS = LIVES;
   const LEGACY_RUIN = { leanto: 'home', trail: 'walk', cross: 'place', ring: 'home' };
 
   // The last life's word is kept beside the sound choice, outside the run save.
@@ -2577,14 +2585,14 @@
 
   // ---------------------------------------------------------------- crafting
   function recipeRank(r) {
-    const i = typeof WANTED !== 'undefined' ? WANTED.indexOf(r.id) : -1;
+    const i = wantedIds().indexOf(r.id);
     return i < 0 ? 90 : i;
   }
 
   function refreshCraft() {
     const vis = RECIPES.filter((r) => (!r.gate || G.learned.has(r.gate)) && toolOk(r) && buildOk(r));
     vis.sort((a, b) => recipeRank(a) - recipeRank(b));
-    G.visibleRecipes = vis.filter((r) => ambitionValid(r)).slice(0, 7);
+    G.visibleRecipes = vis.filter((r) => wantedIds().indexOf(r.id) >= 0 && ambitionValid(r)).slice(0, 7);
     if (!G.visibleRecipes.length) {
       els.craftList.innerHTML = '<p class="empty">Nothing pressing. He is looking around, and the island is not finished with him.</p>';
       return;
@@ -4408,6 +4416,29 @@
         break;
 
       case 'fish':
+        // a rod carries his line out past the reach of an arm. He fishes from
+        // the shore with it while it lasts and keeps the point for the day it
+        // is gone.
+        if ((G.tools.rod || 0) > 0) {
+          startAction(1.2, 'fishing', () => {
+            useTool('rod');
+            if (Math.random() < 0.74) {
+              if (!makeRoom('fish')) return;
+              addItem('fish', 1);
+              gathered('fish', 1);
+              learnGround(n.x, n.y);
+              learn('fish');
+              markDay('fish', 4, 'i fished from the shore.');
+              burst(n.x, n.y, '#bfe6ea', 10, 64);
+              n.uses -= 1;
+              if (n.uses <= 0) { n.dead = true; n.regrowAt = G.time + regrowIn(n); }
+            } else {
+              G.probes.fish = G.time + 70;
+              explainOnce('rod-miss', 'The line goes still.', 'The line goes still, the water moves, and the fish is somewhere else in the water.');
+            }
+          });
+          break;
+        }
         // a man who thinks a quick hand is enough does not reach for the point
         if (G.tools.spear > 0 && !(beliefClaim('fish') === 'hands' && !G.learned.has('fish'))) {
           const edge = toolEdge('spear');
@@ -4774,6 +4805,8 @@
   }
 
   function nearWarmth() {
+    // a lit torch in his hand is warmth that walks with him
+    if (G.time < (G.torchUntil || 0)) return true;
     const p = G.player;
     for (const s of G.structures) {
       const meta = BUILDS[s.type];
@@ -4785,6 +4818,26 @@
     for (const s of G.shelters) if (dist2(p.x, p.y, s.x, s.y) < 135 * 135) return true;
     for (const f of G.fires) if (f.fuel > 0 && dist2(p.x, p.y, f.x, f.y) < 210 * 210) return true;
     return false;
+  }
+
+  // a lit torch is a small fire he can carry. On a dark night, away from any
+  // fire, he lights one: it keeps the cold off and the dark at arm's length
+  // while it lasts, and it burns down with use. Nothing here is saved; the
+  // count of torches already is.
+  const TORCH_LIFE = 55;
+  function lightTorch() {
+    if (!G.started || G.overlay || G.sleepTimer || G.action) return false;
+    if ((G.tools.torch || 0) <= 0) return false;
+    if (G.time < (G.torchUntil || 0)) return false;
+    if (nightAmount(G.dayFrac) < 0.6) return false;
+    const p = G.player;
+    for (const f of G.fires) {
+      if (f.fuel > 0 && sameLand(f.x, f.y) && dist2(f.x, f.y, p.x, p.y) < 230 * 230) return false;
+    }
+    useTool('torch');
+    G.torchUntil = G.time + TORCH_LIFE;
+    explainOnce('torch', 'A torch.', 'A stick with a flame on the end of it. The dark pulls back to arm\'s length, and it is warm as far as his hand. It will not last the night.', 'a torch');
+    return true;
   }
 
   function collapse() {
@@ -5051,11 +5104,48 @@
     fig: 'cactus',
   };
 
+  // The full list: an island that gives him a mind for the sea, which is what
+  // every island gave him before this pass.
   const WANTED = [
     'sharp', 'bag', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
     'bucket', 'hoe', 'plot', 'well', 'rack', 'granary', 'chest', 'table', 'lamp', 'pick',
     'oven', 'fence', 'dock', 'raft', 'boat', 'sail', 'beacon',
   ];
+
+  // Every island leans him a different way. The shape of the run rolls which
+  // life this island gives him a mind for, and the lean is kept with the shape,
+  // so a reloaded run wants what it wanted. A list decides what he reaches for,
+  // not how the run ends: the ending still comes from what he actually built,
+  // and the ruin on the next island from the life he actually lived. One island
+  // wants the sea, one a garden to eat from, one a home, one small things left
+  // for the place, and one only a fire and tools to walk with.
+  const LEAN_WANTS = {
+    boat: WANTED,
+    garden: [
+      'sharp', 'bag', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
+      'bucket', 'rod', 'hoe', 'plot', 'well', 'rack', 'granary', 'oven', 'fence',
+    ],
+    home: [
+      'sharp', 'bag', 'axe', 'spear', 'fire', 'shelter', 'knife', 'hammer', 'hut', 'bed', 'hearth',
+      'bucket', 'well', 'chest', 'table', 'lamp', 'rod',
+    ],
+    place: [
+      'sharp', 'bag', 'axe', 'spear', 'fire', 'shelter', 'knife', 'bucket', 'torch',
+    ],
+    walk: [
+      'sharp', 'bag', 'axe', 'spear', 'fire', 'knife', 'bucket', 'torch',
+    ],
+  };
+
+  // the leaning of this run's island; an older save keeps the full list
+  function leanNow() {
+    const l = G.shape && G.shape.lean;
+    return LEAN_WANTS[l] ? l : 'boat';
+  }
+
+  function wantedIds() {
+    return LEAN_WANTS[leanNow()];
+  }
 
   const CRAFTING_WORD = {
     sharp: 'knapping a stone',
@@ -5308,7 +5398,7 @@
     // an edge is only worth making while a tool he means to make still needs one
     if (r.id === 'sharp') {
       if ((G.inv.sharp || 0) > 0) return false;
-      return WANTED.some((id) => {
+      return wantedIds().some((id) => {
         const q = RECIPES.find((x) => x.id === id);
         return !!(q && q.cost && q.cost.sharp && !(q.tool && (G.tools[q.tool] || 0) > 0));
       });
@@ -5324,7 +5414,7 @@
   }
 
   function nextAmbition() {
-    for (const id of WANTED) {
+    for (const id of wantedIds()) {
       const r = RECIPES.find((x) => x.id === id);
       if (ambitionValid(r)) return r;
     }
@@ -5751,7 +5841,8 @@
     if (placeGift()) return;
 
     // when he is frightened he does not wander. He goes back to the light.
-    if (G.spooked) {
+    // A torch in his hand is light enough, so while it burns he walks on.
+    if (G.spooked && G.time >= (G.torchUntil || 0)) {
       const light = nearestLitFire();
       if (light && dist2(p.x, p.y, light.x, light.y) > 170 * 170) {
         say('not out here. back to the light.');
@@ -5920,9 +6011,11 @@
     if (mono && !G.left) {
       const close = dist2(mono.x, mono.y, p.x, p.y) < 1500 * 1500;
       const ready = countLearned() >= ENDING_AT && G.day >= 2;
-      const wants = ready ? unfinishedBusiness() : [];
+      const wants = ready ? unfinishedBusiness(false) : [];
       // new business re-arms the one more day he is allowed to ask for, and
-      // calls off a last day that has not happened yet
+      // calls off a last day that has not happened yet. A recipe he could try
+      // is small enough to wait: it neither calls off the day nor keeps him
+      // from the door.
       if (wants.length) { G.oneMore = false; G.lastDay = null; }
       // the morning after the last day he climbs the hill and steps through
       const dawn = !!(G.lastDay && G.lastDay.morning && !wants.length && ready &&
@@ -7686,6 +7779,7 @@
     chartAround();
     if (G.learnQueue.length && G.time >= G.nextLearnAt) learn(G.learnQueue.shift());
     updateAction(dt);
+    lightTorch();
     updateNeeds(dt);
     updateFeelings(dt);
     updateNodes();
@@ -12621,12 +12715,14 @@
   // throw of the dice: the next thing he means to make, and a thing he has all
   // the pieces for and has not tried yet. A garden is not on the list: a garden
   // is a way of living, and it would keep him here for ever. When the list is
-  // empty, nothing on the island is still asking for him.
-  function unfinishedBusiness() {
+  // empty, nothing on the island is still asking for him. A caller that asks
+  // for no try leaves the small experiments out: they are not reason enough to
+  // call off a last day or keep him from the door.
+  function unfinishedBusiness(includeTry) {
     const out = [];
     const amb = G.ambition && ambitionValid(G.ambition) ? G.ambition : nextAmbition();
     if (amb) out.push({ key: 'amb', line: 'he still wants to ' + amb.name.toLowerCase() });
-    if (unknownRecipe()) out.push({ key: 'try', line: 'there is something he could make and has not tried' });
+    if (includeTry !== false && unknownRecipe()) out.push({ key: 'try', line: 'there is something he could make and has not tried' });
     return out;
   }
 
@@ -12709,8 +12805,9 @@
   function lastDayRound() {
     if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
     if (!lastDayActive() || G.onIslet) return false;
-    // new work turns up: the day is not the last one, and he stays
-    if (unfinishedBusiness().length) {
+    // new work turns up: the day is not the last one, and he stays. A recipe
+    // he could try is small enough to wait; it does not call the day off.
+    if (unfinishedBusiness(false).length) {
       G.lastDay = null;
       G.oneMore = false;
       G.stoneCd = G.time + 200;
@@ -12786,7 +12883,9 @@
   // still glad to be here asks for one more day. A man who has had enough, or has
   // nowhere here he would rather be, steps through.
   function standAtDoor(n) {
-    const wants = unfinishedBusiness();
+    // once he has asked for one more day, only real work turns him back; a
+    // recipe he could try does not keep him from the door
+    const wants = unfinishedBusiness(!G.oneMore);
     const glad = G.spirit >= 55 && (G.home || G.fires.some((f) => f.fuel > 0));
     if (wants.length) {
       G.stoneAsked = true;
@@ -13149,6 +13248,7 @@
     });
     G.left = !!data.left;
     G.oneMore = !!data.oneMore;
+    G.torchUntil = 0;
     // how many times he has asked the stone for one more day: a second ask
     // keeps a line of its own. An older save with one ask counts one.
     G.oneMoreAsks = typeof data.oneMoreAsks === 'number' ? data.oneMoreAsks : (G.oneMore ? 1 : 0);
@@ -13430,6 +13530,7 @@
     G.oneMore = false;
     G.oneMoreAsks = 0;
     G.lastDay = null;
+    G.torchUntil = 0;
     G.stoneCd = 0;
     G.left = false;
     G.hinted = false;

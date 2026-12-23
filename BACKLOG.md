@@ -2,6 +2,46 @@
 
 ## Done in this pass
 
+- **A small try no longer calls off the last day.** A recipe he had the
+  pieces for and had not tried yet counted as unfinished business, so a torch or
+  a rod he could try was enough to call off the last day he had asked for, or to
+  turn him back at the door after it. Now only real work does that. A recipe he
+  could try can wait until the day is over; it still turns him back at the door
+  on the first climb, before he has asked for one more day.
+
+- **The fishing rod and the torch are things he uses.** Both were recipes that
+  almost never got made, and neither did anything once it was made. Now the rod
+  is wanted by a man making a garden or a home: at a fish spot he fishes from the
+  shore with it, and it wears down with use until he takes up the spear again.
+  The torch is wanted by a man living light or leaving things for the place: on a
+  dark night away from any fire he lights one, and while it burns it keeps the
+  cold off and the dark at arm's length so he walks on instead of running for
+  the fire. It burns down with use. The torch now waits only on tinder, not on
+  the fire understanding, so it is not skipped at the end. A fishing rod and a
+  lit torch were seen in unforced runs.
+
+- **Each island leans him toward a different life.** Every full run used to
+  follow the same list from the little bag to the boat, sail and signal fire, so
+  every ending was the boat and every ruin the next island's was the broken
+  boat. Now the island's shape rolls a leaning with the shore, the stone and the
+  old things, and the run keeps it with its shape: one island gives him a mind
+  for the sea and the full old list, one for a garden to eat from, one for a
+  home, one for small things left for the place with only a lean-to and tools,
+  and one for a light life of fire and tools. What he could make on the screen
+  follows the leaning, and an older save without one keeps the full list. A hut
+  now waits on a roof rather than on split planks, so a man who wants a home
+  does not need a dock to work out walls first.
+
+- **The five lives and the five ruins all happen now.** With the leaning rolled
+  with the island, runs end as a boat, a garden, a home, a place or a walker,
+  and the ruin on the next island matches the life just lived. The ending still
+  comes only from what he built, not from the leaning, so a man whose island
+  went warm on him and never learned a roof can still end as a walker. In eight
+  unforced fast runs, every run ended on its own on day 4 to 11, as a home, a
+  boat, a garden or a walker; runs that leaned toward the place ended as a place
+  with its bench, cairn or trail marks standing. All five lives and all five
+  ruins were seen, and each ruin matched the life ended just before it.
+
 - **A second ask for one more day says so in its own words.** When new work
   turned up after he had asked the stone for one more day, he could ask again
   later, and the day's line came out word for word the same as the first time,
