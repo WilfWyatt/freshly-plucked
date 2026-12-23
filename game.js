@@ -2241,6 +2241,11 @@
     if (G.asleep) return;
     // while he sits over a find, everything said keeps clear of it
     place = place || G.findPlace || '';
+    // on a short screen there is no room for a card beside the thing and for
+    // the cards the HUD already has. Every card uses the one stack there, and
+    // the stack keeps only its newest.
+    const short = VH < 520;
+    if (short) place = '';
     const el = document.createElement('div');
     el.className = 'toast' + (kind ? ' ' + kind : '') + (place ? ' ' + place : '');
     el.innerHTML = '<b>' + esc(title) + '</b>' + (text ? '<span>' + esc(text) + '</span>' : '');
@@ -2258,7 +2263,8 @@
         else el.style.top = ((place === 'at-top' ? 100 : 116) + drop) + 'px';
       }
     } else {
-      while (els.toasts.children.length > 3) els.toasts.removeChild(els.toasts.firstChild);
+      const keep = short ? 1 : 3;
+      while (els.toasts.children.length > keep) els.toasts.removeChild(els.toasts.firstChild);
     }
     setTimeout(() => {
       el.classList.add('out');
@@ -3166,9 +3172,13 @@
       raft: [8, 'i made a raft. it floats.'],
       boat: [9, 'i built a boat that sits in the water like it belongs there.'],
       sail: [8, 'i made a sail. the wind takes an interest in me.'],
+      oven: [6, 'i built an oven. stone and clay with a hot mouth.'],
     };
     if (dayLine[type]) markDay('build:' + type, dayLine[type][0], dayLine[type][1]);
-    else markDay('build:' + type, 4, 'i built a ' + ((BUILDS[type] || {}).label || type).toLowerCase() + '.');
+    else {
+      const what = ((BUILDS[type] || {}).label || type).toLowerCase();
+      markDay('build:' + type, 4, 'i built ' + (/^[aeiou]/.test(what) ? 'an ' : 'a ') + what + '.');
+    }
 
     // things he notices only once they exist
     if (hasBuild('hut') && hasBuild('bed') && hasBuild('hearth') && !G.learned.has('home')) learn('home');
@@ -12135,15 +12145,17 @@
         html += '<li class="tallycount"><span class="dayhead">' + esc(q[1]) + '</span><em>' + esc(line) + '</em></li>';
       }
     }
+    // numbered in the order the journal reads: chapter by chapter, top to bottom
+    let num = 0;
     for (const pair of chapters) {
       const title = pair[0], list = pair[1];
       if (!list.length) continue;
       html += '<li class="chap"><h4>' + esc(title) + '</h4></li>';
       for (const ins of list) {
         const known = G.learned.has(ins.id);
-        const i = INSIGHTS.indexOf(ins);
+        num++;
         html += '<li class="' + (known ? 'known' : '') + '">' +
-          '<span class="num">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="num">' + String(num).padStart(2, '0') + '</span>' +
           '<div><h3>' + (known ? esc(ins.title) : '· · ·') + '</h3>' +
           '<p>' + (known ? esc(ins.text) : esc(beliefNote(ins.id) || 'Not yet. He has to find this one himself.')) + '</p>' +
           claimHistory(ins.id) + '</div></li>';
@@ -12841,7 +12853,7 @@
     if (hasBuild('well')) kept.push('the well that saved him the walk');
     if (hasBuild('cairn')) kept.push('the cairn he raised on the high ground');
     if (hasBuild('windbreak')) kept.push('the windbreak on the beach');
-    if (hasBuild('bench')) kept.push('the bench at ' + (G.names && G.names.view ? G.names.view.n : 'his view'));
+    if (hasBuild('bench')) kept.push('the bench at ' + (G.names && G.names.view ? G.names.view.n.toLowerCase() : 'his view'));
     if (hasBuild('trailmark')) kept.push('the marks that lead back home');
     if (hasBuild('sapling')) kept.push(saplingStage(buildAt('sapling')) === 'tree'
       ? 'the young tree he planted near his home' : 'the seed he set in the ground near his home');

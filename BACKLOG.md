@@ -2,6 +2,40 @@
 
 ## Done in this pass
 
+- **A short screen no longer hides the button or the game.** On a short
+  screen the start card and the ending card ran past the bottom of the screen,
+  so "Drop him in" was cut off and "Start a new pluck" sat below the fold. Now
+  the words of both cards scroll inside the card and the button stays pinned at
+  the foot of it, always in view. The headings and text of both cards are
+  smaller there, the two bottom cards are compact, and toast cards show one at a
+  time in the open ground under the top bar, clear of the top bar and of both
+  bottom cards, instead of three stacked cards over the craft panel and most of
+  the view. Wide screens keep the old stack of three cards and the cards beside
+  a find. Checked at 844×390, 568×320, 480×320, 390×844 and 1440×900: both
+  buttons are in view, and one toast card clears every HUD card.
+
+- **The pocket chips on a phone show every kind he carries.** The row was one
+  line that scrolled sideways with no scrollbar, so a third chip was cut off at
+  the edge of the card. On a phone the chips now wrap onto a second or third
+  line inside the card, so every kind of thing and every kind of food in his
+  hands can be read at once. Checked at 390×844, 568×320 and 844×390 with a
+  full bag: no chip is cut off and the row never scrolls sideways.
+
+- **The journal numbers its chapters in the order it reads.** The numbers came
+  from the order the understandings are stored in, so the chapters jumped: the
+  first days ran 01 to 17, the wide island began at 38, settling in at 18 and a
+  life at 27. They are now numbered in the order the pages are shown: the first
+  days 01 to 17, the wide island 18 to 29, settling in 30 to 38, a life 39 to
+  49. No understanding moves, and nothing else uses those numbers.
+
+- **Two lines read as they should.** The evening line for an oven said "i built
+  a oven."; he now has his own line for it, "i built an oven. stone and clay
+  with a hot mouth.", and the fallback for any other built thing picks "a" or
+  "an" from the first letter. On the ending card the bench was named with the
+  capital of the place name in the middle of the sentence ("the bench at The Sea
+  Road"); it now uses the lowercase name as every other line does ("the bench
+  at the sea road").
+
 - **The run that would not end now ends.** Three things could hold a run at a
   closed door, and all three are fixed. The first was the black glass. Once he
   knew what it was and had a boat, a rule sent him back to the far shore every
