@@ -2,6 +2,20 @@
 
 ## Done in this pass
 
+- **A roof can be learned from rain as well as from cold.** A man who leaned
+  toward the place could miss the roof, because the only lesson was a cold night
+  and a good fire kept every night warm. Now rain falling on him with nothing
+  over his head teaches it too: once he is soaked through and still out in it,
+  the belief moves to "above" and he works out that he needs a roof. A cold night
+  with no fire still teaches it the old way. In a batch of 14 fast runs that
+  leaned toward the place, 13 ended as a place with its bench, cairn, windbreak
+  or trail marks standing, and each ruin on the next island matched the life
+  ended just before it. The one that ended as a walker did learn its roof and
+  build a lean-to, but the stone called him back before he had left anything for
+  the place. Of 12 unforced fast runs, the one that leaned toward the place but
+  ended as a walker got no rain in its four days; the fire kept it warm after the
+  first cold night, so neither road to the roof came before the door.
+
 - **A small try no longer calls off the last day.** A recipe he had the
   pieces for and had not tried yet counted as unfinished business, so a torch or
   a rod he could try was enough to call off the last day he had asked for, or to

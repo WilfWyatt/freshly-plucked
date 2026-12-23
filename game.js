@@ -6478,25 +6478,41 @@
       G.spirit = clamp(G.spirit + (night ? -0.05 : 0.55) * dt, 0, 100);
     }
 
-    if (G.cold) {
-      // the first night out is a theory, and a wrong one. It is not the ground.
-      if (!G.learned.has('roof')) {
-        const b = beliefOf('roof');
-        if (!b.formed) {
-          b.formed = G.time;
+    // The roof is worked out two ways: the cold of a night with no fire, or
+    // rain falling on him with nothing over his head. A man who keeps a good
+    // fire every night can stay warm through the cold and never learn the
+    // first way, and the rain in the daytime teaches him the second.
+    const rainedOn = !indoorNow() && G.wet > 0.6 &&
+      (G.weather.kind === 'rain' || G.weather.kind === 'storm');
+    if (!G.learned.has('roof') && (G.cold || rainedOn)) {
+      const b = beliefOf('roof');
+      if (!b.formed) {
+        b.formed = G.time;
+        if (G.cold) {
+          // the first night out is a theory, and a wrong one. It is not the ground.
           startAction(1.1, 'piling dry grass', () => {
             burst(G.player.x, G.player.y - 4, '#c3ac6b', 10, 55);
           });
           explainOnce('cold-theory', 'A theory.', 'The cold is climbing up out of the earth. He piles dry grass and lies on it, off the ground, and waits to be warm.', 'a theory');
           think('not the sky. the ground.');
           feel('worry', 8, 'the cold');
-        } else if (G.time - b.formed > 9) {
-          holdBelief('roof', 'above');
-          explainOnce('cold-wrong', 'Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.', 'wrong again');
-          feel('sad', 5, 'nothing over his head');
-          learn('roof');
+        } else {
+          explainOnce('rain-theory', 'It comes down.', 'The rain is on his head and running off his shoulders. He stands closer to the fire, and still it falls on him. It is coming down from above him, and he has nothing over his head.', 'the rain on his head');
+          think('it is coming down on me.');
+          feel('sad', 4, 'nowhere to get out of the rain');
         }
+      } else if (G.time - b.formed > 9) {
+        holdBelief('roof', 'above');
+        if (G.explained['cold-theory']) {
+          explainOnce('cold-wrong', 'Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.', 'wrong again');
+        } else {
+          explainOnce('rain-wrong', 'Nowhere dry.', 'The ground is running, the leaves drip on him from above, and the rain comes straight down wherever he stands. There is no dry place on the island except one he makes himself, and he has not made one yet. He needs something over his head.', 'something over his head');
+        }
+        feel('sad', 5, 'nothing over his head');
+        learn('roof');
       }
+    }
+    if (G.cold) {
       if (G.coldWarnedDay !== G.day) {
         G.coldWarnedDay = G.day;
         note('cold', 'The cold arrives.', 'It gets into his bones and starts asking questions.', '', 8);
