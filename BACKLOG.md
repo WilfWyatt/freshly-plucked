@@ -2,6 +2,22 @@
 
 ## Done in this pass
 
+- **A run is kept until its story ends.** A save older than a day was thrown
+  away when it loaded, so a watcher who came back later lost the whole life and
+  woke on a fresh island. The age test is gone: the island, the man and
+  everything he built stay in the save until the story ends. A run saved three
+  days before was loaded and went on from the same day, with the same lessons
+  and the same ground.
+
+- **Frogs hop.** A frog used to slide about the pool on its feet like every
+  other animal. Now it sits, then springs: one short hop, sometimes two or
+  three, and then a long sit again. It leaves the ground and comes down, with
+  its back legs folding up under it on the ground and going long behind it in
+  the air, and its shadow shrinks while it is up. It still hops away when he
+  comes too near, and it never strays far from the pool. Watched in the debug
+  build: two frogs made 11 and 4 springs in five seconds, each spring a short
+  move in the air, and no errors.
+
 - **A place-leaning island ends as a place.** A man who leaned toward the place
   could still walk through the door as a walker, because the things he leaves
   for the place came too late. Four things held them back. The walk to his view

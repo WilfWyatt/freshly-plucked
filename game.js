@@ -1322,6 +1322,7 @@
         kind, x: s.x, y: s.y, hx: s.x, hy: s.y, vx: 0, vy: 0,
         t: mr(0, 3), face: 1, walk: 0, gone: 0, fled: 0, lift: 0, peck: mr(0.5, 2.5),
         ix, iy, hidden: false, bask: false, call: false, inland: false, track: 0, formDay: 0,
+        hopT: mr(0.4, 2), hops: 0, air: 0, airDur: 0,
       });
     }
   }
@@ -7228,6 +7229,7 @@
       }
       const def = WILDS[c.kind];
       const d = Math.hypot(p.x - c.x, p.y - c.y);
+      if (c.kind === 'frog' && c.air > 0) c.air = Math.max(0, c.air - dt);
 
       // the lizard has no love for rain: it is gone until the rain stops
       if (c.kind === 'lizard' && rainy) {
@@ -7270,6 +7272,8 @@
         // it leaves the way its kind leaves: the gull goes up, the rest go along
         c.fled -= dt;
         if (c.kind === 'gull') c.lift = Math.min(1, c.lift + dt * 1.9);
+        // a frog gets away in springs, not strides
+        if (c.kind === 'frog' && c.air <= 0) { c.airDur = 0.24; c.air = 0.24; }
         c.x += c.vx * dt;
         c.y += c.vy * dt;
         if (c.fled <= 0) c.gone = mr(22, 58);
@@ -7319,6 +7323,33 @@
         c.bask = false;
       } else if (c.kind === 'frog') {
         c.call = afterRain;
+        // It does not walk. It sits, then springs: one short hop, sometimes two
+        // or three, then a long sit again. The sitting is most of a frog's day.
+        c.hopT = (c.hopT == null ? mr(0.4, 2) : c.hopT) - dt;
+        if (c.hopT <= 0 && c.air <= 0) {
+          c.hopT = mr(0.9, 3.2);
+          c.hops = c.hops > 1 ? c.hops - 1 : (Math.random() < 0.55 ? (Math.random() < 0.4 ? 3 : 2) : 0);
+          if (c.hops > 0) {
+            // a short spring, and never far from the pool it lives at
+            let a = mr(0, TAU);
+            if (Math.hypot(c.x - c.hx, c.y - c.hy) > 34) a = Math.atan2(c.hy - c.y, c.hx - c.x) + mr(-0.5, 0.5);
+            const rr = mr(9, 26);
+            let tx = c.x + Math.cos(a) * rr, ty = c.y + Math.sin(a) * rr;
+            if (terrainAt(tx, ty) === 'water' || !insideIsland(tx, ty)) { tx = c.x; ty = c.y; }
+            const dd = Math.hypot(tx - c.x, ty - c.y) || 1;
+            c.airDur = 0.32;
+            c.air = 0.32;
+            c.hopT = 0.32 + mr(0.06, 0.24);
+            c.vx = ((tx - c.x) / dd) * 62;
+            c.vy = ((ty - c.y) / dd) * 62;
+            c.face = c.vx < 0 ? -1 : 1;
+          } else {
+            c.vx = 0; c.vy = 0;
+          }
+        } else if (c.air <= 0) {
+          c.vx = 0; c.vy = 0;
+        }
+        still = true;
       }
 
       if (!still) {
@@ -7373,13 +7404,16 @@
   function drawWild(c) {
     const lift = c.lift || 0;
     const wob = Math.sin(c.walk * 15 + c.hx) * 3.2;
+    // a frog's own lift: the spring of a hop, off the ground and back down
+    const hop = c.kind === 'frog' && c.air > 0 && c.airDur > 0
+      ? Math.sin(Math.PI * clamp(1 - c.air / c.airDur, 0, 1)) * 9 : 0;
     ctx.save();
     ctx.translate(c.x, c.y);
     if (lift) {
       ctx.globalAlpha = 1 - lift * 0.7;
       ctx.translate(0, -lift * 30);
     }
-    ctx.fillStyle = 'rgba(30, 45, 40, ' + (0.16 * (1 - lift)).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(30, 45, 40, ' + (0.16 * (1 - lift) * (hop ? 1 - hop / 22 : 1)).toFixed(3) + ')';
     ctx.beginPath(); ctx.ellipse(0, 2, 10, 3.4, 0, 0, TAU); ctx.fill();
     ctx.scale(c.face, 1);
 
@@ -7463,10 +7497,14 @@
       ctx.beginPath(); ctx.arc(7.4, -6.6, 0.8, 0, TAU); ctx.fill();
     } else {
       // frog
+      if (hop) ctx.translate(0, -hop);
+      const kick = hop / 9;
       ctx.fillStyle = '#6f9a54';
+      // the back legs fold up under it on the ground and go long behind it in
+      // the air, which is how a frog gets anywhere
+      ctx.beginPath(); ctx.ellipse(-6 - kick * 4, -2 + kick * 1.4, 3.4 + kick * 3, 2.4, kick * 0.5, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(6 - kick * 3.6, -2 + kick * 1.4, 3.4 + kick * 2.6, 2.4, -kick * 0.5, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.ellipse(0, -5, 8, 5.6, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(-6, -2, 3.4, 2.4, 0, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(6, -2, 3.4, 2.4, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#8fbb69';
       ctx.beginPath(); ctx.arc(-3.4, -9.4, 2.4, 0, TAU); ctx.fill();
       ctx.beginPath(); ctx.arc(3.4, -9.4, 2.4, 0, TAU); ctx.fill();
@@ -13225,7 +13263,8 @@
     let data = null;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return false; }
     if (!data || data.v !== 6 || !data.learned) return false;
-    if (Date.now() - (data.at || 0) > 1000 * 60 * 60 * 24) return false;
+    // A run is kept until its story ends, however long the watcher is away.
+    // Coming back to a fresh island after a day was the same as losing the life.
 
     G.started = true;
     G.startTime = G.time;
