@@ -532,6 +532,7 @@
     dayWeather: [],
     fallDay: 0,
     fallTaken: 0,
+    stormDay: 0,
     wetWood: 0,
     wetT: 0,
     rackFishAt: 0,
@@ -2204,6 +2205,60 @@
     return true;
   }
 
+  // A quiet hour is also when he sets right what the wind got at. He does not
+  // set out for it: the thing he made is standing wrong, and he goes to it. It
+  // is never a recipe, a want, a find or a lesson, and nothing here changes the
+  // choice at the door.
+  function brokenThings() {
+    return G.structures.filter((s) => s.damaged && sameLand(s.x, s.y));
+  }
+
+  function mendBrokenReady() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan || G.onIslet) return false;
+    if (!hasRoof()) return false;
+    if (G.hunger < 45 || G.thirst < 45 || G.cold || G.fear > 0.5) return false;
+    if (G.weather.kind === 'storm') return false;
+    if (nightAmount(G.dayFrac) > 0.50) return false;
+    return brokenThings().length > 0;
+  }
+
+  function mendBroken() {
+    if (!mendBrokenReady()) return false;
+    const p = G.player;
+    const list = brokenThings().slice().sort((a, b) =>
+      dist2(a.x, a.y, p.x, p.y) - dist2(b.x, b.y, p.x, p.y));
+    const s = list[0];
+    say(s.type === 'hut' || s.type === 'shelter'
+      ? 'the roof needs a plank'
+      : 'setting right what the wind moved');
+    goToStructure(s, 'mend');
+    return true;
+  }
+
+  function mendStructure(s) {
+    if (!s || !s.damaged) return;
+    const verb = s.type === 'hut' || s.type === 'shelter' ? 'setting the roof plank back'
+      : s.type === 'windbreak' ? 'standing the windbreak up again'
+        : s.type === 'cairn' ? 'piling the cairn again'
+          : 'setting the bench back on its stones';
+    startAction(s.type === 'cairn' ? 2.6 : 2.2, verb, () => {
+      if (!s.damaged) return;
+      s.damaged = null;
+      s.noticed = 1;
+      burst(s.x, s.y - 10, s.type === 'bench' ? '#c9a875' : s.type === 'cairn' ? '#9aa09a' : '#a6a99e', 12, 60);
+      const line = s.type === 'hut' || s.type === 'shelter' ? 'i set the roof plank back.'
+        : s.type === 'windbreak' ? 'i stood the windbreak up again.'
+          : s.type === 'cairn' ? 'i piled the cairn again.'
+            : 'i set the bench back on its stones.';
+      markDay('mend:' + s.type, 6, line);
+      note('mend-' + s.type, 'Set right.', 'It was down, and now it stands where he put it. Nothing he made is finished: it is only kept.', '', 60, 'set right');
+      think('there. it stands again.');
+      feel('joy', 4, 'set right');
+      refreshJournal();
+      saveRunSoon();
+    });
+  }
+
   // ---------------------------------------------------------------- knowledge
   // He does not understand a thing the first time it happens to him. It has to
   // happen, and happen again, before it settles into something he knows, and
@@ -3401,10 +3456,13 @@
   }
 
   // is there a roof over this spot? For weather only a lean-to or a hut counts.
-  // A hearth keeps the flame out of the rain, but it does not stop the wind.
-  function roofOver(x, y) {
+  // A hearth keeps the flame out of the rain, but it does not stop the wind. A
+  // roof with a plank lifted by the wind does not keep the weather off either;
+  // with `any` it still counts as a roof he can stand under.
+  function roofOver(x, y, any) {
     for (const s of G.structures) {
       if (s.type !== 'shelter' && s.type !== 'hut') continue;
+      if (s.damaged && !any) continue;
       const meta = BUILDS[s.type];
       if (dist2(x, y, s.x, s.y) < meta.r * meta.r) return true;
     }
@@ -3499,7 +3557,7 @@
   function restMind() {
     const p = G.player;
     // stay in: get under the roof first
-    if (!roofOver(p.x, p.y)) {
+    if (!roofOver(p.x, p.y, true)) {
       const shelter = nearestShelter();
       if (shelter) {
         say('back under his roof');
@@ -4008,6 +4066,7 @@
         }
         // and the island is not the same one when the sky clears
         fellTrees();
+        stormDamage();
         if (Math.random() < 0.75) spawnWrack(12);
       }
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
@@ -4087,6 +4146,31 @@
     feel('worry', 6, 'the wind took the trees');
     think('the wind got the trees.');
     note('wind-trees', 'The wind takes the trees.', 'One trunk comes down, and the two beside it. The wood lies where it fell with the leaves still on it, and the gap in the wood is new. What is on the ground is his without an axe; the gap will still be there tomorrow.', '', 60, 'the wind took the trees');
+    saveRunSoon();
+  }
+
+  // A squall also gets at what he built. The wind lays the windbreak flat, tips
+  // the cairn, rolls the bench and lifts a plank from a roof, one thing at most
+  // in a day and not in every squall. A roof with a plank lifted no longer keeps
+  // the weather off what is under it. He sees it when he is near, and he sets it
+  // right in a quiet hour. It is not a want, a recipe, a find or a lesson.
+  const STORM_BREAK = {
+    shelter: 'plank', hut: 'plank', windbreak: 'flat', cairn: 'tipped', bench: 'rolled',
+  };
+  const STORM_WORD = {
+    plank: 'a roof plank lifted', flat: 'the windbreak laid flat',
+    tipped: 'the cairn tipped over', rolled: 'the bench rolled over',
+  };
+
+  function stormDamage() {
+    if (G.stormDay === G.day) return;
+    if (Math.random() > 0.6) return;
+    const fits = G.structures.filter((s) => STORM_BREAK[s.type] && !s.damaged && sameLand(s.x, s.y));
+    if (!fits.length) return;
+    G.stormDay = G.day;
+    const s = fits[Math.floor(Math.random() * fits.length)];
+    s.noticed = 0;
+    s.damaged = STORM_BREAK[s.type];
     saveRunSoon();
   }
 
@@ -5876,6 +5960,9 @@
     // back to the pale stone
     if (mendTools()) return;
 
+    // and when the wind has moved what he made, a quiet hour sets it right
+    if (mendBroken()) return;
+
     // in a quiet hour at home he sets down what he is not carrying for the day
     if (stowStore()) return;
 
@@ -6376,6 +6463,7 @@
     else if (kind === 'sky-rack') clearRack(target);
     else if (kind === 'sky-wood') stowDryWood(target);
     else if (kind === 'sky-fire') bankFire(target);
+    else if (kind === 'mend') mendStructure(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
     else if (kind === 'voyage') voyage();
     else if (kind === 'bar') {
@@ -8130,6 +8218,7 @@
     noticeFinds();
     noticeStory();
     noticeNames();
+    noticeBroken();
     noticeWonders();
     updateOmens(dt);
     updateParticles(dt);
@@ -9711,6 +9800,29 @@
     ctx.translate(s.x, s.y);
     ctx.fillStyle = 'rgba(28, 44, 38, 0.22)';
     ctx.beginPath(); ctx.ellipse(2, 2, 18, 6, 0, 0, TAU); ctx.fill();
+    if (s.damaged) {
+      // tipped by the wind: the stones lie where they rolled, none on another
+      const sc = [
+        [-16, -2, 9.6, 5.6, '#8a908b', 0.4], [2, -4, 9.2, 5.2, '#939992', -0.3],
+        [16, 0, 8.6, 5, '#9aa09a', 0.2], [-4, 2, 8.4, 4.8, '#878d88', -0.6],
+      ];
+      for (let i = 0; i < sc.length; i++) {
+        const q = sc[i];
+        ctx.fillStyle = q[4];
+        ctx.beginPath();
+        ctx.ellipse(q[0], q[1], q[2], q[3], q[5], 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60, 70, 64, 0.45)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(206, 212, 202, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(q[0] - q[2] * 0.18, q[1] - q[3] * 0.32, q[2] * 0.52, q[3] * 0.34, q[5], 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     const st = [
       [-9, -4, 10, 6.2, '#8a908b'], [7, -4, 9.4, 5.8, '#939992'], [-1, -8.4, 8.8, 6, '#9aa09a'],
       [3.4, -13.6, 7.2, 5, '#878d88'], [-2, -18, 5.6, 4.2, '#a1a7a0'], [0.6, -21.8, 3.4, 2.8, '#8f958f'],
@@ -9739,6 +9851,31 @@
     ctx.translate(s.x, s.y);
     ctx.fillStyle = 'rgba(40, 58, 44, 0.18)';
     ctx.beginPath(); ctx.ellipse(0, 3, 40, 10, 0, 0, TAU); ctx.fill();
+    if (s.damaged) {
+      // laid flat: the poles and rails lie on the sand where the wind put them
+      for (let i = 0; i < 6; i++) {
+        const x = -30 + i * 11.5;
+        const y = 6 + Math.sin(s.seed + i * 1.9) * 5;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(0.12 + Math.sin(s.seed * 1.7 + i) * 0.16);
+        ctx.strokeStyle = i % 2 ? '#8f6f4e' : '#a5845c';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(17, 0); ctx.stroke();
+        ctx.strokeStyle = 'rgba(222, 200, 158, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-15, -0.8); ctx.lineTo(16, -0.8); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = '#7d6a4d';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-22, 13); ctx.lineTo(20, 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-18, 17); ctx.lineTo(26, 15); ctx.stroke();
+      ctx.restore();
+      return;
+    }
     // a row of poles driven into the sand, all leaning out of the wind
     const n = 7;
     for (let i = 0; i < n; i++) {
@@ -9779,6 +9916,35 @@
     ctx.translate(s.x, s.y);
     ctx.fillStyle = 'rgba(28, 44, 38, 0.2)';
     ctx.beginPath(); ctx.ellipse(2, 3, 27, 8, 0, 0, TAU); ctx.fill();
+    if (s.damaged) {
+      // rolled off its stones: the stones lie apart and the plank rests on the
+      // sand at an angle
+      for (const q of [[-19, 2, -0.4], [15, 5, 0.5]]) {
+        ctx.save();
+        ctx.translate(q[0], q[1]);
+        ctx.rotate(q[2]);
+        ctx.fillStyle = '#8b938b';
+        ctx.beginPath(); ctx.roundRect(-6, -5, 12, 10, 3); ctx.fill();
+        ctx.strokeStyle = 'rgba(60, 70, 64, 0.45)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(1, 1);
+      ctx.rotate(0.2);
+      ctx.fillStyle = '#c9a875';
+      ctx.beginPath(); ctx.roundRect(-23, -4, 46, 7.5, 2.4); ctx.fill();
+      ctx.strokeStyle = 'rgba(118, 86, 54, 0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(238, 224, 190, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-19, -2.4); ctx.lineTo(17, -2.4); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
     // two low stones holding a plank
     for (const x of [-14, 13]) {
       ctx.fillStyle = '#8b938b';
@@ -9942,6 +10108,26 @@
     ctx.lineTo(-w + 4, -h + 2);
     ctx.closePath();
     ctx.fill();
+
+    if (s.damaged) {
+      // a plank lifted from the roof: a dark gap and a pale board standing up
+      ctx.fillStyle = 'rgba(40, 32, 22, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(-18, -h + 2);
+      ctx.lineTo(-9, -h - 23);
+      ctx.lineTo(0, -h + 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.save();
+      ctx.translate(-12, -h - 10);
+      ctx.rotate(-0.5);
+      ctx.fillStyle = '#8b6a3e';
+      ctx.beginPath(); ctx.roundRect(-3, -22, 7, 30, 1.6); ctx.fill();
+      ctx.strokeStyle = 'rgba(60, 44, 26, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.fillStyle = '#5f4128';
     ctx.beginPath(); ctx.roundRect(-11, -24, 22, 24, 3); ctx.fill();
@@ -11642,6 +11828,26 @@
       ctx.stroke();
     }
 
+    if (s.damaged) {
+      // a thatch panel lifted: a dark gap and the bundle lying askew
+      ctx.fillStyle = 'rgba(40, 32, 22, 0.66)';
+      ctx.beginPath();
+      ctx.moveTo(8, -50);
+      ctx.lineTo(30, -32);
+      ctx.lineTo(16, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.save();
+      ctx.translate(22, -38);
+      ctx.rotate(0.55);
+      ctx.fillStyle = '#c2a366';
+      ctx.beginPath(); ctx.roundRect(-5, -22, 11, 26, 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(140, 112, 64, 0.6)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // dark doorway
     ctx.fillStyle = 'rgba(38, 52, 42, 0.55)';
     ctx.beginPath();
@@ -12538,6 +12744,7 @@
         const sg = saplingStage(buildAt('sapling'));
         label = sg === 'tree' ? 'a young tree' : sg === 'sprout' ? 'a young shoot' : 'a seed in the ground';
       }
+      if (G.structures.some((s) => s.type === type && s.damaged)) label += ' · down';
       homes.push('<span class="homechip">' + esc(label) + '</span>');
     }
     if (!homes.length) homes.push('<span class="homechip dim">only what he can carry</span>');
@@ -12815,6 +13022,26 @@
       if (mono && (G.monoAwed || G.learned.has('monolith')) && dist2(p.x, p.y, mono.x, mono.y) < 380 * 380) {
         giveName('stone', NAME_POOLS.stone, mono.x, mono.y - 30);
       }
+    }
+  }
+
+  // He sees what the wind did to his things when he comes near them. One line,
+  // said to himself. Nothing is learned, and nothing is planned here.
+  function noticeBroken() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.asleep) return;
+    const p = G.player;
+    for (const s of G.structures) {
+      if (!s.damaged || s.noticed) continue;
+      if (dist2(p.x, p.y, s.x, s.y) > 170 * 170) continue;
+      s.noticed = 1;
+      const what = STORM_WORD[s.damaged] || 'what the wind did';
+      think(s.type === 'bench' ? 'the wind got the bench.'
+        : s.type === 'windbreak' ? 'the wind laid it flat.'
+          : s.type === 'cairn' ? 'the wind tipped it over.'
+            : 'a plank is loose on the roof.');
+      note('storm-' + s.damaged, 'The wind got to it.',
+        'He finds ' + what + '. The squall came over the island and found what he had made. He will set it right when the day is quiet.',
+        '', 90, 'the wind got to it');
     }
   }
 
@@ -13496,6 +13723,7 @@
           water: typeof s.water === 'number' ? s.water : undefined,
           grit: Math.round((s.grit || 0) * 100),
           age: s.type === 'sapling' ? Math.round(s.age || 0) : undefined,
+          damaged: s.damaged || undefined,
         })),
         plots: G.plots.map((pl) => ({
           x: pl.x, y: pl.y, growth: pl.growth, water: pl.water, ripe: pl.ripe,
@@ -13653,6 +13881,7 @@
       water: typeof s.water === 'number' ? s.water : (s.type === 'well' ? 0.55 : undefined),
       grit: (s.grit || 0) / 100,
       age: s.type === 'sapling' ? (s.age || 0) : 0,
+      damaged: s.damaged || null,
     }));
     G.plots = (data.plots || []).map((pl) => ({
       x: pl.x, y: pl.y, growth: pl.growth || 0,
@@ -13850,6 +14079,7 @@
     G.wrack = [];
     G.fallDay = 0;
     G.fallTaken = 0;
+    G.stormDay = 0;
     G.sick = 0;
     G.sickSaid = 0;
     G.fishWary = false;

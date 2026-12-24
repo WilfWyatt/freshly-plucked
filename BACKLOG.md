@@ -2,6 +2,41 @@
 
 ## Done in this pass
 
+- **A storm touches what he built, and he mends it.** A squall felled trees and
+  left his bench, windbreak, cairn and roof standing through anything. Now the
+  wind gets at those too: it lays the windbreak flat, tips the cairn, rolls the
+  bench off its stones, or lifts a plank from a lean-to or a hut. One thing at
+  most in a day, and not in every squall, drawn in the world where it lies: the
+  stones scattered, the poles and rails flat on the sand, the plank on the
+  ground beside its stones, a dark gap and a pale board or thatch bundle sticking
+  up on the roof. A roof with a plank lifted no longer keeps the weather off
+  what is under it: an open fire there burns faster in rain and is closed down
+  before a squall, and the rain is heard on him again instead of on the roof. He
+  sees what the wind did when he comes within a few steps of it, and says one
+  line to himself. In a quiet hour, with daylight left and his belly and water
+  answered, he walks to the nearest thing that is down and sets it right: the
+  plank back, the windbreak up, the cairn piled again, or the bench back on its
+  stones. Nothing here is a recipe, a plan goal, a find or a lesson, and it
+  changes nothing at the door. The down state goes into the save with the run,
+  an older save opens with nothing down, the journal shows a built thing that is
+  down, and a new run starts with nothing down.
+  Measured in the debug build. A squall in the weather put exactly one thing
+  down (the bench, rolled), and a second squall call the same day put nothing
+  else down. A lean-to with a lifted plank no longer counted as a roof for the
+  weather but still counted as a roof he can stand under. Beside the down cairn
+  he thought "the wind tipped it over." and the notice was shown once. In a
+  quiet hour he set out to mend the cairn, and 7.7 s of game time later the
+  cairn and the lifted roof plank were both set right; the roof counted again
+  and the day kept both mends. Saving and loading kept a tipped cairn. All five
+  kinds drew without an error, and the journal chips read "hut · down", "cairn ·
+  down", "windbreak · down" and "bench · down" until they were mended. Damage
+  left the unfinished list and the count of understandings the same. In 12 fast
+  unforced runs every run ended itself, on day 4 to 17, with no errors: 4
+  squalls put a thing down and 4 things were set right, all in quiet hours. The
+  longest life, 17 days, had 4 squalls, 3 things down and all 3 set right; it
+  ended with nothing left down. The other runs had few or no squalls, or no
+  built things yet when one came.
+
 - **Once he can read the sky, he works by it.** A man who knew that cloud
   comes first, then wind, then rain, still only used it to run for a roof. Now
   a grey spell that has gone on a while sends him round to put things away, in
@@ -1013,40 +1048,35 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **A storm touches what he built, and he mends it.** (large) A squall fells
-   trees already, but his bench, windbreak, cairn and roof stand through
-   anything. Let the wind lay the windbreak flat, lift a roof plank, tip the
-   cairn or roll the bench, and let him see it and set it right in a quiet hour.
-   The place becomes something to keep, not only something to leave.
-2. **A save that fails says so.** (small) Every write is wrapped in an empty
+1. **A save that fails says so.** (small) Every write is wrapped in an empty
    catch, so a full store or a private window loses a long life in silence. Say
    one plain line to the watcher and try again, so a run is not lost without a
    word.
-3. **He banks the fire for the night.** (small) The night pass burns the fire
+2. **He banks the fire for the night.** (small) The night pass burns the fire
    down to grey ash and he wakes to nothing. Let him draw the coals together
    under ash before he sleeps, and wake to a warm hearth and a ready flame; a
    man who did not bank it wakes cold and learns it once.
-4. **Part of the night sky is his.** (medium) The stars follow the hour and
+3. **Part of the night sky is his.** (medium) The stars follow the hour and
    nobody owns them. Once he sits up often, let him give one shape in the sky a
    name of his own, drawn like his place names, and say it on a clear night. It
    is never explained, never a lesson and never a goal.
-5. **The year's turn reaches the wild lives.** (small-medium) Frogs should leave
+4. **The year's turn reaches the wild lives.** (small-medium) Frogs should leave
    the pool in the dry and come back with the wet, gulls go inland before a
    squall, hares thin out in the heat. Cheap, and the island moves without him.
-6. **A wet man dries himself.** (small-medium) Rain soaks him and nothing dries
+5. **A wet man dries himself.** (small-medium) Rain soaks him and nothing dries
    him but time. Under his own roof or at a fire, let him wring out and hang his
    outer layer, and let a dry man warm and work better than a soaked one.
-7. **His cuts count the years, not only the days.** (small) The cuts grow in
+6. **His cuts count the years, not only the days.** (small) The cuts grow in
    fives on the door frame, but the year turning leaves no mark. A longer life
    should show a second ring of cuts, so the turn of the year lands in his own
    hand.
-8. **The island sounds like its season.** (small) Crickets in the dry, frogs and
+7. **The island sounds like its season.** (small) Crickets in the dry, frogs and
    rain in the wet, birds in the green, mixed under the wind and the sea. No
    words, no lesson.
-9. **The ending shows the ground he kept.** (medium) The card lists what stands;
+8. **The ending shows the ground he kept.** (medium) The card lists what stands;
    let it draw a small plan of his own ground — the fire, the roof, the beds,
    the bench, the tree — in the same hand as his map, so the last thing he sees
    is the place as he left it.
-10. **The crab moults.** (small) Once, after a while with him, it leaves a whole
-    empty shell by the hearth. Nothing is said, nothing is learned, and it stays
-    in the save.
+9. **The crab moults.** (small) Once, after a while with him, it leaves a whole
+   empty shell by the hearth. Nothing is said, nothing is learned, and it stays
+   in the save.
