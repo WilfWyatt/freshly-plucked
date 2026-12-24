@@ -965,4 +965,45 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-The ranked list is empty.
+1. **The weather he can read is weather he works by.** (medium) Reading the
+   sky only sends him in under a roof. A man who can read it should work by it:
+   a grey sky or a falling glass sends him to bring the fish off the rack, put
+   the dry wood under cover, close the fire down and hold off the crossing. Not
+   a plan, not a find: the same understanding, used.
+2. **A storm touches what he built, and he mends it.** (large) A squall fells
+   trees already, but his bench, windbreak, cairn and roof stand through
+   anything. Let the wind lay the windbreak flat, lift a roof plank, tip the
+   cairn or roll the bench, and let him see it and set it right in a quiet hour.
+   The place becomes something to keep, not only something to leave.
+3. **A save that fails says so.** (small) Every write is wrapped in an empty
+   catch, so a full store or a private window loses a long life in silence. Say
+   one plain line to the watcher and try again, so a run is not lost without a
+   word.
+4. **He banks the fire for the night.** (small) The night pass burns the fire
+   down to grey ash and he wakes to nothing. Let him draw the coals together
+   under ash before he sleeps, and wake to a warm hearth and a ready flame; a
+   man who did not bank it wakes cold and learns it once.
+5. **Part of the night sky is his.** (medium) The stars follow the hour and
+   nobody owns them. Once he sits up often, let him give one shape in the sky a
+   name of his own, drawn like his place names, and say it on a clear night. It
+   is never explained, never a lesson and never a goal.
+6. **The year's turn reaches the wild lives.** (small-medium) Frogs should leave
+   the pool in the dry and come back with the wet, gulls go inland before a
+   squall, hares thin out in the heat. Cheap, and the island moves without him.
+7. **A wet man dries himself.** (small-medium) Rain soaks him and nothing dries
+   him but time. Under his own roof or at a fire, let him wring out and hang his
+   outer layer, and let a dry man warm and work better than a soaked one.
+8. **His cuts count the years, not only the days.** (small) The cuts grow in
+   fives on the door frame, but the year turning leaves no mark. A longer life
+   should show a second ring of cuts, so the turn of the year lands in his own
+   hand.
+9. **The island sounds like its season.** (small) Crickets in the dry, frogs and
+   rain in the wet, birds in the green, mixed under the wind and the sea. No
+   words, no lesson.
+10. **The ending shows the ground he kept.** (medium) The card lists what stands;
+    let it draw a small plan of his own ground — the fire, the roof, the beds,
+    the bench, the tree — in the same hand as his map, so the last thing he sees
+    is the place as he left it.
+11. **The crab moults.** (small) Once, after a while with him, it leaves a whole
+    empty shell by the hearth. Nothing is said, nothing is learned, and it stays
+    in the save.
