@@ -535,6 +535,7 @@
     wetWood: 0,
     wetT: 0,
     rackFishAt: 0,
+    rackFor: 0,
     wrack: [],
     thought: null,
     thoughtCd: 0,
@@ -5802,6 +5803,11 @@
 
     let food = anyFood();
 
+    // a rack in his own yard is for keeping fish, not for eating today. It has
+    // the first word on a raw fish in his hand: one he is not hungry enough to
+    // eat now goes up to dry, and a fish he went out to catch for it goes up
+    // even if he got hungry on the way.
+    if (rackAsk()) return;
     if (G.hunger < 70 && heldNow('fish') > 0 && fire) {
       const hearth = buildAt('hearth');
       if (hearth && heldNow('veg') > 0) { say('there is a stew in this'); return goToStructure(hearth, 'structure'); }
@@ -5818,8 +5824,6 @@
       say('grain, and an oven');
       return goToStructure(buildAt('oven'), 'structure');
     }
-    // a rack in his own yard is for keeping fish, not for eating today
-    if (rackAsk()) return;
     if (G.hunger < 48 && !food) {
       // raw fish is not food to a wary belly. He fishes only when he will eat
       // what he catches, and otherwise looks for something wild he will eat.
@@ -6160,11 +6164,11 @@
     if (G.skySpell !== spell) { G.skySpell = spell; G.skyDone = {}; }
     const done = G.skyDone || (G.skyDone = {});
     const p = G.player;
-    // the fish on the rack
+    // the fish on the rack. It is in his own yard, often right beside the chest
+    // he is walking to, so there is no distance to keep him from it.
     if (!done.rack) {
       const rack = buildAt('rack');
-      if (rack && (rack.dried || 0) > 0 && sameLand(rack.x, rack.y) &&
-          dist2(rack.x, rack.y, p.x, p.y) > 70 * 70 && makeRoom('dried')) {
+      if (rack && (rack.dried || 0) > 0 && sameLand(rack.x, rack.y) && makeRoom('dried')) {
         done.rack = 1;
         say('the fish off the rack before the rain');
         goToStructure(rack, 'sky-rack');
@@ -6241,15 +6245,18 @@
   }
 
   // A rack in his own yard is for keeping fish, not for eating today. What has
-  // dried comes in; a fish beyond today's supper goes up; and with the rack
-  // half empty and the day's eating answered, he fishes one to hang.
+  // dried stays on it: it comes in only when he is hungry and has nothing else
+  // to eat, so most of the time it is the grey sky that brings it in. A fish
+  // he is not hungry enough to eat goes up while there is room on the rack, and
+  // with the rack short and the day's eating answered, he fishes one to hang.
   function rackAsk() {
     if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan || G.onIslet || G.cold) return false;
     if (nightAmount(G.dayFrac) > 0.55) return false;
     const rack = buildAt('rack');
     if (!rack || !sameLand(rack.x, rack.y)) return false;
-    // what has dried comes in when he is hungry for it, and his hands have room
-    if ((rack.dried || 0) > 0 && (G.inv.fish || 0) <= 0 && G.hunger < 70) {
+    // what has dried waits on the rack until he needs it: hungry, with nothing
+    // else in his hands to eat
+    if ((rack.dried || 0) > 0 && G.hunger < 48 && !anyFood()) {
       if (!makeRoom('dried')) return false;
       say('the fish on the rack is dry');
       goToStructure(rack, 'rack');
@@ -6257,18 +6264,27 @@
     }
     if (rainSoon()) return false;
     if (G.weather.kind === 'rain' || G.weather.kind === 'storm') return false;
-    if (G.hunger < 70 || (rack.drying || 0) >= 2) return false;
-    // a raw fish in hand goes up on it
+    // three fish is a kept larder, not a heap: no more go on the rack
+    if ((rack.dried || 0) + (rack.drying || 0) >= 3) return false;
+    // a raw fish in hand goes up on it: one he does not need for today's
+    // supper, or one he just went out and caught for the rack
     if ((G.inv.fish || 0) > 0) {
+      if (G.hunger < 60 && !(G.time < (G.rackFor || 0))) return false;
+      G.rackFor = 0;
       say('hanging a fish to keep');
       goToStructure(rack, 'rack');
       return true;
     }
+    // with the day's eating answered and the rack short, he fishes one to hang.
+    // He remembers what the errand was for, so a long walk does not turn the
+    // fish into his supper on the way back.
+    if (G.hunger < 60) return false;
     if (G.time < (G.rackFishAt || 0)) return false;
     if ((G.tools.spear || 0) <= 0 && (G.tools.rod || 0) <= 0) return false;
-    const spot = nearestNodeOfType('fish', 1600);
+    const spot = nearestNodeOfType('fish', 5000);
     if (!spot) return false;
     G.rackFishAt = G.time + 300;
+    G.rackFor = G.time + 240;
     say('fishing for the rack');
     goToNode(spot);
     return true;
@@ -6356,6 +6372,7 @@
     else if (kind === 'structure') interactStructure(target);
     else if (kind === 'plot') interactPlot(target);
     else if (kind === 'store') stowAt(target);
+    else if (kind === 'rack') interactRack(target);
     else if (kind === 'sky-rack') clearRack(target);
     else if (kind === 'sky-wood') stowDryWood(target);
     else if (kind === 'sky-fire') bankFire(target);
@@ -13823,6 +13840,7 @@
     G.wetWood = 0;
     G.wetT = 0;
     G.rackFishAt = 0;
+    G.rackFor = 0;
     G.puddles = [];
     G.puddleAt = 0;
     G.wildMarks = [];

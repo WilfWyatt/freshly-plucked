@@ -19,20 +19,36 @@
   and the open one with nothing), takes no wood to wake, and is opened again
   when the sky has cleared, or when he is cold or wants to cook. The chest's
   wood is dry: he takes it out for the fire when his hands are empty, and he
-  counts it when he is short. And the rack is used at last: with the day's
-  eating answered and the rack half empty, he fishes one to hang; a fish that
-  has dried comes in when he is hungry for it.
+  counts it when he is short. And the rack is used at last. The walk to it
+  never finished before (there was no case for it on arrival), and it no
+  longer skips a rack he is standing beside; a fish he is not hungry enough to
+  eat goes up while there is room on it, and with the day's eating answered
+  and fewer than three fish on the rack he fishes one to hang, and remembers
+  the errand, so a long walk does not turn the fish into his supper on the way
+  back. What has dried waits on the rack until he needs it: it comes into his
+  hands only when he is hungry and has nothing else to eat, so most of the
+  time it is the grey sky that brings it in.
   Measured in the debug build. In a set-up with a rack of dried fish, a chest
   and an open fire under a grey sky, one round took 9 s of game time: the fish
   was in his hands, two sticks and two logs were in the chest with one log
   kept, and the fire was closed with 114 fuel. Then the rain came and the fire
   stayed closed. In rain, wood he carried was soaked in 10 s, a rack of dried
   fish went from two to none, and fish already drying waited the rain out.
-  Saving and loading kept the wet wood and the closed fire. In 22 unforced runs
-  every run ended itself, on day 3 to 27, with no errors; the longest, a home
-  lean that learned the sky on day 2, did 20 rounds before it ended: 11 stows
-  of wood and 9 closures of the fire, and the fire came back up each time the
-  sky cleared.
+  Saving and loading kept the wet wood and the closed fire. With three dried
+  fish on the rack, hunger 60 left them there; with nothing else in his hands
+  and hunger 47 he walked to the rack and took all three, ate one and kept
+  two; with berries in his hands he left them alone. Under a grey sky with the
+  sky understood, hunger 85 and two dried fish waiting, he set out at once,
+  and 18 steps of the walk later the fish were in his hands and the rack was
+  empty. With three fish on the rack he did not set out for a fourth; with two
+  on it he set out to fish one more, and a fish caught for the rack went up
+  even after hunger fell to 50 on the way home. In 24 fast unforced runs every
+  run ended itself, on day 4 to 27, with no errors: a rack was built in 9 runs
+  and 23 fish were hung on one, and the grey sky sent him on 10 rounds (7 for
+  the dry wood and 3 for the fish). The sky brought dried fish in on 2 of
+  those runs; the longest, a home life of 19 days, hung 8 fish, took 2 off the
+  rack when it was hungry with nothing else to eat, had 2 brought in by the
+  sky before rain, and lost 2 to rain it did not see coming.
 
 - **A run is kept until its story ends.** A save older than a day was thrown
   away when it loaded, so a watcher who came back later lost the whole life and
