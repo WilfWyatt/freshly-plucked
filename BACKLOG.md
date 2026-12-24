@@ -2,6 +2,38 @@
 
 ## Done in this pass
 
+- **Once he can read the sky, he works by it.** A man who knew that cloud
+  comes first, then wind, then rain, still only used it to run for a roof. Now
+  a grey spell that has gone on a while sends him round to put things away, in
+  one round for each grey spell, each thing only once: the dried fish comes off
+  the rack into his hands, the dry wood he is not burning today goes into the
+  chest (one piece stays in his hand), and the fire he left in the open is
+  closed down: the coals drawn together and covered in ash, no flame for the
+  weather to find. Nothing here is a plan, a find or a lesson.
+  The weather bites now, and that is why the round is worth doing. Rain gets
+  into the wood he carries after a few seconds in it, and a wet stick gives
+  43 where a dry one gives 95. Rain on an open rack spoils the dried fish left
+  on it, and nothing dries on the rack while it rains. An open fire in rain
+  eats its wood near twice as fast; a squall still takes it outright. A fire
+  closed down under ash keeps every bit of its fuel (a squall left one with 90
+  and the open one with nothing), takes no wood to wake, and is opened again
+  when the sky has cleared, or when he is cold or wants to cook. The chest's
+  wood is dry: he takes it out for the fire when his hands are empty, and he
+  counts it when he is short. And the rack is used at last: with the day's
+  eating answered and the rack half empty, he fishes one to hang; a fish that
+  has dried comes in when he is hungry for it.
+  Measured in the debug build. In a set-up with a rack of dried fish, a chest
+  and an open fire under a grey sky, one round took 9 s of game time: the fish
+  was in his hands, two sticks and two logs were in the chest with one log
+  kept, and the fire was closed with 114 fuel. Then the rain came and the fire
+  stayed closed. In rain, wood he carried was soaked in 10 s, a rack of dried
+  fish went from two to none, and fish already drying waited the rain out.
+  Saving and loading kept the wet wood and the closed fire. In 22 unforced runs
+  every run ended itself, on day 3 to 27, with no errors; the longest, a home
+  lean that learned the sky on day 2, did 20 rounds before it ended: 11 stows
+  of wood and 9 closures of the fire, and the fire came back up each time the
+  sky cleared.
+
 - **A run is kept until its story ends.** A save older than a day was thrown
   away when it loaded, so a watcher who came back later lost the whole life and
   woke on a fresh island. The age test is gone: the island, the man and
@@ -965,45 +997,40 @@
 Ranked by how much more alive the island feels, and how much more of it is his.
 Small means a short job; large means a new system.
 
-1. **The weather he can read is weather he works by.** (medium) Reading the
-   sky only sends him in under a roof. A man who can read it should work by it:
-   a grey sky or a falling glass sends him to bring the fish off the rack, put
-   the dry wood under cover, close the fire down and hold off the crossing. Not
-   a plan, not a find: the same understanding, used.
-2. **A storm touches what he built, and he mends it.** (large) A squall fells
+1. **A storm touches what he built, and he mends it.** (large) A squall fells
    trees already, but his bench, windbreak, cairn and roof stand through
    anything. Let the wind lay the windbreak flat, lift a roof plank, tip the
    cairn or roll the bench, and let him see it and set it right in a quiet hour.
    The place becomes something to keep, not only something to leave.
-3. **A save that fails says so.** (small) Every write is wrapped in an empty
+2. **A save that fails says so.** (small) Every write is wrapped in an empty
    catch, so a full store or a private window loses a long life in silence. Say
    one plain line to the watcher and try again, so a run is not lost without a
    word.
-4. **He banks the fire for the night.** (small) The night pass burns the fire
+3. **He banks the fire for the night.** (small) The night pass burns the fire
    down to grey ash and he wakes to nothing. Let him draw the coals together
    under ash before he sleeps, and wake to a warm hearth and a ready flame; a
    man who did not bank it wakes cold and learns it once.
-5. **Part of the night sky is his.** (medium) The stars follow the hour and
+4. **Part of the night sky is his.** (medium) The stars follow the hour and
    nobody owns them. Once he sits up often, let him give one shape in the sky a
    name of his own, drawn like his place names, and say it on a clear night. It
    is never explained, never a lesson and never a goal.
-6. **The year's turn reaches the wild lives.** (small-medium) Frogs should leave
+5. **The year's turn reaches the wild lives.** (small-medium) Frogs should leave
    the pool in the dry and come back with the wet, gulls go inland before a
    squall, hares thin out in the heat. Cheap, and the island moves without him.
-7. **A wet man dries himself.** (small-medium) Rain soaks him and nothing dries
+6. **A wet man dries himself.** (small-medium) Rain soaks him and nothing dries
    him but time. Under his own roof or at a fire, let him wring out and hang his
    outer layer, and let a dry man warm and work better than a soaked one.
-8. **His cuts count the years, not only the days.** (small) The cuts grow in
+7. **His cuts count the years, not only the days.** (small) The cuts grow in
    fives on the door frame, but the year turning leaves no mark. A longer life
    should show a second ring of cuts, so the turn of the year lands in his own
    hand.
-9. **The island sounds like its season.** (small) Crickets in the dry, frogs and
+8. **The island sounds like its season.** (small) Crickets in the dry, frogs and
    rain in the wet, birds in the green, mixed under the wind and the sea. No
    words, no lesson.
-10. **The ending shows the ground he kept.** (medium) The card lists what stands;
-    let it draw a small plan of his own ground — the fire, the roof, the beds,
-    the bench, the tree — in the same hand as his map, so the last thing he sees
-    is the place as he left it.
-11. **The crab moults.** (small) Once, after a while with him, it leaves a whole
+9. **The ending shows the ground he kept.** (medium) The card lists what stands;
+   let it draw a small plan of his own ground — the fire, the roof, the beds,
+   the bench, the tree — in the same hand as his map, so the last thing he sees
+   is the place as he left it.
+10. **The crab moults.** (small) Once, after a while with him, it leaves a whole
     empty shell by the hearth. Nothing is said, nothing is learned, and it stays
     in the save.

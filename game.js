@@ -532,6 +532,9 @@
     dayWeather: [],
     fallDay: 0,
     fallTaken: 0,
+    wetWood: 0,
+    wetT: 0,
+    rackFishAt: 0,
     wrack: [],
     thought: null,
     thoughtCd: 0,
@@ -1839,6 +1842,7 @@
   function takeItem(key, n) {
     n = n || 1;
     G.inv[key] = Math.max(0, (G.inv[key] || 0) - n);
+    if (key === 'log' || key === 'stick') clampWet();
     refreshPockets();
     refreshCraft();
   }
@@ -1895,6 +1899,7 @@
     const drop = held[0];
     const name = (ITEMS[drop] || {}).name || drop;
     G.inv[drop] = 0;
+    if (drop === 'log' || drop === 'stick') clampWet();
     refreshPockets();
     note('put-down', 'He sets something down.',
       'His hands are only so big. The ' + name + ' stays where he leaves it, and he can pick it up again.', '', 55, 'sets down the ' + name);
@@ -2063,6 +2068,7 @@
         total += n;
       }
       if (!total) return;
+      clampWet();
       refreshPockets();
       refreshCraft();
       refreshJournal();
@@ -3502,7 +3508,7 @@
     }
     // feed the fire when it runs low
     const fire = restFire();
-    if (fire && wood() > 0 && fire.fuel < REST_FIRE_LOW) {
+    if (fire && woodAt() > 0 && fire.fuel < REST_FIRE_LOW) {
       say('feeding the fire');
       goToFire(fire, 'feed');
       return;
@@ -3690,7 +3696,7 @@
         takeFromStore({ fish: 1 });
         takeItem('fish', 1);
         r.drying = (r.drying || 0) + 1;
-        r.readyAt = G.time + 26;
+        if (!r.readyAt) r.readyAt = G.time + 26;
         learn('preserve');
         note('rack-fish', 'On the rack.', 'Smoke and wind will do the rest. Food that waits is a different kind of wealth.', '', 9);
       });
@@ -3725,12 +3731,10 @@
 
   function interactHearth(f) {
     if (f.fuel <= 0) {
-      if (wood() > 0) {
+      if (woodAt() > 0) {
         sfx.work('flint');
         startAction(0.7, 'lighting the hearth', () => {
-          takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
-          f.fuel = 140;
-          burst(f.x, f.y - 10, '#f2a65a', 12, 60);
+          burnWood(f, 140);
         });
       }
       return;
@@ -3748,7 +3752,7 @@
       });
     } else if ((G.inv.fish || 0) > 0) {
       interactFire(f);
-    } else if (wood() > 0) {
+    } else if (woodAt() > 0) {
       feedFire(f);
     } else {
       note('hearth-idle', 'The hearth crackles.', 'He sits close enough to feel it on his face.', '', 10);
@@ -3847,6 +3851,11 @@
         continue;
       }
       if (s.type !== 'rack') continue;
+      // nothing dries in the rain: the fish on the rack waits it out
+      if (s.drying > 0 && (G.weather.kind === 'rain' || G.weather.kind === 'storm')) {
+        s.readyAt = (s.readyAt || G.time) + dt;
+        continue;
+      }
       if (s.drying > 0 && G.time >= (s.readyAt || 0)) {
         s.drying -= 1;
         s.dried = (s.dried || 0) + 1;
@@ -3958,6 +3967,12 @@
       // the sky has forgotten about it
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm')) {
         spawnPuddles(w.kind === 'storm' ? 10 : 7, 900);
+        // rain on an open rack: fish he left out to dry are spoiled by it
+        for (const s of G.structures) {
+          if (s.type !== 'rack' || !(s.dried > 0)) continue;
+          s.dried = 0;
+          note('rack-rain', 'The rain on the rack.', 'It came off the grey sky onto the fish he had left out to dry. What was nearly kept is only wet again.', '', 120, 'the rain got the fish');
+        }
       }
       // the sky is a thing he can learn to read, and get wrong on the way
       if (w.kind !== was && (w.kind === 'rain' || w.kind === 'storm') &&
@@ -4590,13 +4605,20 @@
 
   function interactFire(f) {
     if (f.fuel <= 0) {
+      // a fire closed down under ash is opened first, and costs no wood
+      if ((f.banked || 0) > 0) {
+        startAction(0.8, 'opening the fire up', () => {
+          openFire(f);
+          burst(f.x, f.y - 10, '#f2a65a', 12, 60);
+          note('fire-open', 'The fire comes up.', 'He wakes the coals from under the ash, and they take again.', 'the fire is open again', 30);
+        });
+        return;
+      }
       // the ashes are still his fire. A stick puts it back.
-      if (wood() > 0) {
+      if (woodAt() > 0) {
         sfx.work('flint');
         startAction(0.7, 'lighting the fire again', () => {
-          takeItem((G.inv.log || 0) > 0 ? 'log' : 'stick', 1);
-          f.fuel = Math.min(f.maxFuel, f.fuel + 140);
-          burst(f.x, f.y - 10, '#f2a65a', 12, 60);
+          burnWood(f, 140);
           fireKept();
           explainOnce('relight', 'The fire comes back.', 'The ashes were still there, and a stick was enough. He did not need a second fire. He needed to keep the one he had.', 'the old fire');
         });
@@ -4802,7 +4824,9 @@
     if (k === 'storm') bits.push('A squall is still going.');
     else if (k === 'rain') bits.push('Rain is falling.');
     const fire = G.fires.find((q) => !q.beacon && dist2(q.x, q.y, G.player.x, G.player.y) < 600 * 600);
-    if (fire) bits.push(fire.fuel > 0 ? 'The fire is still going.' : 'There is grey ash where the fire was.');
+    if (fire) bits.push(fire.fuel > 0 ? 'The fire is still going.'
+      : (fire.banked || 0) > 0 ? 'The coals are still under the ash.'
+        : 'There is grey ash where the fire was.');
     return bits.length ? ' ' + bits.join(' ') : '';
   }
 
@@ -5294,6 +5318,10 @@
   }
 
   const wood = () => (G.inv.log || 0) + (G.inv.stick || 0);
+  // the wood he can count on to burn: in his hands, and at home the chest too
+  const woodAt = () => heldNow('log') + heldNow('stick');
+  // what rain put in the wood he carries is never more than the wood he has
+  function clampWet() { if ((G.wetWood || 0) > 0) G.wetWood = Math.min(G.wetWood, wood()); }
 
   // how much grain is worth carrying. Bread takes three. Past that it is only
   // weight in his hands, and grain left standing keeps better than grain
@@ -5749,8 +5777,8 @@
     // back to the one he has instead of starting another somewhere else.
     if (!fire) {
       const ash = nearestDeadFire();
-      if (ash && wood() > 0 && ((G.inv.fish || 0) > 0 || G.cold)) {
-        say('the fire went out');
+      if (ash && ((ash.banked || 0) > 0 || woodAt() > 0) && ((G.inv.fish || 0) > 0 || G.cold)) {
+        say((ash.banked || 0) > 0 ? 'the coals are still there' : 'the fire went out');
         return goToFire(ash, 'feed');
       }
     }
@@ -5790,6 +5818,8 @@
       say('grain, and an oven');
       return goToStructure(buildAt('oven'), 'structure');
     }
+    // a rack in his own yard is for keeping fish, not for eating today
+    if (rackAsk()) return;
     if (G.hunger < 48 && !food) {
       // raw fish is not food to a wary belly. He fishes only when he will eat
       // what he catches, and otherwise looks for something wild he will eat.
@@ -5860,7 +5890,7 @@
       // and having got there he stays a while. A frightened man does not run out
       // into the dark again the moment he has stopped running.
       if (night && light) {
-        if (light.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(light, 'feed'); }
+        if (light.fuel < 120 && woodAt() > 0) { say('keeping the fire up'); return goToFire(light, 'feed'); }
         say(pickOne(['sitting close to the fire', 'watching the dark from the fire side']));
         G.autoPause = mr(3, 5.5);
         return;
@@ -5870,7 +5900,7 @@
     // he has come back cold and stays until he is warm through. Going straight
     // back out is how a night turns into a treadmill.
     if (night && G.time < (G.warmUntil || 0)) {
-      if (fire && fire.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
+      if (fire && fire.fuel < 120 && woodAt() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
       say(pickOne(['warming his hands', 'hunched close to the fire', 'getting the cold out of him']));
       G.autoPause = mr(3.5, 6);
       return;
@@ -5881,7 +5911,7 @@
       if (fire) {
         const warm = dist2(fire.x, fire.y, p.x, p.y) < 200 * 200;
         if (!warm) { say('cold — back to the fire'); return goToFire(fire); }
-        if (fire.fuel < 85 && wood() > 0) { say('keeping the fire alive'); return goToFire(fire, 'feed'); }
+        if (fire.fuel < 85 && woodAt() > 0) { say('keeping the fire alive'); return goToFire(fire, 'feed'); }
         if (G.spirit < 92) { say('warm enough to sleep by the fire'); return sleep(); }
         say('warming his hands');
         G.autoPause = 2.4;
@@ -5891,7 +5921,7 @@
       if (shelter) { say('somewhere out of the wind'); return goToShelter(shelter); }
       // the fire he had is not gone, only out. He walks to the ashes.
       const dead = nearestDeadFire();
-      if (dead && wood() > 0) { say('back to the fire, and wood into it'); return goToFire(dead, 'feed'); }
+      if (dead && (woodAt() > 0 || (dead.banked || 0) > 0)) { say('back to the fire, and wood into it'); return goToFire(dead, 'feed'); }
       const fireRec = RECIPES.find((r) => r.id === 'fire');
       if (fireRec && pursue(fireRec)) return;
       say('cold');
@@ -5904,7 +5934,7 @@
       // The crab stays as long as he does. He goes to bed when the fire gets
       // low or the night gets late.
       if (fire && dist2(fire.x, fire.y, p.x, p.y) < 210 * 210 && nightFireStayOk(fire)) {
-        if (fire.fuel < 120 && wood() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
+        if (fire.fuel < 120 && woodAt() > 0) { say('keeping the fire up'); return goToFire(fire, 'feed'); }
         if (fire.fuel < 60) {
           say('lying down by the fire');
           sleep();
@@ -5930,6 +5960,16 @@
         return;
       }
       if (G.spirit < 30 && !G.cold) { say('he can barely keep his eyes open'); sleep(); G.autoPause = 1.2; return; }
+    }
+
+    // a grey sky is a warning he learned to read: the round before the rain
+    if (skyWork()) return;
+
+    // and once the sky has cleared, the coals he closed down come back up:
+    // nothing is spent on it, and the fire he kept is his fire again
+    if (!fire && !G.onIslet && G.weather.kind === 'clear') {
+      const closed = G.fires.find((q) => q.fuel <= 0 && (q.banked || 0) > 0 && !q.beacon && sameLand(q.x, q.y));
+      if (closed) { say('opening the fire up again'); return goToFire(closed, 'fire'); }
     }
 
     // once he knows what the sky means, a squall is a thing he can get out of
@@ -6042,7 +6082,7 @@
 
     // a tree the wind put down will not wait for an axe. If he is short of wood
     // and a trunk is lying within reach, he takes what is on the ground.
-    if (!G.onIslet && wood() < 3 && G.time > (G.fallTaken || 0)) {
+    if (!G.onIslet && woodAt() < 3 && G.time > (G.fallTaken || 0)) {
       const trunk = nearestNodeOfType('tree', 900, (n) => n.fallen === 'trunk');
       if (trunk) {
         G.fallTaken = G.time + 140;
@@ -6094,14 +6134,198 @@
     explore();
   }
 
+  // ---------------------------------------------------------------- working by the sky
+  // Once he has watched the sky and learned its order, a grey spell gone on a
+  // while is not weather to him: it is time to put things away. He does not set
+  // out for any of this and none of it is on his list of wants. It is the same
+  // reading he already does when a squall sends him in.
+  function rainSoon() {
+    if (!G.learned.has('sky') || G.asleep || G.onIslet) return false;
+    const w = G.weather;
+    if (!w) return false;
+    if (w.kind === 'storm') return true;
+    // the grey has to have gone on a while before he trusts it
+    return w.kind === 'cloud' && (w.t || 0) > 14;
+  }
+
+  // The round before the rain: the fish off the rack, the dry wood into the
+  // chest, and the open fire closed down. He does only what is still left out.
+  function skyWork() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan) return false;
+    if (!rainSoon() || G.cold || G.fear > 0.5) return false;
+    if (nightAmount(G.dayFrac) > 0.55) return false;
+    // one round for each grey spell: each thing is put away once, and not over
+    // and over while the sky stays grey
+    const spell = Math.round(G.time - (G.weather.t || 0));
+    if (G.skySpell !== spell) { G.skySpell = spell; G.skyDone = {}; }
+    const done = G.skyDone || (G.skyDone = {});
+    const p = G.player;
+    // the fish on the rack
+    if (!done.rack) {
+      const rack = buildAt('rack');
+      if (rack && (rack.dried || 0) > 0 && sameLand(rack.x, rack.y) &&
+          dist2(rack.x, rack.y, p.x, p.y) > 70 * 70 && makeRoom('dried')) {
+        done.rack = 1;
+        say('the fish off the rack before the rain');
+        goToStructure(rack, 'sky-rack');
+        return true;
+      }
+    }
+    // the dry wood under cover
+    if (!done.wood) {
+      const chest = buildAt('chest');
+      if (chest && sameLand(chest.x, chest.y) && wood() - (G.wetWood || 0) > 1) {
+        done.wood = 1;
+        say('the dry wood in, out of the wet');
+        goToStructure(chest, 'sky-wood');
+        return true;
+      }
+    }
+    // the fire he left in the open, closed down
+    if (!done.fire) {
+      let open = null, bd = Infinity;
+      for (const f of G.fires) {
+        if (f.beacon || f.hearth || f.fuel <= 0) continue;
+        if (roofOver(f.x, f.y) || !sameLand(f.x, f.y)) continue;
+        const d = dist2(f.x, f.y, p.x, p.y);
+        if (d < bd) { bd = d; open = f; }
+      }
+      if (open) {
+        done.fire = 1;
+        say('closing the fire down before the rain');
+        G.plan = { kind: 'sky-fire', target: open, arrive: 56, t: 0, bestD: Infinity, stuck: 0 };
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // the fish that has dried comes off the rack into his hands
+  function clearRack(r) {
+    const n = (r && r.dried) || 0;
+    if (n <= 0) return;
+    if (!makeRoom('dried')) return;
+    r.dried = 0;
+    addItem('dried', n);
+    refreshPockets();
+    saveRunSoon();
+    note('rack-in', 'Off the rack.', 'He takes the dried fish down before the weather can get to it, and it goes into his hands, safe and kept.', '', 40, 'the fish is in');
+  }
+
+  // the dry wood he is not burning today goes into the chest, which keeps it
+  // out of the weather. One piece stays in his hand for the fire.
+  function stowDryWood(b) {
+    if (!b || b.type !== 'chest') return;
+    const n = Math.floor(wood() - (G.wetWood || 0)) - 1;
+    if (n <= 0) return;
+    startAction(1.0, 'putting the dry wood under cover', () => {
+      if (!G.store) G.store = emptyStore();
+      let left = Math.min(n, wood());
+      let moved = 0;
+      for (const k of ['stick', 'log']) {
+        const q = Math.min(left, G.inv[k] || 0);
+        if (q <= 0) continue;
+        G.inv[k] -= q;
+        G.store.chest[k] = (G.store.chest[k] || 0) + q;
+        left -= q;
+        moved += q;
+      }
+      if (!moved) return;
+      clampWet();
+      refreshPockets();
+      refreshCraft();
+      refreshJournal();
+      saveRunSoon();
+      note('wood-in', 'The dry wood under cover.', 'He puts the wood he is not burning today into the chest, where the rain cannot get at it. A dry stick is a whole stick.', '', 40, 'the wood is under cover');
+    });
+  }
+
+  // A rack in his own yard is for keeping fish, not for eating today. What has
+  // dried comes in; a fish beyond today's supper goes up; and with the rack
+  // half empty and the day's eating answered, he fishes one to hang.
+  function rackAsk() {
+    if (!G.started || G.overlay || G.action || G.sleepTimer || G.plan || G.onIslet || G.cold) return false;
+    if (nightAmount(G.dayFrac) > 0.55) return false;
+    const rack = buildAt('rack');
+    if (!rack || !sameLand(rack.x, rack.y)) return false;
+    // what has dried comes in when he is hungry for it, and his hands have room
+    if ((rack.dried || 0) > 0 && (G.inv.fish || 0) <= 0 && G.hunger < 70) {
+      if (!makeRoom('dried')) return false;
+      say('the fish on the rack is dry');
+      goToStructure(rack, 'rack');
+      return true;
+    }
+    if (rainSoon()) return false;
+    if (G.weather.kind === 'rain' || G.weather.kind === 'storm') return false;
+    if (G.hunger < 70 || (rack.drying || 0) >= 2) return false;
+    // a raw fish in hand goes up on it
+    if ((G.inv.fish || 0) > 0) {
+      say('hanging a fish to keep');
+      goToStructure(rack, 'rack');
+      return true;
+    }
+    if (G.time < (G.rackFishAt || 0)) return false;
+    if ((G.tools.spear || 0) <= 0 && (G.tools.rod || 0) <= 0) return false;
+    const spot = nearestNodeOfType('fish', 1600);
+    if (!spot) return false;
+    G.rackFishAt = G.time + 300;
+    say('fishing for the rack');
+    goToNode(spot);
+    return true;
+  }
+
   function feedFire(f) {
-    if (wood() <= 0) return false;
+    // a fire closed down under ash is opened first, and costs no wood to wake
+    if (f.fuel <= 0 && (f.banked || 0) > 0) {
+      startAction(0.9, 'opening the fire up', () => {
+        openFire(f);
+        burst(f.x, f.y - 10, '#f2a65a', 10, 50);
+      });
+      return true;
+    }
+    if (woodAt() <= 0) return false;
     startAction(0.6, 'feeding the fire', () => {
-      if ((G.inv.log || 0) > 0) takeItem('log', 1); else takeItem('stick', 1);
-      f.fuel = Math.min(f.maxFuel, f.fuel + 95);
-      burst(f.x, f.y - 10, '#f2a65a', 8, 50);
+      if (!burnWood(f, 95)) return;
       fireKept();
     });
+    return true;
+  }
+
+  // A fire that is closed down has no flame. The coals are drawn together under
+  // ash: no wind can take them and rain does not reach them, and the wood the
+  // fire has not yet eaten is still in them when he opens it again.
+  function openFire(f) {
+    f.fuel = Math.min(f.maxFuel, f.banked || 0);
+    f.banked = 0;
+  }
+
+  function bankFire(f) {
+    if (!f || f.fuel <= 0 || f.beacon || f.hearth) return false;
+    startAction(1.2, 'closing the fire down', () => {
+      f.banked = Math.min(f.maxFuel, (f.banked || 0) + f.fuel);
+      f.fuel = 0;
+      burst(f.x, f.y - 6, '#9aa39c', 12, 46);
+      note('fire-closed', 'The fire is closed down.', 'He draws the coals together and covers them in ash. There is no flame for the weather to find, and the heart of the fire waits under the grey until he opens it again.', 'the fire is closed down', 45);
+      think('let it come.');
+      saveRunSoon();
+    });
+    return true;
+  }
+
+  // one piece of wood into a fire: from his hands, or out of the chest when he
+  // is home and his hands are empty. Wood that rain got into gives half.
+  function burnWood(f, base) {
+    if (wood() <= 0 && atHome() && G.store) {
+      if ((G.store.chest.log || 0) > 0) takeFromStore({ log: 1 });
+      else if ((G.store.chest.stick || 0) > 0) takeFromStore({ stick: 1 });
+    }
+    if (wood() <= 0) return false;
+    const wet = (G.wetWood || 0) > 0;
+    if ((G.inv.log || 0) > 0) takeItem('log', 1); else takeItem('stick', 1);
+    if (wet) G.wetWood = Math.max(0, (G.wetWood || 0) - 1);
+    f.fuel = Math.min(f.maxFuel, f.fuel + (wet ? Math.round(base * 0.45) : base));
+    burst(f.x, f.y - 10, wet ? '#a7b4b0' : '#f2a65a', wet ? 11 : 8, 50);
+    if (wet) note('wet-wood', 'Wet wood.', 'It hisses and smokes in the flames and gives half of what a dry stick gives. The rain got into the wood he was carrying.', '', 40, 'wet wood');
     return true;
   }
 
@@ -6132,6 +6356,9 @@
     else if (kind === 'structure') interactStructure(target);
     else if (kind === 'plot') interactPlot(target);
     else if (kind === 'store') stowAt(target);
+    else if (kind === 'sky-rack') clearRack(target);
+    else if (kind === 'sky-wood') stowDryWood(target);
+    else if (kind === 'sky-fire') bankFire(target);
     else if (kind === 'site') { const rec = G.pendingRec; G.pendingRec = null; if (rec) craft(rec); }
     else if (kind === 'voyage') voyage();
     else if (kind === 'bar') {
@@ -6456,6 +6683,20 @@
     const soaked = (G.weather.kind === 'rain' || G.weather.kind === 'storm') && !indoorNow();
     const dryRate = indoorNow() ? 3 : warm ? 2.2 : 0.5;
     G.wet = clamp((G.wet || 0) + (soaked ? dt / 26 : -dt * dryRate / 34), 0, 1);
+    // wood he is carrying is out in the weather: rain gets into it after a few
+    // seconds, and dry air, a roof or a fire dries it again. Wet wood is half a
+    // stick to burn.
+    if (soaked && !G.onIslet && wood() > 0) {
+      G.wetT = (G.wetT || 0) + dt;
+      if (G.wetT > 4 && (G.wetWood || 0) < wood()) {
+        if (!(G.wetWood > 0)) think('the rain is getting into the wood.');
+        G.wetWood = wood();
+        saveRunSoon();
+      }
+    } else {
+      G.wetT = 0;
+      if ((G.wetWood || 0) > 0) G.wetWood = Math.max(0, G.wetWood - dt / (indoorNow() || warm ? 18 : 55));
+    }
     if (!night) G.chill = 0;
     else G.chill = clamp((G.chill || 0) + (warm ? -dt / 5 : dt / (5.6 - G.wet * 2.1)), 0, 1);
     G.cold = night && G.chill > 0.52;
@@ -6590,12 +6831,18 @@
   }
 
   function updateFires(dt) {
+    const wet = G.weather.kind === 'rain' || G.weather.kind === 'storm';
     for (const f of G.fires) {
       if (f.fuel > 0) {
         // a squall takes the flame sideways. Under a roof it is only an evening;
-        // out in the open it eats its wood at a gale's pace.
+        // out in the open it eats its wood at a gale's pace, and rain alone
+        // makes it burn near twice as fast. A fire closed down under ash is
+        // out of the weather until he opens it.
         const open = !f.beacon && !f.hearth && !roofOver(f.x, f.y);
-        const burn = G.weather.kind === 'storm' && open ? 1.7 : 0.55;
+        if (open && wet && !G.asleep) {
+          note('rain-fire', 'The rain on the fire.', 'It hisses on the open flame and the fire starts eating its wood faster. Closed down under its ash, it would wait for the weather to pass.', '', 180, 'the rain on the fire');
+        }
+        const burn = open && G.weather.kind === 'storm' ? 1.7 : open && wet ? 1.1 : 0.55;
         f.fuel = Math.max(0, f.fuel - dt * burn);
         if (f.fuel === 0 && !G.asleep) {
           note('firedout', 'The fire gutters out.', 'Only embers and a lesson about fuel.', '', 10);
@@ -6611,7 +6858,7 @@
         if (Math.random() < dt * 4) {
           G.particles.push({ x: f.x + mr(-8, 8), y: f.y - 16, vx: mr(-6, 6), vy: mr(-38, -20), life: mr(0.5, 1.1), max: 1.1, color: '#ffb765', size: mr(1, 2.2), grav: -12 });
         }
-      } else if (Math.random() < dt * 0.7) {
+      } else if (Math.random() < dt * ((f.banked || 0) > 0 ? 0.4 : 0.7)) {
         G.particles.push({ x: f.x + mr(-6, 6), y: f.y - 8, vx: mr(-4, 4), vy: mr(-22, -12), life: mr(0.8, 1.6), max: 1.6, color: '#9aa39c', size: mr(1.5, 3), grav: -6 });
       }
     }
@@ -11328,6 +11575,14 @@
       ctx.quadraticCurveTo(2.5, -10 * flick, 3.5, -4);
       ctx.closePath();
       ctx.fill();
+    } else if ((f.banked || 0) > 0) {
+      // closed down for the weather: a low grey mound with the red of the coals
+      // showing under it
+      const glow = 0.34 + 0.2 * Math.sin(G.time * 1.7 + f.seed);
+      ctx.fillStyle = '#746e64';
+      ctx.beginPath(); ctx.ellipse(0, -3, 16, 6.4, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(214, 104, 52, ' + glow + ')';
+      ctx.beginPath(); ctx.ellipse(0, -3, 8.6, 3.4, 0, 0, TAU); ctx.fill();
     } else {
       ctx.fillStyle = '#5c554d';
       ctx.beginPath(); ctx.ellipse(0, -3, 8, 3.4, 0, 0, TAU); ctx.fill();
@@ -12923,7 +13178,7 @@
         const d = dist2(q.x, q.y, p.x, p.y);
         if (d < bd) { bd = d; best = q; }
       }
-      if (best && wood() > 0) {
+      if (best && woodAt() > 0) {
         say('one more log on the fire');
         goToFire(best, 'feed');
         saveRunSoon();
@@ -13197,6 +13452,7 @@
         chart: G.charted,
         beliefs: G.beliefs,
         wary: G.fishWary ? 1 : 0,
+        wetWood: Math.round((G.wetWood || 0) * 10) / 10,
         wear: Object.keys(G.wear || {}).map((k) => {
           const w = G.wear[k];
           if (w < 0.08) return null;
@@ -13212,7 +13468,7 @@
         px: Math.round(G.player.x), py: Math.round(G.player.y), facing: G.player.facing,
         nodes,
         felled: G.nodes.map((n, i) => (n.fallen ? [i, n.fallen === 'trunk' ? 1 : 0, n.fallUses || 0, Math.round((n.fallAngle || 0) * 100) / 100] : null)).filter(Boolean),
-        fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed })),
+        fires: G.fires.map((f) => ({ x: f.x, y: f.y, fuel: Math.round(f.fuel), maxFuel: f.maxFuel, seed: f.seed, banked: Math.round(f.banked || 0) })),
         shelters: G.shelters.map((s) => ({ x: s.x, y: s.y, seed: s.seed, hut: !!s.hut })),
         crabFriend: !!(G.crab && G.crab.friend),
         crabShell: G.crabShell ? [Math.round(G.crabShell.x), Math.round(G.crabShell.y), G.crabShell.seed || 0] : null,
@@ -13303,6 +13559,7 @@
     G.learnQueue = [];
     G.beliefs = {};
     G.fishWary = !!data.wary;
+    G.wetWood = Math.min(Number(data.wetWood) || 0, (G.inv.log || 0) + (G.inv.stick || 0));
     for (const k in (data.beliefs || {})) {
       const def = BELIEFS[k];
       if (!def) continue;
@@ -13370,7 +13627,7 @@
       n.fallUses = f[2] || 0;
       n.fallAngle = f[3] || 0;
     });
-    G.fires = (data.fires || []).map((f) => ({ x: f.x, y: f.y, fuel: f.fuel, maxFuel: f.maxFuel || 240, seed: f.seed || 0 }));
+    G.fires = (data.fires || []).map((f) => ({ x: f.x, y: f.y, fuel: f.fuel, maxFuel: f.maxFuel || 240, seed: f.seed || 0, banked: f.banked || 0 }));
     G.shelters = (data.shelters || []).map((s) => ({ x: s.x, y: s.y, seed: s.seed || 0, hut: !!s.hut }));
     G.structures = (data.structures || []).map((s) => ({
       type: s.type, x: s.x, y: s.y, seed: s.seed || 0,
@@ -13563,6 +13820,9 @@
     G.wilds = [];
     G.omens = [];
     G.wet = 0;
+    G.wetWood = 0;
+    G.wetT = 0;
+    G.rackFishAt = 0;
     G.puddles = [];
     G.puddleAt = 0;
     G.wildMarks = [];
