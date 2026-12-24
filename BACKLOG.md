@@ -2,6 +2,29 @@
 
 ## Done in this pass
 
+- **A place-leaning island ends as a place.** A man who leaned toward the place
+  could still walk through the door as a walker, because the things he leaves
+  for the place came too late. Four things held them back. The walk to his view
+  was set out even at dusk, with no daylight left at the end of it for the
+  bench, and then the same walk could not be tried again for most of a day; now
+  he sets out only when there is time to get there and sit before the dark, and
+  he can try again in a short while. On the last day the sit at his view was
+  followed by the walk back to the fire before the place gift was tried, so the
+  bench at the view was lost; now the place gift is tried first, right there
+  where he stood. The quiet hour also waited for dry weather, so a long wet
+  spell blocked every gift; now only a squall keeps him in. And the roof had
+  only two teachers, cold and rain, so a man whose fire kept him warm in a dry
+  spell never learned it and never built a lean-to; now the wind coming over a
+  fire in the open teaches it too (a new "wind-theory" and "wind-wrong"), and a
+  man who keeps warm by his fire on a grey day still works out that he needs
+  something over his head. In a batch of 12 fast runs that leaned toward the
+  place, all 12 ended as a place with its bench, cairn, windbreak or trail marks
+  standing. In 12 unforced fast runs all five lives came up (two home, three
+  garden, three place, two boat, two walk), every ruin on the next island
+  matched the life ended just before it, the walk-lean runs still ended as
+  walkers with no gifts, and the new wind lesson was seen in place and walk
+  runs.
+
 - **A roof can be learned from rain as well as from cold.** A man who leaned
   toward the place could miss the roof, because the only lesson was a cold night
   and a good fire kept every night warm. Now rain falling on him with nothing

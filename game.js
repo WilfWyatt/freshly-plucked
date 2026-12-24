@@ -3208,7 +3208,9 @@
     if (G.hunger < 55 || G.thirst < 50 || G.cold) return false;
     if (G.spirit < 55 || G.fear > 0.5) return false;
     if (nightAmount(G.dayFrac) > 0.42) return false;
-    if (G.weather.kind === 'rain' || G.weather.kind === 'storm') return false;
+    // a squall keeps him in. Rain does not: the quiet hour can be wet, and a
+    // bench or a windbreak set down in it is for the place all the same.
+    if (G.weather.kind === 'storm') return false;
     return true;
   }
 
@@ -3341,7 +3343,13 @@
     if (G.time < (G.viewAt || 0)) return false;
     const p = G.player;
     if (dist2(p.x, p.y, view.x, view.y) < 70 * 70) return false;
-    G.viewAt = G.time + mr(240, 420);
+    // he sets out only with time to get there and sit before the dark. A walk
+    // begun at dusk is a walk with no hour left at the end of it for the bench,
+    // and it costs a whole day before he can go again.
+    const secs = Math.hypot(view.x - p.x, view.y - p.y) / 90 + 16;
+    const arrive = G.dayFrac + secs / DAY;
+    if (arrive > 0.705 || nightAmount(arrive) > 0.05) return false;
+    G.viewAt = G.time + mr(60, 110);
     say('going back to ' + view.n.toLowerCase());
     G.plan = { kind: 'view', target: { x: view.x, y: view.y }, arrive: 44, t: 0, bestD: Infinity, stuck: 0 };
     return true;
@@ -6478,13 +6486,16 @@
       G.spirit = clamp(G.spirit + (night ? -0.05 : 0.55) * dt, 0, 100);
     }
 
-    // The roof is worked out two ways: the cold of a night with no fire, or
-    // rain falling on him with nothing over his head. A man who keeps a good
-    // fire every night can stay warm through the cold and never learn the
-    // first way, and the rain in the daytime teaches him the second.
+    // The roof is worked out three ways: the cold of a night with no fire, rain
+    // falling on him with nothing over his head, or the wind coming over a fire
+    // he built in the open. A man who keeps a good fire every night can stay
+    // warm through the cold and never learn the first way, and a dry spell
+    // teaches him nothing by rain; the wind over the fire reaches him anyway.
     const rainedOn = !indoorNow() && G.wet > 0.6 &&
       (G.weather.kind === 'rain' || G.weather.kind === 'storm');
-    if (!G.learned.has('roof') && (G.cold || rainedOn)) {
+    const blownOn = !indoorNow() && warm && G.weather.wind > 0.42 &&
+      !G.cold && !rainedOn;
+    if (!G.learned.has('roof') && (G.cold || rainedOn || blownOn)) {
       const b = beliefOf('roof');
       if (!b.formed) {
         b.formed = G.time;
@@ -6496,17 +6507,23 @@
           explainOnce('cold-theory', 'A theory.', 'The cold is climbing up out of the earth. He piles dry grass and lies on it, off the ground, and waits to be warm.', 'a theory');
           think('not the sky. the ground.');
           feel('worry', 8, 'the cold');
-        } else {
+        } else if (rainedOn) {
           explainOnce('rain-theory', 'It comes down.', 'The rain is on his head and running off his shoulders. He stands closer to the fire, and still it falls on him. It is coming down from above him, and he has nothing over his head.', 'the rain on his head');
           think('it is coming down on me.');
           feel('sad', 4, 'nowhere to get out of the rain');
+        } else {
+          explainOnce('wind-theory', 'The wind finds him.', 'The fire warms the side it is on. The wind comes over the top of it and takes the warmth away, and there is nothing between him and the open sky.', 'the wind on his back');
+          think('the wind comes over the fire.');
+          feel('worry', 6, 'the wind');
         }
       } else if (G.time - b.formed > 9) {
         holdBelief('roof', 'above');
         if (G.explained['cold-theory']) {
           explainOnce('cold-wrong', 'Wrong again.', 'Off the ground and still cold. It is not coming up from below. It is coming down out of the sky, and he has nothing over his head.', 'wrong again');
-        } else {
+        } else if (G.explained['rain-theory']) {
           explainOnce('rain-wrong', 'Nowhere dry.', 'The ground is running, the leaves drip on him from above, and the rain comes straight down wherever he stands. There is no dry place on the island except one he makes himself, and he has not made one yet. He needs something over his head.', 'something over his head');
+        } else {
+          explainOnce('wind-wrong', 'Nowhere out of it.', 'The fire burns on, and the wind still gets past it. A fire has no roof and no walls. He needs something over his head, and something at his back.', 'nowhere out of the wind');
         }
         feel('sad', 5, 'nothing over his head');
         learn('roof');
@@ -12834,6 +12851,10 @@
     const f = G.dayFrac;
     if (G.cold || nightAmount(f) > 0.5 || f >= 0.80) return false;
     if (G.learned.has('sky') && G.weather.kind === 'storm') return false;
+    // a good hour at the place he is standing in is still the place's, even on
+    // the last day: after the last sit at his view the bench is set there and
+    // then, before he walks back to the fire and the round is closed.
+    if (placeGift()) return true;
     const L = G.lastDay;
     const p = G.player;
 
